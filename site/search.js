@@ -61,7 +61,7 @@
       else { allowed = byAuthor; }
     }
     if (!terms.length) {
-      if (!topic) { return { ids: [], mode: "none", terms: terms }; }
+      if (!topic) { return { ids: [], mode: "none", terms: terms } }
       var ordered = (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).filter(function (n) { return !allowed || allowed[n]; });
       return { ids: ordered, mode: "topic", terms: terms };
     }
@@ -133,10 +133,10 @@
   var opened = Object.create(null), requestsSent = 0, MAX_REQUESTS = 5;
 
   function slug(s) { return fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
-  function track(path, title) { return EFS ? EFS.track(path, title) : false; }
 
-  /* Send a topic or source request as an analytics event. Reports the outcome in `status`. */
-  function sendRequest(raw, status, input) {
+  /* Send a topic or source request to /api/request. Reports the outcome in `status`;
+     "noted" is shown only after the server answers 2xx. */
+  function sendRequest(raw, status, input, source) {
     var text = raw.replace(/\s+/g, " ").trim();
     while (status.firstChild) { status.removeChild(status.firstChild); }
     if (!text) { return; }
@@ -146,19 +146,21 @@
       return;
     }
     requestsSent++;
-    var ok = false;
-    if (EFS && EFS.enabled) { ok = EFS.track("request/" + EFS.analyticsText(raw, EFS.MAX_REQUEST), "request"); }
-    if (ok) {
-      status.textContent = "Thanks, request noted.";
-      if (input) { input.value = ""; }
-    } else {
-      status.appendChild(document.createTextNode("Your browser blocked the request. "));
-      var a = el("a", null, "Open a pre-filled request on GitHub");
-      a.href = EFS ? EFS.issueLink(text) : "#";
-      a.target = "_blank";
-      a.rel = "noopener";
-      status.appendChild(a);
-    }
+    var sent = EFS ? EFS.sendRequest(raw, source) : Promise.resolve(false);
+    sent.then(function (ok) {
+      while (status.firstChild) { status.removeChild(status.firstChild); }
+      if (ok) {
+        status.textContent = "Thanks, request noted.";
+        if (input) { input.value = ""; }
+      } else {
+        status.appendChild(document.createTextNode("Couldn\u2019t send the request. "));
+        var a = el("a", null, "Open a pre-filled request on GitHub");
+        a.href = EFS ? EFS.issueLink(text) : "#";
+        a.target = "_blank";
+        a.rel = "noopener";
+        status.appendChild(a);
+      }
+    });
   }
 
   function zeroResult(box, query) {
@@ -168,7 +170,7 @@
     b.type = "button";
     var st = el("span", "request-status");
     st.setAttribute("role", "status");
-    b.addEventListener("click", function () { sendRequest(query, st, null); });
+    b.addEventListener("click", function () { sendRequest(query, st, null, "zero-result"); });
     p.appendChild(b);
     p.appendChild(document.createTextNode(" "));
     p.appendChild(st);
@@ -226,7 +228,7 @@
               res.terms.forEach(function (t) { ts[t] = true; });
               next = el("p", "snippet full");
               next.appendChild(highlight(store.text[n], ts));
-              if (!opened[n]) { opened[n] = true; track("open/" + store.id[n], "open"); }
+              if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(store.id[n]); } }
             } else {
               next = snippet(n, res.terms);
             }
@@ -289,8 +291,7 @@
       var q = EFS ? EFS.analyticsText(s.q, EFS.MAX_QUERY) : "";
       if (key !== lastTracked && q) {
         lastTracked = key;
-        track("search/" + q, "results:" + total);
-        if (total === 0) { track("search-zero/" + q, "results:0"); }
+        EFS.trackSearch(s.q, total);
       }
     }
   }
@@ -310,7 +311,7 @@
       b.appendChild(el("span", "count", "(" + t.count + ")"));
       b.addEventListener("click", function () {
         els.topicSel = els.topicSel === t.id ? "" : t.id;
-        if (els.topicSel) { track("filter/topic/" + t.id, "filter"); }
+        if (els.topicSel) { if (EFS) { EFS.trackFilter("topic", t.id); } }
         run({ push: true });
       });
       li.appendChild(b);
@@ -345,14 +346,14 @@
           if (els.q.value.trim().length >= 3) { idleTimer = setTimeout(function () { run({ track: true }); }, 1500); }
         });
         els.author.addEventListener("change", function () {
-          if (els.author.value) { track("filter/author/" + slug(els.author.value), "filter"); }
+          if (els.author.value) { if (EFS) { EFS.trackFilter("author", slug(els.author.value)); } }
           run({ push: true });
         });
         var rf = document.getElementById("request-form");
         if (rf) {
           rf.addEventListener("submit", function (e) {
             e.preventDefault();
-            sendRequest(document.getElementById("request-text").value, document.getElementById("request-status"), document.getElementById("request-text"));
+            sendRequest(document.getElementById("request-text").value, document.getElementById("request-status"), document.getElementById("request-text"), "box");
           });
         }
         window.addEventListener("popstate", function () {
@@ -369,5 +370,5 @@
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
-  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } }; }
+  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
 })();

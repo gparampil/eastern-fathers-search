@@ -1,5 +1,6 @@
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import unittest
@@ -13,6 +14,8 @@ SAMPLES = [
     "12345", "123456", "visit http://example.org/x", "ftp://host", "www.thing", "see church.com now", "prayer.in",
     "St. Ephrem", "Psalm 118, 119", "x" * 200, "word " * 40, "Hexæmeron Café", "", "   ", "café   nbsp",
     "emoji \U0001f600 " * 30, "a.b", "Homily 15.5", "the end.", "john 3:16", "1 Timothy vi. 17",
+    "call 98765 43210", "+91 98765 43210", "98765-43210", "(044) 2345-6789", "98 76 54 32", "9876 5432", "1234 567",
+    "Psalm 118, 119", "psalm 118 119 120", "chapter 12 section 34 paragraph 5", "a 1 2 3 4 5 6 7 8", "3.16 4.12 5.1", "98765.43210",
 ]
 
 
@@ -37,32 +40,43 @@ class Redaction(unittest.TestCase):
         self.assertEqual(analytics_text("a" * 100 + " me@x.org", MAX_QUERY), REDACTED)
 
 
+NODE_SCRIPT = ("const m=require(process.argv[1]);const s=JSON.parse(process.argv[2]);"
+               "console.log(JSON.stringify(s.map(t=>[m.isSensitive(t),m.analyticsText(t,m.MAX_QUERY),m.analyticsText(t,m.MAX_REQUEST)])));")
+NODE_ESM_SCRIPT = ("import(process.argv[1]).then(m=>{const s=JSON.parse(process.argv[2]);"
+                   "console.log(JSON.stringify(s.map(t=>[m.isSensitive(t),m.analyticsText(t,m.MAX_QUERY),m.analyticsText(t,m.MAX_REQUEST)])));});")
+
+
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class JsParity(unittest.TestCase):
-    """site/analytics.js must filter exactly like fsearch/redact.py."""
+    """site/analytics.js and functions/_lib/redact.js must filter exactly like fsearch/redact.py."""
 
-    def test_js_matches_python(self):
-        script = ("const m=require(process.argv[1]);const s=JSON.parse(process.argv[2]);"
-                  "console.log(JSON.stringify(s.map(t=>[m.isSensitive(t),m.analyticsText(t,m.MAX_QUERY),m.analyticsText(t,m.MAX_REQUEST)])));")
-        out = subprocess.run(["node", "-e", script, os.path.join(ROOT, "site", "analytics.js"), json.dumps(SAMPLES)],
-                             capture_output=True, text=True, encoding="utf-8", check=True).stdout
-        want = [[is_sensitive(t), analytics_text(t, MAX_QUERY), analytics_text(t, MAX_REQUEST)] for t in SAMPLES]
-        self.assertEqual(json.loads(out), want)
+    def want(self):
+        return [[is_sensitive(t), analytics_text(t, MAX_QUERY), analytics_text(t, MAX_REQUEST)] for t in SAMPLES]
 
-    def test_nothing_loaded_when_unconfigured(self):
-        script = ("global.window={EFS_CONFIG:{goatcounter:''}};global.document={head:{appendChild(){throw new Error('loaded')}},"
-                  "createElement(){throw new Error('created')}};const m=require(process.argv[1]);"
-                  "console.log(JSON.stringify([m.enabled,m.track('x','y')]));")
-        out = subprocess.run(["node", "-e", script, os.path.join(ROOT, "site", "analytics.js")],
+    def test_client_js_matches_python(self):
+        out = subprocess.run(["node", "-e", NODE_SCRIPT, os.path.join(ROOT, "site", "analytics.js"), json.dumps(SAMPLES)],
                              capture_output=True, text=True, encoding="utf-8", check=True).stdout
-        self.assertEqual(json.loads(out), [False, False])
+        self.assertEqual(json.loads(out), self.want())
+
+    def test_server_js_matches_python(self):
+        url = pathlib.Path(ROOT, "functions", "_lib", "redact.js").as_uri()
+        out = subprocess.run(["node", "-e", NODE_ESM_SCRIPT, url, json.dumps(SAMPLES)],
+                             capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        self.assertEqual(json.loads(out), self.want())
+
+    def test_phone_numbers_are_redacted(self):
+        for text in ("call 98765 43210", "+91 98765 43210", "98765-43210", "(044) 2345-6789"):
+            self.assertTrue(is_sensitive(text), text)
+        for text in ("Psalm 118, 119", "john 3:16", "chapter 12 section 34 paragraph 5"):
+            self.assertFalse(is_sensitive(text), text)
 
 
 class SiteFiles(unittest.TestCase):
-    def test_config_ships_with_analytics_off(self):
+    def test_config_ships_with_beacon_off(self):
         with open(os.path.join(ROOT, "site", "config.js"), encoding="utf-8") as fh:
             src = fh.read()
-        self.assertIn('goatcounter: ""', src)
+        self.assertIn('cfBeaconToken: ""', src)
+        self.assertNotIn("goatcounter", src.lower())
         self.assertIn("georgeparamp/eastern-fathers-search/issues/new", src)
 
     def test_all_site_paths_are_relative(self):

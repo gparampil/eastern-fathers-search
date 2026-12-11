@@ -1,8 +1,8 @@
 # Eastern Fathers Search
 
-Live site: https://georgeparamp.github.io/eastern-fathers-search/ (source: https://github.com/georgeparamp/eastern-fathers-search)
+Live site: https://eastern-fathers-search.pages.dev/ (source: https://github.com/georgeparamp/eastern-fathers-search)
 
-A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. It runs in a browser with no server and no AI at query time.
+A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Search runs in the browser with no server and no AI at query time; a small first-party Cloudflare backend only records usage and topic requests.
 
 ## The problem
 
@@ -68,11 +68,11 @@ These are low on purpose: the gold set includes passages that discuss a topic wi
 
 ## Run it
 
-Python 3.10 or newer and no installs. Node is optional and only used by one test.
+Python 3.10 or newer and no installs for the site and search. Node is optional and used by the redaction parity test, the JavaScript unit tests and the local Cloudflare dev server.
 
 ```
 python run_all.py verify          # rebuild index from committed data, run tests and evals
-python -m http.server -d site     # then open http://localhost:8000 (the address bar holds the search)
+python -m http.server -d site     # static preview at http://localhost:8000; events and requests need `npm run dev` instead
 ```
 
 To rebuild from the source corpus (not in this repository):
@@ -85,21 +85,80 @@ python -m fsearch.tag llm                                   # writes request fil
 
 How it works is in [docs/architecture.md](docs/architecture.md).
 
-## Live site
+## Live site and hosting
 
-https://georgeparamp.github.io/eastern-fathers-search/
+https://eastern-fathers-search.pages.dev/ on Cloudflare Pages (project `eastern-fathers-search`). Paths in `site/` stay relative, so the same files also work on localhost. A search lives in the address (`?q=fasting&topic=fasting&author=...`), so a link shares the search, and a link with those parameters runs it on load.
 
-`.github/workflows/pages.yml` runs `python run_all.py verify` on every push to `main`, then publishes `site/` to GitHub Pages. One-time setting: repository Settings, Pages, Source = "GitHub Actions". All paths in `site/` are relative, so the same files work under the `/eastern-fathers-search/` subpath and on localhost. A search lives in the address (`?q=fasting&topic=fasting&author=...`), so a link shares the search, and a link with those parameters runs it on load.
+Cloudflare Pages build settings:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Build command | `python run_all.py verify` |
+| Build output directory | `site` |
+| Environment variable | `PYTHON_VERSION` = `3.12` (the build needs Python 3.10 or newer; CI uses 3.12) |
+| Functions | the `/functions` folder at the repository root, picked up automatically |
+| D1 binding | variable name `DB` (declared in `wrangler.toml`) |
+
+`ci.yml` still runs the Python tests, the evals and `node --test` on every push. There is no GitHub Pages workflow any more.
 
 ## Analytics and requests
 
-Analytics are off. `site/config.js` ships with `goatcounter: ""`; while it is empty no script is loaded and nothing is sent. To turn it on, create a free [GoatCounter](https://www.goatcounter.com/) site and set the code (the part before `.goatcounter.com`) in `site/config.js`, then push.
+Everything is first party. The browser sends events to the site's own Pages Functions, which write to a D1 (SQLite) database named `efs`. No third-party analytics script is loaded.
 
-When on, it counts page views (topic pages included), searches (normalised query and result count, sent on Enter or after 1.5 seconds idle on three or more characters, never per keystroke), passages opened in full, and topic and author filter use. A query or request containing an @, six or more digits in a row, or a URL is dropped and counted as `[redacted]` (`fsearch/redact.py` and `site/analytics.js` implement the same rule, and a test runs both). No cookies, no IP addresses stored by this site; see `site/privacy.html`. GoatCounter ignores localhost by default, so test against the live site. Visitors with tracker blockers are not counted.
+What is recorded (see also `site/privacy.html`):
 
-The home page has a one-field box ("Missing a topic or a source?") and a one-click Request button on a zero-result search. A request is a GoatCounter event named `request/<text>`; at most five per page load. If analytics is off or blocked, the page says so and offers a pre-filled GitHub issue (`.github/ISSUE_TEMPLATE/topic-request.yml`, label `topic-request`).
+- `events`: a search (normalised, redacted term, result count, zero-result flag), an opened passage (id), a filter use (topic or author), each with the page path. Searches are sent on Enter or after 1.5 seconds idle on three or more characters, never per keystroke.
+- `requests`: the text from the "Missing a topic or a source?" box (`box`) or the one-click Request button on a zero-result search (`zero-result`), plus a triage status (`new`, `planned`, `done`, `declined`). At most five per page load. The page says "Thanks, request noted." only after a 2xx answer; otherwise "Couldn't send the request." and a pre-filled GitHub issue link (`.github/ISSUE_TEMPLATE/topic-request.yml`, label `topic-request`).
+- Timestamps are UTC, cut to the minute. No IP address, user agent, cookie or other identifier is stored (`migrations/0001_init.sql`).
 
-In the GoatCounter dashboard, look at events whose paths start with `request/` (explicit requests) and `search-zero/` (searches that found nothing). Together they are the ingest backlog: what readers wanted that the corpus or the topic list does not cover.
+Redaction: a text containing an @, six or more digits in a row, a phone number written with spaces, dashes or brackets (eight or more digits once separators are removed), or a URL or domain is stored as `[redacted]`. The rule exists three times: `fsearch/redact.py`, `site/analytics.js` (browser, defence in depth) and `functions/_lib/redact.js` (server, the one that counts). `tests/test_redact.py` runs all three on the same samples.
+
+Abuse guard: each Function keeps a per-isolate, in-memory token bucket keyed by SHA-256 of the connecting IP, the UTC date and a random per-isolate salt. Nothing is persisted and the address is never held. This is a speed bump only; isolates are many and short-lived. Real rate limiting is a Cloudflare WAF rule (setup step 9).
+
+Endpoints:
+
+| Path | Method | Purpose |
+|---|---|---|
+| `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 429 |
+| `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}` |
+| `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
+| `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
+| `/admin/api/request-status` | POST `{id, status}` | triage a request |
+
+Everything under `/admin` is protected twice: a Cloudflare Access application on `/admin*`, and `functions/admin/_middleware.js` plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is unset the answer is 503 "admin not configured"; it never falls open.
+
+The ingest backlog is the Requests table and the zero-result searches in the dashboard.
+
+## Local development
+
+Needs Node 20 or newer. Everything installs into the project (`node_modules`).
+
+```
+npm install                        # wrangler, the only dependency
+npm run db:migrate:local           # creates the local D1 database under .wrangler/ (git-ignored)
+npm run dev                        # wrangler pages dev site --port 8811; run `python run_all.py verify` first so site/data exists
+node --test                        # JavaScript unit tests, no dependencies
+```
+
+`wrangler.toml` carries a placeholder `database_id` (`LOCAL-ONLY-REPLACE-ON-SETUP`) that works for local development only. `/admin` answers 503 locally because the Access variables are empty.
+
+## One-time Cloudflare setup (owner)
+
+Nothing here has been done yet; the repository is local only.
+
+1. Create the empty GitHub repository `georgeparamp/eastern-fathers-search` and push this one to it.
+2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing `LOCAL-ONLY-REPLACE-ON-SETUP`. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has a real id.
+3. Apply the schema to the real database: `npx wrangler d1 migrations apply efs --remote`.
+4. Cloudflare dashboard, Workers & Pages, Create application, Pages, Connect to Git. Pick the repository. Project name `eastern-fathers-search`. Production branch `main`. Build command `python run_all.py verify`, output directory `site`. Under Environment variables add `PYTHON_VERSION` = `3.12`. Save and Deploy.
+5. Check the binding. Because `wrangler.toml` has `pages_build_output_dir`, Cloudflare reads bindings and variables from that file. In the project, Settings, Bindings, `DB` should appear, pointing at `efs`.
+6. Zero Trust dashboard (one.dash.cloudflare.com), Access, Applications, Add an application, Self-hosted. Application name `efs admin`. Add public hostname `eastern-fathers-search.pages.dev`, path `admin*` (also add a second destination with path `admin/*` if the form asks for it). Add a policy: Action Allow, Include, Emails, your own address. Save. Preview deployments get their own hostnames (`<hash>.eastern-fathers-search.pages.dev`); add `*.eastern-fathers-search.pages.dev`, path `admin*` too, or turn preview deployments off.
+7. Open the new application, Overview, and copy the Application Audience (AUD) Tag. Your team domain is shown under Zero Trust, Settings, Custom Pages, or is the `<team>.cloudflareaccess.com` hostname on the login page.
+8. Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Pages redeploys. Visit https://eastern-fathers-search.pages.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
+9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `pages.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request`, Method equals POST. Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
+10. Optional page views: dashboard, Analytics & Logs, Web Analytics, Add a site, enter the hostname, choose the JS snippet option, and copy the `token` value. Put it in `site/config.js` as `cfBeaconToken`, commit and push. Leave it empty to load nothing.
+
+Database size is small: at a few thousand searches a day D1's free tier is ample. To see the raw rows: `npx wrangler d1 execute efs --remote --command "select * from requests order by id desc limit 20"`.
 
 ## Roadmap
 
@@ -126,7 +185,10 @@ In the GoatCounter dashboard, look at events whose paths start with `request/` (
 fsearch/        rights, split, tag, index, search, redact, build_pages (Python standard library only)
 topics.yaml     controlled vocabulary
 data/           manifest.json (public), passages/ (committed pilot data), tags/
-site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css (data, topic pages, sitemap.xml and robots.txt are generated)
+site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css, _headers, admin/ (data, topic pages, sitemap.xml and robots.txt are generated)
+functions/      Cloudflare Pages Functions: api/ (public), admin/ (Access-protected), _lib/ (redact, validate, rate limit, Access JWT)
+migrations/     D1 schema
+tests/js/       node --test unit tests for the Functions
 evals/          gold.yaml, run.py, baseline.json
 docs/           architecture.md
 tests/          unittest suite

@@ -102,7 +102,7 @@ def write_sitemap_and_robots(topics_dir, site_dir):
     with open(os.path.join(site_dir, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(xml) + "\n")
     with open(os.path.join(site_dir, "robots.txt"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % SITE_URL)
+        fh.write("User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: %ssitemap.xml\n" % SITE_URL)
     return len(urls)
 
 

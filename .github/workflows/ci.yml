@@ -17,3 +17,5 @@ jobs:
           node-version: "20"
       - name: Rebuild index, then run tests and evals
         run: python run_all.py verify
+      - name: JavaScript unit tests (Functions and client redaction)
+        run: node --test

@@ -1,0 +1,13 @@
+{
+  "name": "eastern-fathers-search",
+  "private": true,
+  "description": "Static search site plus Cloudflare Pages Functions for first-party events and requests.",
+  "scripts": {
+    "dev": "wrangler pages dev site --port 8811",
+    "db:migrate:local": "wrangler d1 migrations apply efs --local",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

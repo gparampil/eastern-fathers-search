@@ -1,0 +1,16 @@
+name = "eastern-fathers-search"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "site"
+
+# Public Access settings (not secrets). Leave empty and /admin answers 503 "admin not configured".
+# Fill in after creating the Cloudflare Access application (see README).
+[vars]
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "efs"
+# Placeholder: replace with the real id printed by `wrangler d1 create efs` (README, step 3).
+database_id = "LOCAL-ONLY-REPLACE-ON-SETUP"
+migrations_dir = "migrations"

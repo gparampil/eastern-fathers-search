@@ -7,3 +7,5 @@ site/topics/
 .DS_Store
 site/sitemap.xml
 site/robots.txt
+node_modules/
+.wrangler/

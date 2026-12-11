@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy | Eastern Fathers Search</title>
 <meta name="description" content="What Eastern Fathers Search counts, and what it does not.">
-<link rel="canonical" href="https://georgeparamp.github.io/eastern-fathers-search/privacy.html">
+<link rel="canonical" href="https://eastern-fathers-search.pages.dev/privacy.html">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,25 +14,27 @@
   <h1>Privacy</h1>
 </header>
 <main>
-  <p>This site counts how it is used, so the author can see which topics people look for and which are missing. It does not identify anyone.</p>
-  <h2>What is counted</h2>
+  <p>This site keeps a small record of how it is used, so the author can see which topics people look for and which are missing. It does not identify anyone.</p>
+  <h2>What is stored</h2>
   <ul>
-    <li>Page views, including topic pages.</li>
-    <li>Search terms, and how many results each search returned.</li>
-    <li>Which passages are opened to read in full.</li>
+    <li>Search terms, after the filter below has been applied, and how many results each search returned.</li>
+    <li>Which passages are opened to read in full (the passage id).</li>
     <li>Use of the topic and author filters.</li>
-    <li>The text typed into the request box, or the search term sent with the Request button. These are counted the same way as search terms.</li>
+    <li>The text typed into the request box, or the search term sent with the Request button, after the same filter.</li>
+    <li>The time of each of these, to the minute, in UTC, and the page it happened on.</li>
   </ul>
-  <p>A search term or request that contains an @ sign, a run of six or more digits, or a web address is not recorded; only the word "redacted" is counted in its place.</p>
-  <h2>What is not collected</h2>
+  <p>A search term or request that contains an @ sign, a run of six or more digits, a phone number written with spaces or dashes, or a web address is not recorded; only the word "redacted" is stored in its place. The filter runs in your browser and again on the server.</p>
+  <h2>What is not stored</h2>
   <ul>
+    <li>No IP addresses.</li>
     <li>No cookies.</li>
-    <li>No personal identifiers, no accounts, no advertising.</li>
-    <li>No IP addresses are stored by this site.</li>
+    <li>No user agent, device or browser details, no accounts, no identifier of any kind, no advertising.</li>
   </ul>
-  <h2>Who does the counting</h2>
-  <p>Counting is done by <a href="https://www.goatcounter.com/">GoatCounter</a>, a privacy-focused analytics service. It is switched off until the site owner sets it up; while it is off, nothing is loaded and nothing is sent.</p>
-  <p>Visitors who use a tracker blocker are not counted. A request sent from a blocked browser is not received; the page offers a pre-filled GitHub issue instead.</p>
+  <p>To slow down automated abuse, the server briefly holds a one-way hash of your address in memory. It changes every day, is never written to storage, and cannot be turned back into an address.</p>
+  <h2>Where it is kept</h2>
+  <p>In this site's own database on Cloudflare, which also hosts the site. Nothing is sent to any other analytics service. Only the site owner can read the records, through a login-protected page.</p>
+  <p>If the owner has switched on Cloudflare Web Analytics, page views are counted by Cloudflare without cookies. It is off unless a token is set in the site's configuration; while it is off, no script from Cloudflare is loaded.</p>
+  <p>A request that cannot be sent (for example, if your browser or network blocks it) is not stored; the page then offers a pre-filled GitHub issue instead.</p>
   <h2>Questions</h2>
   <p>Open an issue at <a href="https://github.com/georgeparamp/eastern-fathers-search/issues">the project repository</a>.</p>
 </main>

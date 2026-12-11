@@ -1,7 +1,8 @@
-/* Site settings. Leave goatcounter empty to load no analytics and send nothing.
-   To turn analytics on, set it to your GoatCounter site code, e.g. "georgeparamp"
-   (the part before .goatcounter.com). */
+/* Site settings.
+   issuesUrl: where the pre-filled topic-request issue link points (fallback when a request cannot be sent).
+   cfBeaconToken: optional Cloudflare Web Analytics token for cookieless page views.
+   Leave it empty and that beacon is never loaded. */
 window.EFS_CONFIG = {
-  goatcounter: "",
-  issuesUrl: "https://github.com/georgeparamp/eastern-fathers-search/issues/new"
+  issuesUrl: "https://github.com/georgeparamp/eastern-fathers-search/issues/new",
+  cfBeaconToken: ""
 };
