@@ -258,7 +258,7 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1892,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -268,7 +268,7 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1893,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -278,7 +278,7 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1894,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {

@@ -16,6 +16,7 @@ Usage
   python -m fsearch.tag estimate --source DIR [--passages DIR]
 """
 import argparse
+import collections
 import glob
 import json
 import math
@@ -85,11 +86,14 @@ def compile_cues(topics):
     return compiled
 
 
-def count_cue(tokens, seq):
+def count_cue(tokens, seq, counts=None):
     n, hits = len(seq), 0
+    if counts is None:
+        counts = collections.Counter(tokens)
     if n == 1:
-        w = seq[0]
-        return sum(1 for x in tokens if x == w)
+        return counts.get(seq[0], 0)
+    if any(w not in counts for w in seq):  # a phrase cannot occur unless every word does
+        return 0
     for i in range(len(tokens) - n + 1):
         if tuple(tokens[i:i + n]) == seq:
             hits += 1
@@ -98,10 +102,11 @@ def count_cue(tokens, seq):
 
 def tag_passage(tokens, compiled):
     scored = []
+    counts = collections.Counter(tokens)
     for tid, seqs in compiled.items():
         total, distinct = 0, 0
         for seq in seqs:
-            c = count_cue(tokens, seq)
+            c = count_cue(tokens, seq, counts)
             if c:
                 total += c
                 distinct += 1

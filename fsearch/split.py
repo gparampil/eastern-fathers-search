@@ -36,6 +36,17 @@ DEMO = re.compile(r"^Demonstration\s+([IVXLCDM]+)\.\s*—\s*(.*)$")
 REFRAIN = re.compile(r"^(R\.,?\s|\(?Resp\.?\s?-|Resp\.\s?-)")
 SKIP_TRIGGER = re.compile(r"^(Introduction|Preface|The Argument|Argument)\.?$", re.I)
 FOOTNOTE_DIGITS = re.compile(r"(?<=[A-Za-z’'.,;:!?)\]])\d{1,3}(?=[\s,.;:!?)\]\"”’-]|$)")
+SECT = re.compile(r"^§\s?(\d{1,3})\.\s*(.*)$")
+SIMPLE_UNITS = {
+    "lecture": (re.compile(r"^(Lecture)\s+([IVXLCDM]+)\.\s*(.*)$"), "Lecture"),
+    "oration": (re.compile(r"^(Oration)\s+([IVXLCDM]+)\.\s*(.*)$"), "Oration"),
+    "epistle": (re.compile(r"^(Ep\.)\s+([IVXLCDM]+)\.\s*(.*)$"), "Letter"),
+}
+ROMTITLE = re.compile(r"^([IVXLC]{1,6})\.\s+(\S.*)$")
+DASH_UNITS = {
+    "chapdash": re.compile(r"^(Chapter)\s+([IVXLCDM]+)\.\s*[—–-]+\s*(.*)$"),
+    "letterdash": re.compile(r"^(Letter)\s+([IVXLCDM]+)\.\s*[—–-]+\s*(.*)$"),
+}
 MIN_CHARS = 60
 MERGE_BELOW = 280
 SPLIT_ABOVE = 2400
@@ -134,7 +145,7 @@ def find_events(cleaned, profile, volume):
         rx = re.compile(pat)
         for n, t in cleaned:
             if rx.match(t.strip()) and n not in events:
-                events[n] = ("skip",)
+                events[n] = ("skip", "soft")
     return events, titles_consumed
 
 
@@ -146,12 +157,31 @@ def work_info(profile, key):
 
 
 class Unit:
-    def __init__(self, kind, number, label, slug, title=None):
+    def __init__(self, kind, number, label, slug, title=None, rest="", summary=False):
         self.kind, self.number, self.label, self.slug, self.title = kind, number, label, slug, title
+        self.rest, self.summary = rest, summary  # rest: text on the heading line itself
         self.lines = []
 
 
 def unit_from_line(s, mode, wkind):
+    if mode == "sect":
+        m = SECT.match(s)
+        if m:
+            n = int(m.group(1))
+            return Unit("section", n, "§%d" % n, "s-%d" % n, rest=m.group(2), summary=True)
+    if mode in SIMPLE_UNITS:
+        rx, kind = SIMPLE_UNITS[mode]
+        m = rx.match(s)
+        if m:
+            n = roman_to_int(m.group(2))
+            return Unit(kind.lower(), n, "%s %d" % (kind, n), "%s-%d" % (kind.lower(), n),
+                        title=m.group(3).strip() or None)
+    if mode in DASH_UNITS:
+        m = DASH_UNITS[mode].match(s)
+        if m:
+            n = roman_to_int(m.group(2))
+            k = m.group(1)
+            return Unit(k.lower(), n, "%s %d" % (k, n), "%s-%d" % (k.lower(), n), rest=m.group(3), summary=True)
     m = UNIT_GENERIC.match(s)
     if m:
         n = roman_to_int(m.group(2))
@@ -176,6 +206,15 @@ def unit_from_line(s, mode, wkind):
             return Unit("demonstration", n, "Demonstration %d" % n, "demonstration-%d" % n, m.group(2).rstrip("."))
         if s == "Letter of an Inquirer.":
             return Unit("letter", None, "Letter of an Inquirer", "letter-of-an-inquirer")
+    return None
+
+
+def alias_unit(s, profile):
+    """Headings the dump prints in a one-off shape, named in profile["unit_alias"]."""
+    for pat, (kind, number, label) in profile.get("unit_alias", {}).items():
+        if re.match(pat, s):
+            slug = "%s-%d" % (kind, number) if number else slugify(label)
+            return Unit(kind, number, label, slug)
     return None
 
 
@@ -204,6 +243,8 @@ def segment(cleaned, profile, volume, markers=()):
     cur_work, cur_unit, skipping = None, None, True
     intro_skip = False  # editorial block inside a work; ends at a unit heading or a "1." line
     counters = {}
+    prefix = None
+    soft = False  # a skip from a marker pattern ends at the next unit heading
     start_line = profile.get("start_line", 0)
     for n, t in cleaned:
         s = t.strip()
@@ -213,6 +254,7 @@ def segment(cleaned, profile, volume, markers=()):
         if ev:
             if ev[0] == "skip":
                 skipping, cur_unit = True, None
+                soft = len(ev) > 1
                 cur_work = cur_work  # keep until next work event
                 continue
             info = work_info(profile, ev[1])
@@ -220,11 +262,17 @@ def segment(cleaned, profile, volume, markers=()):
                         "unit_kind": info[3] if len(info) > 3 else None,
                         "mode": info[4] if len(info) > 4 else "generic", "units": []}
             works.append(cur_work)
-            cur_unit, skipping, intro_skip = None, False, False
+            cur_unit, skipping, intro_skip, prefix = None, False, False, None
             if n in consumed:
                 continue
         if n in consumed or RULE.match(s):
             continue
+        if s and profile.get("drop_lines") and re.match(profile["drop_lines"], s):
+            continue
+        if skipping and soft and s and cur_work is not None and profile.get("resume_on_unit"):
+            u0 = unit_from_line(s, cur_work["mode"], cur_work["unit_kind"]) or alias_unit(s, profile)
+            if u0:
+                skipping, soft, cur_unit = False, False, None
         if profile.get("sequential") and skipping and s and len(works) < len(profile["works"]):
             # volumes of homilies on successive books: after a title page the next
             # "Homily I." starts the next work in the order the profile lists them
@@ -272,10 +320,24 @@ def segment(cleaned, profile, volume, markers=()):
             continue
         if s:
             unit = unit_from_line(s, cur_work["mode"], cur_work["unit_kind"]) or \
-                extra_unit(s, cur_work["slug"], counters)
+                extra_unit(s, cur_work["slug"], counters) or alias_unit(s, profile)
+            m_rt = ROMTITLE.match(s) if (not unit and cur_work["mode"] == "romtitle") else None
+            if m_rt and roman_to_int(m_rt.group(1)) == (cur_unit.number + 1 if cur_unit and cur_unit.number else 1):
+                k = roman_to_int(m_rt.group(1))
+                unit = Unit(cur_work["unit_kind"].lower(), k, "%s %d" % (cur_work["unit_kind"], k),
+                            "%s-%d" % (cur_work["unit_kind"].lower(), k), title=m_rt.group(2))
+            if unit and unit.kind in profile.get("prefix_kinds", ()):
+                prefix = (unit.label, unit.slug)  # e.g. "Book 2": prefixes the section units
+                cur_unit = None
+                continue
+            if unit and prefix and unit.kind == "section":
+                unit.label = "%s, %s" % (prefix[0], unit.label)
+                unit.slug = "%s-%s" % (prefix[1], unit.slug)
         if unit:
             cur_unit = unit
             cur_work["units"].append(unit)
+            if unit.rest:
+                unit.lines.append((n, unit.rest))
             continue
         if cur_unit is None:
             if not s:
@@ -332,6 +394,18 @@ def drop_editorial_prefix(unit_lines, multiline_subtitle=False):
     nonblank = [(i, s) for i, (_, s) in enumerate(lines[:3]) if s]
     if nonblank and len(nonblank[0][1]) < 100 and re.match(r"^(To |Basil to |Without address|Libanius to|On |Concerning )", nonblank[0][1]):
         return nonblank[0][1], lines[nonblank[0][0] + 1:]
+    return None, lines
+
+
+def drop_summary(unit_lines, limit=14):
+    """An editor's summary follows a section heading ("§2. Evil no part of ..."). It
+    ends at the first line that closes a sentence. Returns (title, remaining lines)."""
+    lines = list(unit_lines)
+    body = [(i, s) for i, (_, s) in enumerate(lines) if s]
+    for k, (i, s) in enumerate(body[:limit]):
+        if re.search(r"\.[\)\u201d\u2019\"]?$", s) and not re.search(r"\b[A-Z]\.$", s):
+            title = " ".join(x for _, x in body[:k + 1])
+            return re.sub(r"(\w)- (?=\w)", r"\1", title), lines[i + 1:]
     return None, lines
 
 
@@ -452,7 +526,10 @@ def split_volume(source_dir, slug):
         if ov:
             author, author_short = ov
         for unit in w["units"]:
-            title, ulines = drop_editorial_prefix(unit.lines, profile.get("multiline_subtitle", False)) if profile["style"] == "pdf" else (None, unit.lines)
+            if unit.summary:
+                title, ulines = drop_summary(unit.lines)
+            else:
+                title, ulines = drop_editorial_prefix(unit.lines, profile.get("multiline_subtitle", False)) if profile["style"] == "pdf" else (None, unit.lines)
             if profile["style"] == "plain":
                 ulines = [(n, s) for n, s in ulines if not NAV.match(s)]
                 if profile.get("footnote_digits"):
