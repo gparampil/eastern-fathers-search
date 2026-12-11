@@ -1,0 +1,40 @@
+# Roadmap
+
+Read this first in a new session. Owner decisions: Cloudflare stays on the free plan; each Claude session is one package, using no more than about 30% of the owner's Claude allowance; the Latin West writers are excluded; visitor country, region and city are logged.
+
+## Done (2026-12-11 to 12)
+
+| Package | Result |
+|---|---|
+| 0. Meaning search on the 3 pilot volumes | Live behind Access. Workers AI EmbeddingGemma 2 at 768 dims, Vectorize `efs-passages`, RRF fusion with keyword search. Recall@10 on n=10: kw 0.25, semantic 0.32, hybrid 0.30; topic coverage 0.56 → 0.69. |
+| Latency | Late meaning results merge in place; `Server-Timing` header. Worker time 0.4 to 0.9 s. |
+| 1. Analytics | Country, region and city from `request.cf` (migration 0002, applied remotely); a search is counted once it is finished. |
+| Free-tier study | `docs/free-tier-study.md`: 128 dims with chunks of up to 2,000 chars keeps most of the recall and fits the free limits. |
+| Full corpus staged | 37,997 passages from 28 volumes (`docs/corpus-status.md`); only the 3 pilot volumes are live. Excluded authors are listed in `data/excluded-authors.yaml`. |
+| Full corpus embedded | 26,381 chunks at 128 dims, cached in `data-private/` (1,433 neurons). Tags in `data/tags/semantic-full-128.jsonl`. Switch-over plan in `docs/full-corpus-index-plan.md`. |
+| 3. Design mockups | `mockups/index.html`, waiting for the owner's approval. |
+
+## For the owner to review
+
+1. The design mockups (`mockups/index.html`).
+2. **John of Damascus, *Orthodox Faith*.** This looks like the 1958 Catholic University of America translation, which is not public domain. It is skipped, and its metadata needs correcting in btb.
+3. The splitter's judgement calls (`docs/corpus-status.md`):
+   - Constantine's Oration is dropped.
+   - The apocrypha in ANF-09 are dropped.
+   - Origen's De Principiis, which survives in Rufinus's Latin, is kept.
+4. The full-corpus spot check (`docs/full-corpus-spotcheck.md`). "Prayer of the heart" is weak.
+5. The gold set (`evals/gold.yaml`). There are only 10 questions and they are unreviewed, and they cover the pilot volumes only.
+6. Topic descriptions in `topics.yaml`, which are drafts. `scripture` gets only 1 meaning tag across the full corpus.
+
+## Next packages (one per session)
+
+| # | Package | Notes |
+|---|---|---|
+| 2 | Sources page | Build it in the approved design. Data is in `data/manifest.json` and `data/excluded-authors.yaml`. |
+| 4 | Build the approved design | |
+| 5 | Keyword search on the server (D1 FTS5) | Needed before the full corpus can go live, because the browser index is 5 MB for 3 volumes. |
+| 6 | Index switch-over | Follow `docs/full-corpus-index-plan.md`. Delete `efs-passages` first, because the 5M stored-dims limit is account-wide. Short chunk ids, because some ids are over 64 bytes. |
+| 7 | Make the full corpus live | Run the evals on it, and extend the gold set to the new volumes. |
+| 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, make the repo public, draft the LinkedIn post. |
+
+Free limits to check before each package: Workers AI 10k neurons a day; Vectorize 5M stored and 30M queried dims a month; D1 5M rows read a day; Workers 100k requests a day.
