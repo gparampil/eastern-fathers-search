@@ -40,11 +40,13 @@ SECT = re.compile(r"^§\s?(\d{1,3})\.\s*(.*)$")
 SIMPLE_UNITS = {
     "lecture": (re.compile(r"^(Lecture)\s+([IVXLCDM]+)\.\s*(.*)$"), "Lecture"),
     "oration": (re.compile(r"^(Oration)\s+([IVXLCDM]+)\.\s*(.*)$"), "Oration"),
+    "dialogue": (re.compile(r"^(Dialogue)\s+([IVXLCDM]+)\.\s*[—–-]*\s*(.*)$"), "Dialogue"),
     "epistle": (re.compile(r"^(Ep\.)\s+([IVXLCDM]+)\.\s*(.*)$"), "Letter"),
 }
-ROMTITLE = re.compile(r"^([IVXLC]{1,6})\.\s+(\S.*)$")
+ROMTITLE = re.compile(r"^([IVXLC]{1,9})\.\s+(\S.*)$")
 DASH_UNITS = {
     "chapdash": re.compile(r"^(Chapter)\s+([IVXLCDM]+)\.\s*[—–-]+\s*(.*)$"),
+    "chaptitle": re.compile(r"^(Chapter)\s+([IVXLCDM]+)\.\s*[—–-]+\s*(.*)$"),
     "letterdash": re.compile(r"^(Letter)\s+([IVXLCDM]+)\.\s*[—–-]+\s*(.*)$"),
 }
 MIN_CHARS = 60
@@ -181,7 +183,8 @@ def unit_from_line(s, mode, wkind):
         if m:
             n = roman_to_int(m.group(2))
             k = m.group(1)
-            return Unit(k.lower(), n, "%s %d" % (k, n), "%s-%d" % (k.lower(), n), rest=m.group(3), summary=True)
+            return Unit(k.lower(), n, "%s %d" % (k, n), "%s-%d" % (k.lower(), n), rest=m.group(3),
+                        summary=(mode != "chaptitle"))
     m = UNIT_GENERIC.match(s)
     if m:
         n = roman_to_int(m.group(2))
@@ -330,7 +333,7 @@ def segment(cleaned, profile, volume, markers=()):
                 prefix = (unit.label, unit.slug)  # e.g. "Book 2": prefixes the section units
                 cur_unit = None
                 continue
-            if unit and prefix and unit.kind == "section":
+            if unit and prefix and unit.kind in profile.get("prefix_apply", ("section",)):
                 unit.label = "%s, %s" % (prefix[0], unit.label)
                 unit.slug = "%s-%s" % (prefix[1], unit.slug)
         if unit:

@@ -12,6 +12,11 @@
   volumes: []
   passages_dropped: 0
   dropped_by_volume: []
+- author: Constantine the Great
+  reason: "Latin West (owner decision 2026-12-11): Oration to the Assembly of the Saints, written in Latin and translated into Greek by Eusebius's court translators"
+  volumes: [npnf2-01-eusebius-church-history]
+  passages_dropped: 64
+  dropped_by_volume: [npnf2-01-eusebius-church-history=64]
 - author: Cyprian
   reason: "Latin West (owner decision 2026-12-11)"
   volumes: []
@@ -19,14 +24,14 @@
   dropped_by_volume: []
 - author: Gennadius
   reason: "Latin West (owner decision 2026-12-11)"
-  volumes: []
-  passages_dropped: 0
-  dropped_by_volume: []
+  volumes: [npnf2-03-theodoret-jerome-gennadius-rufinus]
+  passages_dropped: 103
+  dropped_by_volume: [npnf2-03-theodoret-jerome-gennadius-rufinus=103]
 - author: Jerome
   reason: "Latin West (owner decision 2026-12-11)"
-  volumes: []
-  passages_dropped: 0
-  dropped_by_volume: []
+  volumes: [npnf2-03-theodoret-jerome-gennadius-rufinus]
+  passages_dropped: 460
+  dropped_by_volume: [npnf2-03-theodoret-jerome-gennadius-rufinus=460]
 - author: Lactantius
   reason: "Latin West (owner decision 2026-12-11)"
   volumes: []
@@ -44,9 +49,9 @@
   dropped_by_volume: []
 - author: Rufinus
   reason: "Latin West (owner decision 2026-12-11)"
-  volumes: []
-  passages_dropped: 0
-  dropped_by_volume: []
+  volumes: [npnf2-03-theodoret-jerome-gennadius-rufinus]
+  passages_dropped: 237
+  dropped_by_volume: [npnf2-03-theodoret-jerome-gennadius-rufinus=237]
 - author: Tertullian
   reason: "Latin West (owner decision 2026-12-11)"
   volumes: []

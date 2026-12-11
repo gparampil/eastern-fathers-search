@@ -238,7 +238,7 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1890,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -248,7 +248,7 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1892,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -316,6 +316,14 @@
       "passages_dropped": 0
     },
     {
+      "author": "Constantine the Great",
+      "reason": "Latin West (owner decision 2026-12-11): Oration to the Assembly of the Saints, written in Latin and translated into Greek by Eusebius's court translators",
+      "volumes": [
+        "npnf2-01-eusebius-church-history"
+      ],
+      "passages_dropped": 64
+    },
+    {
       "author": "Cyprian",
       "reason": "Latin West (owner decision 2026-12-11)",
       "volumes": [],
@@ -324,14 +332,18 @@
     {
       "author": "Gennadius",
       "reason": "Latin West (owner decision 2026-12-11)",
-      "volumes": [],
-      "passages_dropped": 0
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 103
     },
     {
       "author": "Jerome",
       "reason": "Latin West (owner decision 2026-12-11)",
-      "volumes": [],
-      "passages_dropped": 0
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 460
     },
     {
       "author": "Lactantius",
@@ -354,8 +366,10 @@
     {
       "author": "Rufinus",
       "reason": "Latin West (owner decision 2026-12-11)",
-      "volumes": [],
-      "passages_dropped": 0
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 237
     },
     {
       "author": "Tertullian",

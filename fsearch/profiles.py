@@ -22,6 +22,10 @@ EXCLUDED_AUTHORS = {name: EXCLUSION_REASON for name in [
     "Tertullian", "Cyprian", "Jerome", "Novatian", "Lactantius", "Rufinus",
     "Minucius Felix", "Commodian", "Arnobius", "Gennadius",
 ]}
+# Further Latin writers found in the volumes (added by the splitter run, for the owner to confirm).
+EXCLUDED_AUTHORS.update({
+    "Constantine the Great": EXCLUSION_REASON + ": Oration to the Assembly of the Saints, written in Latin and translated into Greek by Eusebius's court translators",
+})
 
 CHRYSOSTOM = "npnf1-09-chrysostom-priesthood"
 BASIL = "npnf2-08-basil"
@@ -430,3 +434,67 @@ STATUS.update({
     "isaac-of-nineveh-mystic-treatises-wensinck": ("usable with issues", _OCR + "Wensinck's translation of the Mystic Treatises. Only some of the 82 treatise numbers survive in the OCR, so units cover runs (labelled, for example, Treatises 6-10). Introduction and Register left out."),
     "narsai-liturgical-homilies-connolly": ("usable with issues", "Connolly's English translation of four Liturgical Homilies (XVII, XXII, XXI, XXXII), cited by paragraph. Connolly's introduction, notes, appendix (Syriac text) and indexes left out; some footnote lines remain."),
 })
+
+
+PROFILES["npnf2-01-eusebius-church-history"] = {
+    "short": "npnf2-01", "style": "pdf", "author": "Eusebius of Caesarea", "author_short": "Eusebius",
+    "auto_rules": False, "implicit_first_section": "auto", "skip_markers": [],
+    "prefix_kinds": ("book",), "prefix_apply": ("chapter",),
+    "works": [
+        ("ch", "Church History", "church-history", "Chapter", "chaptitle"),
+        ("mp", "Martyrs of Palestine", "martyrs-of-palestine", "Chapter", "generic"),
+        ("lc", "Life of Constantine", "life-of-constantine", "Chapter", "chaptitle"),
+        ("conor", "Oration of Constantine to the Assembly of the Saints", "constantine-oration", "Chapter", "chaptitle"),
+        ("euor", "Oration in Praise of Constantine", "oration-praise-constantine", "Chapter", "chaptitle"),
+    ],
+    "author_overrides": {"conor": ("Constantine the Great", "Constantine")},
+    "anchors": [
+        ("work", 5985, "Book I.", "ch"),
+        ("work", 17876, "Martyrs of Palestine.", "mp"),
+        ("work", 18770, "Book IX.", "ch"),
+        ("skip", 20546, "Supplementary Notes", None),
+        ("work", 25727, "Book I.", "lc"),
+        ("skip", 30968, "The Oration", None),
+        ("work", 30974, "Chapter I.", "conor"),
+        ("skip", 32222, "The Oration", None),
+        ("work", 32229, "Prologue to the Oration.", "euor"),
+        ("skip", 34273, "INDEX OF SUBJECTS", None),
+    ],
+}
+STATUS["npnf2-01-eusebius-church-history"] = ("good", "Church History Books 1-10 by chapter and printed section, the Life of Constantine (four books by chapter), and Eusebius's Oration in Praise of Constantine. Constantine's own Oration to the Assembly of the Saints is dropped (written in Latin; recorded in data/excluded-authors.yaml). Prolegomena, notes and indexes left out. The letters and edicts of Constantine quoted inside the Life stay with it under Eusebius's name.")
+
+
+PROFILES["npnf2-03-theodoret-jerome-gennadius-rufinus"] = {
+    "short": "npnf2-03", "style": "pdf", "author": "Theodoret of Cyrus", "author_short": "Theodoret",
+    "auto_rules": False, "implicit_first_section": "auto", "skip_markers": [],
+    "prefix_kinds": ("book",), "prefix_apply": ("chapter",),
+    "works": [
+        ("hist", "Ecclesiastical History", "ecclesiastical-history", "Chapter", "chaptitle"),
+        ("dial", "Dialogues (Eranistes)", "dialogues", "Dialogue", "dialogue"),
+        ("letters", "Letters", "letters", "Letter", "romtitle"),
+        ("jerome", "Lives of Illustrious Men (Jerome)", "jerome-lives", "Section", "generic"),
+        ("gennadius", "Lives of Illustrious Men (Gennadius)", "gennadius-lives", "Section", "generic"),
+        ("rufinus", "Writings of Rufinus", "rufinus", "Section", "generic"),
+        ("jerome2", "Apology against Rufinus (Jerome)", "jerome-apology", "Book", "generic"),
+        ("rufinus2", "Prefaces of Rufinus", "rufinus-prefaces", "Section", "generic"),
+    ],
+    "author_overrides": {"jerome": ("Jerome", "Jerome"), "jerome2": ("Jerome", "Jerome"),
+                         "gennadius": ("Gennadius", "Gennadius"),
+                         "rufinus": ("Rufinus", "Rufinus"), "rufinus2": ("Rufinus", "Rufinus")},
+    "anchors": [
+        ("work", 4668, "Book I.", "hist"),
+        ("work", 12287, "Prologue.", "dial"),
+        ("skip", 18389, "Letters of the Blessed", None),
+        ("work", 18392, "I. To an Unknown", "letters"),
+        ("skip", 24883, "Jerome and Gennadius", None),
+        ("work", 25138, "Preface.", "jerome"),
+        ("work", 27250, "III. Gennadius.", "gennadius"),
+        ("skip", 28726, "Jerome", None),
+        ("work", 29319, "Preface to the Commentary", "rufinus"),
+        ("skip", 33790, "Jerome", None),
+        ("work", 33793, "Book I.", "jerome2"),
+        ("work", 39442, "Preface to the Translation of the Sayings", "rufinus2"),
+        ("skip", 39698, "Indexes", None),
+    ],
+}
+STATUS["npnf2-03-theodoret-jerome-gennadius-rufinus"] = ("usable with issues", "Only Theodoret is kept: the Ecclesiastical History by book and chapter, the Dialogues (Eranistes) by dialogue, and the Letters by number. Jerome, Gennadius and Rufinus are split and then dropped by the author filter (counts in data/excluded-authors.yaml). Prolegomena, the editors' tables and indexes are left out. Boundaries between the dropped Latin works are approximate; they affect only the dropped counts.")
