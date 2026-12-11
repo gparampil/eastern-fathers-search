@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Eastern Fathers Search: design mockups</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<h1>Design mockups</h1>
+<p class="lede">Five static pages for review. Passages, citations and topic text are copied from the three searchable volumes; counts on the results and admin pages are sample figures. Nothing here touches the live <code>site/</code> folder.</p>
+
+<ul class="page-list">
+<li><a href="home.html">Home<small>Search box, example queries, 12 of 68 topics, sources note</small></a></li>
+<li><a href="results.html">Results: &ldquo;forgiving enemies&rdquo;<small>Filter rail, passage cards, match badges. Buttons at the top switch to the &ldquo;adding related passages&rdquo; and &ldquo;no results&rdquo; states</small></a></li>
+<li><a href="topic.html">Topic: Prayer<small>Definition, how passages were filed, grouped by author with counts</small></a></li>
+<li><a href="sources.html">Sources<small>Rights rule, volume table, excluded volumes</small></a></li>
+<li><a href="admin.html">Admin<small>Summary tiles and tables, with sample data</small></a></li>
+</ul>
+
+<h2>Design notes</h2>
+<div class="measure">
+<h3>Direction</h3>
+<p>A well-set book, not a dashboard. Serif for headings and passage text, sans for interface chrome (navigation, buttons, counts, citations). Hairline rules instead of boxes or shadows. One accent colour, a muted oxblood, used for links, topic names, the primary button and the focus ring. Everything else is ink, paper and grey-brown.</p>
+<p>Citations are the point of the site, so each card leads with the author and work in small capitals, ahead of the text. Reading width is capped at 68 characters. Passage excerpts are clamped to four lines with a one-tap &ldquo;Read full passage&rdquo;.</p>
+</div>
+
+<h3>Type scale</h3>
+<div class="scale">
+<p style="font:600 var(--t-xl)/1.2 var(--serif)">Display 28 to 40 px, serif, semibold (page title)</p>
+<p style="font:600 var(--t-lg)/1.3 var(--serif)">Section 22 px, serif, semibold</p>
+<p style="font:var(--t-base)/1.65 var(--serif)">Passage text 18 px, serif, line height 1.65 to 1.7</p>
+<p style="font:var(--t-ui)/1.4 var(--sans)">Interface 16 px, system sans (buttons, inputs, navigation)</p>
+<p style="font:var(--t-sm)/1.5 var(--sans)">Secondary 15 px, sans (counts, notes, table cells)</p>
+<p style="font:500 var(--t-xs)/1.5 var(--sans);letter-spacing:.06em;text-transform:uppercase">Citation line 13 px, sans, small capitals, tracked</p>
+</div>
+<p class="muted sans small">Serif stack: Iowan Old Style, Palatino Linotype, Palatino, Book Antiqua, Georgia, serif. Sans stack: system-ui, Segoe UI, Roboto, Helvetica Neue, Arial. No web fonts are downloaded.</p>
+
+<h3>Colour (light / dark)</h3>
+<ul class="swatches"><li><div class="chip" style="background:#faf6ee"></div><span class="t"><b>paper</b><br>#faf6ee / #181512</span></li><li><div class="chip" style="background:#f2ebdc"></div><span class="t"><b>paper-2</b><br>#f2ebdc / #231f1b</span></li><li><div class="chip" style="background:#fffdf8"></div><span class="t"><b>card</b><br>#fffdf8 / #1e1a16</span></li><li><div class="chip" style="background:#1f1a17"></div><span class="t"><b>ink</b><br>#1f1a17 / #ede6da</span></li><li><div class="chip" style="background:#5c534b"></div><span class="t"><b>muted</b><br>#5c534b / #b3a99c</span></li><li><div class="chip" style="background:#7a2230"></div><span class="t"><b>accent</b><br>#7a2230 / #e3a3ab</span></li><li><div class="chip" style="background:#f1dd9e"></div><span class="t"><b>mark</b><br>#f1dd9e / #5b4a1b</span></li><li><div class="chip" style="background:#8a7f72"></div><span class="t"><b>edge</b><br>#8a7f72 / #8f8578</span></li><li><div class="chip" style="background:#d8cfbd"></div><span class="t"><b>rule</b><br>#d8cfbd / #3a332c</span></li><li><div class="chip" style="background:#2d5a3a"></div><span class="t"><b>ok</b><br>#2d5a3a / #8fcba0</span></li><li><div class="chip" style="background:#8a4b0a"></div><span class="t"><b>warn</b><br>#8a4b0a / #e5b572</span></li></ul>
+
+<h3>Spacing</h3>
+<p class="measure">A 4 px base: 4, 8, 12, 16, 24, 32, 48, 72. Cards are separated by hairlines and 24 px of padding, not by borders and shadows. Section headings get 48 px above them. The page container is 72 rem wide; text blocks stop at 68 characters.</p>
+
+<h3>Accessibility</h3>
+<ul class="measure">
+<li><b>Contrast:</b> all text pairs meet WCAG AA 4.5:1, and borders and focus rings meet 3:1, in both light and dark schemes (table below). Hairline rules are decorative and are not counted.</li>
+<li><b>Focus:</b> a 3 px accent ring with a 2 px offset on every interactive element; a skip link is first on each page.</li>
+<li><b>Touch targets:</b> buttons, inputs, nav links, chips, checkboxes with their labels and text links in lists are at least 44 px high.</li>
+<li><b>Motion:</b> the only animations are the spinner and the chevron turn; both stop under <code>prefers-reduced-motion</code>.</li>
+<li><b>Dark mode:</b> follows <code>prefers-color-scheme</code>; colours are redefined, not inverted, so the accent stays a muted rose on dark.</li>
+<li><b>Mobile:</b> single column from 375 px; the filter rail collapses into a &ldquo;Filters&rdquo; button below 54 rem and is a fixed rail above it; tables scroll sideways inside their own box.</li>
+<li><b>Structure:</b> one h1 per page, landmarks (header, nav, main, footer), real buttons and labels, <code>aria-expanded</code> on the expand button, status text announced politely. Match type is stated in words, never by colour alone.</li>
+<li><b>No external requests:</b> no fonts, scripts, images or stylesheets are loaded from elsewhere. The only scripts are short inline ones for the state switcher, expand and copy.</li>
+</ul>
+
+<h2>Contrast pairs</h2>
+<p class="muted sans small">Computed with the WCAG 2.x relative luminance formula from the values in <code>mock.css</code>.</p>
+<div class="table-wrap"><table>
+<caption class="sr">Contrast ratios</caption>
+<thead><tr><th scope="col">Use</th><th scope="col">Pair</th><th scope="col" class="n">Needs</th><th scope="col" class="n">Light</th><th scope="col"></th><th scope="col" class="n">Dark</th><th scope="col"></th></tr></thead>
+<tbody><tr><td>Body and heading text</td><td><code>ink</code> on <code>paper</code></td><td class="n">4.5:1</td><td class="n">16.0:1</td><td><span class="pill ok">Pass</span></td><td class="n">14.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Body text on card/input</td><td><code>ink</code> on <code>card</code></td><td class="n">4.5:1</td><td class="n">17.0:1</td><td><span class="pill ok">Pass</span></td><td class="n">13.9:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Text on quiet panel and table head</td><td><code>ink</code> on <code>paper-2</code></td><td class="n">4.5:1</td><td class="n">14.5:1</td><td><span class="pill ok">Pass</span></td><td class="n">13.2:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Muted text (citations, counts, notes)</td><td><code>muted</code> on <code>paper</code></td><td class="n">4.5:1</td><td class="n">7.0:1</td><td><span class="pill ok">Pass</span></td><td class="n">7.9:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Muted text on panel / table head</td><td><code>muted</code> on <code>paper-2</code></td><td class="n">4.5:1</td><td class="n">6.3:1</td><td><span class="pill ok">Pass</span></td><td class="n">7.1:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Muted text on card</td><td><code>muted</code> on <code>card</code></td><td class="n">4.5:1</td><td class="n">7.4:1</td><td><span class="pill ok">Pass</span></td><td class="n">7.5:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Links, topic names, quiet buttons</td><td><code>accent</code> on <code>paper</code></td><td class="n">4.5:1</td><td class="n">9.3:1</td><td><span class="pill ok">Pass</span></td><td class="n">8.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Links on quiet panel</td><td><code>accent</code> on <code>paper-2</code></td><td class="n">4.5:1</td><td class="n">8.4:1</td><td><span class="pill ok">Pass</span></td><td class="n">7.9:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Quiet buttons on card</td><td><code>accent</code> on <code>card</code></td><td class="n">4.5:1</td><td class="n">9.8:1</td><td><span class="pill ok">Pass</span></td><td class="n">8.3:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Primary button label</td><td><code>on-accent</code> on <code>accent</code></td><td class="n">4.5:1</td><td class="n">9.3:1</td><td><span class="pill ok">Pass</span></td><td class="n">8.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Highlighted matched word</td><td><code>ink</code> on <code>mark</code></td><td class="n">4.5:1</td><td class="n">12.8:1</td><td><span class="pill ok">Pass</span></td><td class="n">6.9:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Status text (searchable, thanks)</td><td><code>ok</code> on <code>paper</code></td><td class="n">4.5:1</td><td class="n">7.4:1</td><td><span class="pill ok">Pass</span></td><td class="n">9.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Status text on panel</td><td><code>ok</code> on <code>paper-2</code></td><td class="n">4.5:1</td><td class="n">6.7:1</td><td><span class="pill ok">Pass</span></td><td class="n">8.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Warning accent text</td><td><code>warn</code> on <code>paper</code></td><td class="n">4.5:1</td><td class="n">6.3:1</td><td><span class="pill ok">Pass</span></td><td class="n">9.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Input and button borders (non-text)</td><td><code>edge</code> on <code>paper</code></td><td class="n">3.0:1</td><td class="n">3.6:1</td><td><span class="pill ok">Pass</span></td><td class="n">5.0:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Input borders on card (non-text)</td><td><code>edge</code> on <code>card</code></td><td class="n">3.0:1</td><td class="n">3.9:1</td><td><span class="pill ok">Pass</span></td><td class="n">4.8:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Focus ring (non-text)</td><td><code>accent</code> on <code>paper</code></td><td class="n">3.0:1</td><td class="n">9.3:1</td><td><span class="pill ok">Pass</span></td><td class="n">8.7:1</td><td><span class="pill ok">Pass</span></td></tr><tr><td>Focus ring on panel (non-text)</td><td><code>accent</code> on <code>paper-2</code></td><td class="n">3.0:1</td><td class="n">8.4:1</td><td><span class="pill ok">Pass</span></td><td class="n">7.9:1</td><td><span class="pill ok">Pass</span></td></tr></tbody></table></div>
+
+<h2>Open questions for the owner</h2>
+<ul class="measure">
+<li><b>Latin West volumes.</b> The manifest lists volumes that include Tertullian, Cyprian, Novatian, Arnobius, Lactantius, Jerome and Rufinus as cleared for rights. The brief puts Latin West writers outside scope. The Sources page marks those five volumes &ldquo;Coming soon&rdquo; with a footnote; please decide whether they are indexed for their Eastern authors only, or left out.</li>
+<li><b>About &amp; privacy</b> is in the navigation but is not mocked; it points to <code>#about</code>. The current privacy text would carry over as it is.</li>
+<li><b>Topics</b> in the navigation goes to the Prayer page here; the real site would need a topics index (the &ldquo;All 68 topics&rdquo; link).</li>
+<li><b>Translator and editor columns</b> are filled only where NOTICE records them; the rest show a dash.</li>
+<li><b>Sample figures:</b> result counts, filter counts and the whole admin page are invented to show layout. Prayer counts (114 passages: Chrysostom 51, Basil 50, Ephrem 7, Aphrahat 6) come from the topic tags.</li>
+<li><b>Tag quality shows through.</b> The Prayer page uses real tagged passages, and a few are only loosely about prayer (for example a letter that mentions asking for prayers). The &ldquo;starting point, not a verdict&rdquo; line stays for that reason.</li>
+</ul>
+</main>
+</body>
+</html>
