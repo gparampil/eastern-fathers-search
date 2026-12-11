@@ -1,0 +1,17 @@
+{
+  "passages": 37997,
+  "chunks": 26381,
+  "chunks_per_passage": 0.6943,
+  "passages_per_chunk": 1.44,
+  "single_passage_chunks": 19419,
+  "max_passages_in_chunk": 18,
+  "chunk_max_chars": 2000,
+  "dims": 128,
+  "stored_dims": 3376768,
+  "free_stored_dims": 5000000,
+  "stored_pct_of_free": 67.5,
+  "max_chunk_id_bytes": 83,
+  "pilot_768_stored_dims": 2729472,
+  "if_768_per_passage_full_corpus_stored_dims": 29181696,
+  "if_128_per_passage_full_corpus_stored_dims": 4863616
+}

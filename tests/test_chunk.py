@@ -24,6 +24,13 @@ class Chunk(unittest.TestCase):
         cs = build_chunks(ps, 2000)
         self.assertEqual([len(c["passage_ids"]) for c in cs], [1, 1, 1, 2])
 
+    def test_mixed_author_volume_splits_on_author_alone(self):
+        ps = [P(1, "a", author="A"), P(2, "b", author="A"), P(3, "c", author="B"), P(4, "d", author="B"), P(5, "e", author="A")]
+        for p in ps:  # same work and unit throughout, as in a collected-works volume
+            p["work"], p["unit"] = "W", "U"
+        cs = build_chunks(ps, 2000)
+        self.assertEqual([(c["author"], len(c["passage_ids"])) for c in cs], [("A", 2), ("B", 2), ("A", 1)])
+
     def test_long_passage_stands_alone_and_every_passage_appears_once(self):
         ps = [P(1, "a" * 100), P(2, "b" * 2400), P(3, "c" * 100)]
         cs = build_chunks(ps, 2000)

@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -55,7 +56,7 @@ def read_store(path):
     return rows
 
 
-def wanted(passages, topics, gold, cfg=None):
+def wanted(passages, topics, gold, cfg=None, queries_only=False):
     """List of (kind, id, prefixed text) in a fixed order: topics, gold, then passages.
     A study config with chunk_max_chars embeds merged chunks (kind "chunk") instead of passages and leaves
     the query vectors to the unchunked store of the same size (queries do not depend on chunking)."""
@@ -64,7 +65,8 @@ def wanted(passages, topics, gold, cfg=None):
         return [("chunk", c["id"], doc_text(c, cfg)) for c in build_chunks(passages, cfg["chunk_max_chars"])]
     out = [("topic", t["id"], topic_query_text(t, cfg)) for t in topics]
     out += [("gold", g["id"], query_text(g["query"], cfg)) for g in gold]
-    out += [("passage", p["id"], doc_text(p, cfg)) for p in passages]
+    if not queries_only:
+        out += [("passage", p["id"], doc_text(p, cfg)) for p in passages]
     return out
 
 
@@ -101,7 +103,12 @@ def embed_batch(url, texts, cfg, usage):
     return vecs
 
 
-def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry_run=False):
+class NeuronBudgetExceeded(RuntimeError):
+    pass
+
+
+def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry_run=False,
+        queries_only=False, max_neurons=None, log_path=None):
     cfg = cfg or CONFIG
     topics = load_vocab()
     with open(os.path.join(ROOT, "evals", "gold.yaml"), encoding="utf-8") as fh:
@@ -109,7 +116,7 @@ def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry
     passages = load_passages(passages_dir)
     if limit:
         passages = passages[:limit]
-    items = wanted(passages, topics, gold, cfg)
+    items = wanted(passages, topics, gold, cfg, queries_only)
     os.makedirs(out_dir, exist_ok=True)
     path = store_path(out_dir, cfg)
     have = read_store(path)
@@ -127,9 +134,24 @@ def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry
                 fh.write(b"\n")
     groups = batches_by_tokens([t for _, _, t in todo], cfg=cfg)
 
+    def log(line):
+        if log_path:
+            with open(log_path, "a", encoding="utf-8") as lf:
+                lf.write(line + "\n")
+
     def job(group):
         chunk = [todo[g] for g in group]
-        return chunk, embed_batch(url, [t for _, _, t in chunk], cfg, usage)
+        if max_neurons is not None and usage["tokens"] * NEURONS_PER_MTOKEN / 1e6 >= max_neurons:
+            raise NeuronBudgetExceeded("neuron budget of %s reached; stopping (rerun resumes)" % max_neurons)
+        local = {"tokens": 0, "calls": 0}
+        vecs = embed_batch(url, [t for _, _, t in chunk], cfg, local)
+        with _LOCK:
+            usage["tokens"] += local["tokens"]
+            usage["calls"] += local["calls"]
+            log("%s batch texts=%d tokens=%d running_tokens=%d running_neurons=%.1f" % (
+                time.strftime("%H:%M:%S"), len(chunk), local["tokens"], usage["tokens"],
+                usage["tokens"] * NEURONS_PER_MTOKEN / 1e6))
+        return chunk, vecs
 
     with open(path, "a", encoding="utf-8", newline="\n") as fh, ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         futures = [pool.submit(job, g) for g in groups]
@@ -202,6 +224,9 @@ def main(argv=None):
     r.add_argument("--workers", type=int, default=4)
     r.add_argument("--dims", type=int, help="free-tier study: embed at this size (128, 256, 512, 768); cached in its own file")
     r.add_argument("--chunk-max-chars", type=int, help="free-tier study: embed merged chunks of up to this many characters")
+    r.add_argument("--queries-only", action="store_true", help="embed only the topic and gold queries")
+    r.add_argument("--max-neurons", type=float, help="hard stop once this many neurons are used in this run")
+    r.add_argument("--log", help="append a line per batch (tokens, running total) to this file")
     r.add_argument("--dry-run", action="store_true", help="count texts and estimate neurons, call nothing")
     e = sub.add_parser("export-ndjson")
     e.add_argument("--out", required=True)
@@ -209,7 +234,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.cmd == "run":
         cfg = study_config(args.dims or CONFIG["dimensions"], args.chunk_max_chars) if (args.dims or args.chunk_max_chars) else None
-        run(args.url, args.passages, args.limit, cfg=cfg, workers=args.workers, dry_run=args.dry_run)
+        run(args.url, args.passages, args.limit, cfg=cfg, workers=args.workers, dry_run=args.dry_run,
+            queries_only=args.queries_only, max_neurons=args.max_neurons, log_path=args.log)
     elif args.cmd == "upload":
         return upload()
     else:
