@@ -1,0 +1,56 @@
+# SEED SET, TO BE REVIEWED BY A DOMAIN READER.
+# Expected passages were chosen by reading them (one author, not a domain expert),
+# not by running the search, so recall here is not circular. Each expected id has a
+# cue: a phrase that must appear in that passage, so a changed split fails loudly.
+# Some expected passages deliberately lack the query word (pastors for priesthood,
+# the Jordan for baptism, "put on a body" for incarnation). That gap is the point.
+- id: q01
+  query: "priestly office dignity"
+  topic: priesthood
+  expected: ["npnf1-09:priesthood:book-3:p5", "npnf1-09:priesthood:book-3:p7", "npnf1-09:priesthood:book-3:p8", "npnf2-13:demonstrations:demonstration-10:p1", "npnf2-13:demonstrations:demonstration-10:p2"]
+  cues: ["ranks amongst heavenly ordinances", "great honor the grace of the Spirit", "regenerate through water and the Spirit", "Pastors are set over the flock", "chosen for the pastoral office"]
+- id: q02
+  query: "fasting"
+  topic: fasting
+  expected: ["npnf1-09:statues:homily-3:p11", "npnf1-09:statues:homily-3:p15", "npnf1-09:statues:homily-4:p20", "npnf1-09:statues:homily-16:p17", "npnf1-09:statues:homily-18:p1"]
+  cues: ["real fasting", "honour of fasting", "abstinence from meats", "second week of the fast", "half of the fast"]
+- id: q03
+  query: "baptism"
+  topic: baptism
+  expected: ["npnf1-09:catechumens:instruction-1:p5", "npnf2-08:holy-spirit:chapter-15:p3", "npnf2-08:holy-spirit:chapter-12:p1", "npnf2-13:epiphany:hymn-13:p2", "npnf2-13:epiphany:hymn-8:p9", "npnf2-13:epiphany:hymn-5:p1"]
+  cues: ["what baptism is", "baptism is a type", "mention of baptism", "Jordan's river", "out of the water", "waters of baptism"]
+- id: q04
+  query: "almsgiving"
+  topic: almsgiving
+  expected: ["npnf1-09:demons:homily-2:p10", "npnf1-09:eutropius:homily-2:p29", "npnf1-09:statues:homily-20:p10", "npnf1-09:statues:homily-16:p18", "npnf2-13:nativity:hymn-1:p11", "npnf2-08:letters:letter-42:p4"]
+  cues: ["I will say almsgiving", "way of almsgiving", "Give to the poor", "If thou hast done an alms", "bestow alms", "ministering to the poor"]
+- id: q05
+  query: "Holy Spirit ranked with the Father and the Son"
+  topic: holy-spirit
+  expected: ["npnf2-08:holy-spirit:chapter-10:p1", "npnf2-08:holy-spirit:chapter-10:p3", "npnf2-08:holy-spirit:chapter-17:p4", "npnf2-08:holy-spirit:chapter-25:p1", "npnf2-08:holy-spirit:chapter-24:p2"]
+  cues: ["ranked with the Father and Son", "ranked with the Father", "co-ordination of words delivered in baptism", "glorified together with the Father", "coordinate the Holy Spirit"]
+- id: q06
+  query: "resurrection of the dead"
+  topic: resurrection
+  expected: ["npnf2-13:demonstrations:demonstration-8:p1", "npnf2-13:demonstrations:demonstration-8:p2", "npnf2-13:demonstrations:demonstration-8:p3", "npnf2-13:demonstrations:demonstration-8:p4", "npnf2-13:demonstrations:demonstration-6:p27"]
+  cues: ["how the dead shall rise", "the dead shall rise", "shall rise again", "resurrection of the dead", "dead shall rise incorruptible"]
+- id: q07
+  query: "humility"
+  topic: humility
+  expected: ["npnf1-09:lowliness:text:p1", "npnf1-09:lowliness:text:p2", "npnf1-09:lowliness:text:p3", "npnf1-09:lowliness:text:p4"]
+  cues: ["humbleness of mind", "humbleness of mind", "humbleness of mind", "humbleness of mind"]
+- id: q08
+  query: "virginity"
+  topic: virginity
+  expected: ["npnf2-13:demonstrations:demonstration-6:p5", "npnf2-13:demonstrations:demonstration-6:p8", "npnf2-13:demonstrations:demonstration-6:p9", "npnf2-13:demonstrations:demonstration-6:p11", "npnf2-13:demonstrations:demonstration-6:p12"]
+  cues: ["loves virginity", "virgins who do not marry", "preserved his virginity", "pure virgins", "betrothed yourselves to Christ"]
+- id: q09
+  query: "repentance"
+  topic: repentance
+  expected: ["npnf1-09:theodore:letter-1:p8", "npnf1-09:theodore:letter-1:p11", "npnf1-09:theodore:letter-1:p16", "npnf1-09:theodore:letter-1:p32", "npnf1-09:theodore:letter-1:p43"]
+  cues: ["invited to repentance", "complete repentance", "manifesting repentance", "from repentance", "school of repentance"]
+- id: q10
+  query: "incarnation"
+  topic: incarnation
+  expected: ["npnf2-13:nisibene:hymn-66:p1", "npnf2-13:nativity:hymn-3:p13", "npnf2-13:nativity:hymn-7:p1", "npnf2-13:nativity:hymn-14:p22", "npnf2-13:demonstrations:demonstration-22:p4", "npnf2-08:letters:letter-261:p3"]
+  cues: ["clothed Himself in our body", "clothed Himself with a Body", "clothed Himself with it", "fire entered the womb", "clothed Himself in a Body", "took our flesh"]

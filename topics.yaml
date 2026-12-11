@@ -1,0 +1,275 @@
+# Controlled vocabulary for topic tags. Every tag in the index must come from here.
+# cues: words or short phrases (matched after the same normalisation as search).
+# A passage is tagged when its cue hits reach the threshold set in fsearch/tag.py.
+- id: theosis
+  name: Theosis and divinisation
+  definition: Human participation in the divine life; becoming by grace what God is by nature.
+  cues: [theosis, deification, "divine nature", "become god", "become gods", "made god", "partakers of", godlike, "participation in god", "divinised"]
+- id: baptism
+  name: Baptism
+  definition: The rite and meaning of entry into the Church through water and the Spirit.
+  cues: [baptism, baptise, baptize, font, "new birth", illumination, "laver of regeneration", catechumen, "bath of rebirth"]
+- id: eucharist
+  name: Eucharist and the Holy Mysteries
+  definition: The bread and wine of communion, the body and blood of Christ, and the liturgy of the altar.
+  cues: [eucharist, communion, "holy mysteries", "the mysteries", "body and blood", "cup of blessing", "the altar", sacrifice, "bread of life", oblation]
+- id: repentance
+  name: Repentance and confession
+  definition: Turning back from sin, sorrow for it, confession and the healing of the soul.
+  cues: [repentance, repent, penitence, confess, confession, contrition, compunction, remorse, "turn from sin"]
+- id: prayer
+  name: Prayer
+  definition: Speaking and listening to God, in private and in common, including its manner and hindrances.
+  cues: [prayer, pray, supplication, intercession, "lord's prayer", petition, vigil, psalmody, "lift up our hands"]
+- id: fasting
+  name: Fasting
+  definition: Abstaining from food and pleasure as a discipline, including Lent and its right spirit.
+  cues: [fast, fasting, abstinence, lent, "forty days", "empty stomach", "bread and water", "abstain from"]
+- id: almsgiving
+  name: Almsgiving and care of the poor
+  definition: Giving to the needy as a duty of love and a way of storing treasure in heaven.
+  cues: [alms, almsgiving, charity, "the poor", beggar, "give to the poor", mercy to the needy, "relief of the poor", "compassion for the poor"]
+- id: wealth
+  name: Wealth and covetousness
+  definition: The use and danger of riches, greed, and the rich and the poor.
+  cues: [riches, wealth, rich, covetous, covetousness, avarice, greed, money, mammon, "love of money", usury]
+- id: priesthood
+  name: Priesthood and pastoral office
+  definition: The dignity, duties, training and dangers of the ordained ministry and the care of souls.
+  cues: [priest, priesthood, presbyter, ordination, "care of souls", pastoral, "the flock", sacerdotal, "the priestly office", "office of a priest"]
+- id: episcopacy
+  name: Bishops and church order
+  definition: The office of bishop, succession, councils and the government of the Church.
+  cues: [bishop, episcopate, episcopal, see, council, synod, "apostolic succession", metropolitan, canon, deposition]
+- id: marriage
+  name: Marriage
+  definition: Christian marriage, husband and wife, fidelity, and widowhood.
+  cues: [marriage, wedlock, wife, husband, bride, bridegroom, "second marriage", widow, conjugal, spouse]
+- id: virginity
+  name: Virginity and celibacy
+  definition: Consecrated chastity, the sons and daughters of the covenant, and purity of body.
+  cues: [virgin, virginity, celibacy, chastity, chaste, continence, "sons of the covenant", purity, "undefiled"]
+- id: holy-spirit
+  name: The Holy Spirit
+  definition: The person and work of the Spirit, his divinity, his gifts, and his place in worship.
+  cues: ["holy spirit", "holy ghost", paraclete, pneumatomachi, "gift of the spirit", "grace of the spirit", "glorified with the father", "procession"]
+- id: incarnation
+  name: Incarnation
+  definition: The Word made flesh; the two natures of Christ and his birth from Mary.
+  cues: [incarnation, incarnate, "made flesh", "took flesh", nativity, "birth of christ", "two natures", "the virgin mary", theotokos, "mother of god", "put on flesh"]
+- id: trinity
+  name: Trinity
+  definition: One God in three persons; the relation of Father, Son and Spirit.
+  cues: [trinity, "three persons", consubstantial, homoousios, hypostasis, substance, "of one essence", "father son and holy spirit", sabellius, arius, "unbegotten"]
+- id: christology
+  name: Person and work of Christ
+  definition: Who Christ is, his divinity and humanity, his saving work and his titles.
+  cues: ["son of god", "only begotten", firstborn, "divinity of christ", redeemer, saviour, "lord jesus", "the lamb", "very god", "true god"]
+- id: scripture
+  name: Scripture and its interpretation
+  definition: How to read the Bible: authority, the senses of Scripture, typology and the Old and New Testaments.
+  cues: [scripture, "the scriptures", exegesis, allegory, allegorical, typology, type, "literal sense", "spiritual sense", prophecy, prophet, "old testament", "new testament", "divine oracles"]
+- id: humility
+  name: Humility
+  definition: Lowliness of mind before God and others, and its opposite in vainglory and pride.
+  cues: [humility, humble, lowliness, lowly, meek, meekness, vainglory, "vain-glory", pride, proud, "lowliness of mind"]
+- id: pride
+  name: Pride and vainglory
+  definition: Self-exaltation, boasting and the love of human praise as roots of sin.
+  cues: [pride, arrogance, boast, boasting, vainglory, "vain-glory", haughty, conceit, "love of praise", ambition]
+- id: love
+  name: Love of God and neighbour
+  definition: The greatest commandment, brotherly love and love of enemies.
+  cues: [love, charity, "love of god", "love your enemies", "love thy neighbour", "brotherly love", "love one another", "neighbour", beloved]
+- id: forgiveness
+  name: Forgiveness and reconciliation
+  definition: Forgiving injuries, remission of sins, anger and resentment.
+  cues: [forgive, forgiveness, remission, "remission of sins", pardon, reconcile, reconciliation, resentment, "forgive us our debts", revenge, "bear no malice"]
+- id: anger
+  name: Anger and the passions
+  definition: Wrath, envy and the passions of the soul and how to master them.
+  cues: [anger, wrath, rage, passion, passions, envy, envious, jealousy, "unclean thoughts", "self-control", temper]
+- id: sin
+  name: Sin and its consequences
+  definition: The nature of sin, its power and its consequences for the soul.
+  cues: [sin, sins, sinner, transgression, iniquity, trespass, "original sin", guilt, "the fall", "sin of adam"]
+- id: grace
+  name: Grace and free will
+  definition: God's gift and human cooperation, the freedom of the will and predestination.
+  cues: [grace, "free will", "free-will", freedom, "self-determination", predestination, foreknowledge, "by grace", "gift of god", cooperation]
+- id: salvation
+  name: Salvation and redemption
+  definition: What Christ's saving work does for us and how we receive it.
+  cues: [salvation, saved, redemption, redeem, ransom, "the cross", cross, atonement, justified, justification, "life eternal"]
+- id: resurrection
+  name: Resurrection of the dead
+  definition: The rising of the body at the last day and the resurrection of Christ.
+  cues: [resurrection, "rise again", "risen", "the dead shall", "raised from the dead", "rising of the body", "the last day", "flesh shall rise"]
+- id: death
+  name: Death and mourning
+  definition: The meaning of death, the fear of it, grief for the dead and comfort in loss.
+  cues: [death, mourn, mourning, funeral, "fear of death", bereaved, lament, sheol, hades, "dead"]
+- id: judgment
+  name: Judgment and the last things
+  definition: The final judgment, reward and punishment, heaven and hell.
+  cues: [judgment, "day of judgment", hell, gehenna, "the judge", "last judgment", punishment, "kingdom of heaven", "second coming", "everlasting fire"]
+- id: martyrdom
+  name: Martyrdom and persecution
+  definition: Witness unto death, the honour of martyrs, persecution and endurance.
+  cues: [martyr, martyrdom, persecution, persecutor, confessor, relics, "witness unto death", tortured, "crown of martyrdom", "suffer for christ"]
+- id: monasticism
+  name: Monastic life and asceticism
+  definition: Monks, solitude, the rule of the community and the ascetic struggle.
+  cues: [monk, monastery, monastic, ascetic, asceticism, hermit, solitude, anchorite, cell, "rule of life", "the desert", "sons of the covenant", renunciation]
+- id: silence-solitude
+  name: Stillness, silence and solitude
+  definition: Quiet of mind, silence and withdrawal as conditions for prayer and knowledge of God.
+  cues: [silence, quiet, stillness, hesychia, "quiet of mind", withdrawal, solitude, tranquillity, "calm of soul"]
+- id: virtue
+  name: Virtue and the moral life
+  definition: The practice of the virtues, their order and how they are formed.
+  cues: [virtue, virtues, "the good life", righteousness, temperance, prudence, justice, fortitude, moderation, "moral", discipline]
+- id: temptation
+  name: Temptation and spiritual warfare
+  definition: The devil, temptation, demons and the struggle against them.
+  cues: [devil, satan, demon, demons, temptation, tempt, "the evil one", "spiritual warfare", adversary, "wiles of the devil", exorcism]
+- id: providence
+  name: Providence and suffering
+  definition: God's governance of the world, why the righteous suffer, trial and patience.
+  cues: [providence, suffering, affliction, tribulation, patience, misfortune, "the righteous suffer", "job", "trials", "good out of evil"]
+- id: creation
+  name: Creation and the cosmos
+  definition: God as creator, the six days, the natural world and the order of things.
+  cues: [creation, creator, "six days", firmament, "created the heaven", cosmos, "the world was made", "out of nothing", genesis, "formation of the world"]
+- id: man
+  name: Human nature, soul and body
+  definition: What a human being is: image of God, soul, body, mind and their relation.
+  cues: ["image of god", "likeness of god", "rational soul", "human nature", "immortal soul", "soul and body", "the inner man", "nature of man", "creation of man", "body and soul"]
+- id: church
+  name: The Church
+  definition: The Church as body of Christ, its unity, its marks and the communion of believers.
+  cues: [church, churches, "body of christ", ecclesia, unity, schism, "catholic church", "the faithful", congregation, assembly]
+- id: unity-schism
+  name: Unity, schism and heresy
+  definition: Division in the Church, heresies and the defence of the faith.
+  cues: [schism, heresy, heretic, heretics, division, "peace of the church", marcion, manichaean, manichee, sabellian, arian, orthodox]
+- id: faith
+  name: Faith and belief
+  definition: What faith is, its relation to reason and works, and steadfastness in belief.
+  cues: [faith, believe, belief, "the faith", creed, trust, "faith and works", "by faith", unbelief, doubt]
+- id: hope
+  name: Hope and consolation
+  definition: Hope in God's promises and comfort in distress and discouragement.
+  cues: [hope, despair, despondency, consolation, comfort, "good cheer", "take courage", discouragement, "be of good courage"]
+- id: worship
+  name: Worship and the liturgy
+  definition: The ordering of worship, hymns, psalms and the feasts of the Church.
+  cues: [worship, liturgy, hymn, psalm, psalms, feast, "church service", chant, praise, doxology, anthem, "the divine service"]
+- id: feasts
+  name: Feasts and the Church year
+  definition: Festivals such as Nativity, Epiphany and Pascha and how to keep them.
+  cues: [epiphany, pascha, passover, easter, pentecost, "feast day", nativity, "holy week", festival, "the feast", lent]
+- id: mary
+  name: The Virgin Mary
+  definition: Mary the mother of the Lord, her honour and her role in the incarnation.
+  cues: [mary, "virgin mary", theotokos, "mother of god", "the virgin", "mother of the lord", annunciation, gabriel, "blessed virgin"]
+- id: saints
+  name: Saints and intercession
+  definition: Honour of the saints, their relics and their prayers for us.
+  cues: [saint, saints, "the saints", relics, intercession, "holy men", patriarch, apostle, apostles, "communion of saints"]
+- id: angels
+  name: Angels
+  definition: The angelic powers, guardian angels and their service.
+  cues: [angel, angels, archangel, seraphim, cherubim, "heavenly host", "guardian angel", watchers, "the heavenly powers", gabriel]
+- id: knowledge-of-god
+  name: Knowing God
+  definition: What can be known of God, his incomprehensibility, names and attributes.
+  cues: ["knowledge of god", incomprehensible, ineffable, "nature of god", unsearchable, "attributes of god", invisible, "names of god", apophatic, "beyond understanding"]
+- id: mercy
+  name: Mercy and the love of God for mankind
+  definition: God's compassion, long-suffering and love toward sinners.
+  cues: [mercy, merciful, compassion, "loving-kindness", lovingkindness, philanthropy, "long-suffering", clemency, pity, "tender mercies"]
+- id: justice
+  name: Justice and social duty
+  definition: Justice, oppression, the duties of rulers and citizens and care for the weak.
+  cues: [justice, oppression, oppress, tyrant, magistrate, ruler, emperor, widow, orphan, "the poor and needy", slavery, slave]
+- id: wisdom
+  name: Wisdom and learning
+  definition: Divine and worldly wisdom, philosophy, education and the use of pagan learning.
+  cues: [wisdom, philosophy, philosopher, "pagan literature", folly, "worldly wisdom", "the wise", "greek learning", sophist]
+- id: oaths-speech
+  name: Oaths, speech and slander
+  definition: Swearing, truthfulness, slander, gossip and the proper use of the tongue.
+  cues: [oath, swear, perjury, slander, backbite, tongue, "evil speaking", blasphemy, lying, falsehood, "bridle the tongue"]
+- id: preaching
+  name: Preaching and teaching
+  definition: The task and manner of the preacher and teacher, rhetoric and the hearing of the word.
+  cues: [preach, preaching, sermon, preacher, teacher, teaching, rhetoric, eloquence, "hearers", "the word of god", homily, instruct]
+- id: catechesis
+  name: Catechesis and instruction in the faith
+  definition: Preparing candidates for baptism and the instruction of the young and new believers.
+  cues: [catechumen, catechumens, instruction, "those about to be illuminated", illuminated, instruct, "first instruction", catechise, candidates, "train the young"]
+- id: children
+  name: Children and upbringing
+  definition: The rearing of children, parental duty and the formation of young people.
+  cues: [child, children, upbringing, "bring up", parents, "rearing", "nurse", "instruction of children", "the young", "schoolmaster"]
+- id: friendship
+  name: Friendship and companionship
+  definition: True friendship, loyalty and the influence of companions.
+  cues: [friend, friendship, friends, companion, comrade, intimacy, "friend of god", fellowship, "loyalty", betrayal]
+- id: sickness-healing
+  name: Sickness, healing and medicine
+  definition: Bodily illness, physicians, healing and the soul's sickness and medicine.
+  cues: [sickness, disease, healing, heal, physician, medicine, remedy, infirmity, "health of the soul", leprosy, cure]
+- id: sleep-vigil
+  name: Sleep, vigil and watchfulness
+  definition: Spiritual vigilance, night prayer and keeping awake to God.
+  cues: [vigil, watchful, watchfulness, "keep watch", sleep, slumber, night, "watch and pray", wakeful, drowsy]
+- id: oil-chrism
+  name: Chrism, anointing and the sacraments
+  definition: Anointing with oil, chrismation, ordination and the sacramental signs of the Church.
+  cues: [chrism, anoint, anointing, oil, unction, sacrament, sacraments, "sign of the cross", "seal", imposition, "laying on of hands"]
+- id: cross
+  name: The Cross
+  definition: The cross of Christ, its power and the sign of the cross.
+  cues: [cross, crucify, crucified, crucifixion, "sign of the cross", calvary, golgotha, "the tree", gibbet, "his passion"]
+- id: paradise
+  name: Paradise and the fall
+  definition: Eden, Adam and Eve, the first sin and its undoing in Christ.
+  cues: [paradise, eden, adam, eve, serpent, "the fall", "tree of life", "garden", "forbidden fruit", expulsion]
+- id: israel-jews
+  name: Israel, the Law and the Jews
+  definition: The Old Covenant, the Law, circumcision and the relation of the Church to Israel.
+  cues: [israel, jews, jewish, circumcision, sabbath, synagogue, "the law", "mosaic law", "old covenant", "the jews"]
+- id: gentiles-mission
+  name: Mission and the nations
+  definition: Preaching the gospel to the nations and the conversion of the Gentiles.
+  cues: [gentiles, nations, mission, convert, conversion, evangelise, "preach the gospel", heathen, pagan, idols, idolatry, "worship of idols"]
+- id: syriac-church
+  name: Persia and the Syriac church
+  definition: The Church in Persia and Mesopotamia, Nisibis, Edessa and Syriac Christian life.
+  cues: [persia, persian, nisibis, edessa, syria, syrian, mesopotamia, "persian sage", "kings of persia", sennacherib, assyria]
+- id: war-peace
+  name: War, peace and the sword
+  definition: Warfare, military service, peace and the Christian attitude to violence.
+  cues: [war, wars, sword, soldier, army, battle, siege, "peace and war", "wars and"]
+- id: kingship
+  name: Kings, rulers and the state
+  definition: Christian rulers, obedience to authorities and the relation of church and empire.
+  cues: [emperor, ruler, rulers, "civil power", authorities, sovereign, magistrate, "the emperor", "obey the authorities", "church and state"]
+- id: time-eternity
+  name: Time, the age to come and eternity
+  definition: Time, the passing of the world and the life of the age to come.
+  cues: [eternity, eternal, "age to come", "the ages", "world to come", "ages of ages", everlasting, "end of the world", "last times", "latter times"]
+- id: light-darkness
+  name: Light and darkness
+  definition: Light as image of God and of grace; darkness as ignorance and sin.
+  cues: [light, darkness, "true light", "sun of righteousness", radiance, "morning star", "children of light", "light of the world"]
+- id: bridegroom
+  name: Bridegroom and the Church as bride
+  definition: Christ as Bridegroom, the soul or Church as bride and the marriage imagery of Scripture.
+  cues: [bridegroom, bride, "bridal chamber", wedding, "song of songs", espouse, "marriage feast", "wedding garment", betrothed, "virgins"]
+- id: names-of-christ
+  name: Types and names of Christ in the Old Testament
+  definition: Christ prefigured in the Law and Prophets: the stone, the rock, the lamb, the cluster.
+  cues: ["the stone", rock, "cornerstone", cluster, "the lamb", prefigure, foreshadow, prefiguration, "figure of christ", "type of christ"]

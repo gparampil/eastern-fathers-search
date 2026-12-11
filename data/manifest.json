@@ -1,0 +1,276 @@
+{
+  "mode": "public",
+  "included_count": 29,
+  "excluded_count": 19,
+  "excluded_by_reason": {
+    "license not on the allowlist": 9,
+    "never admitted (private circulation)": 3,
+    "in copyright (private build only, pending permission)": 4,
+    "out of scope": 1,
+    "unpaired file": 1,
+    "public-domain label contradicted by metadata or text": 1
+  },
+  "included": [
+    {
+      "slug": "anf-01-apostolic-fathers-justin-irenaeus",
+      "title": "The Apostolic Fathers with Justin Martyr and Irenaeus (Ante-Nicene Fathers, Volume 1)",
+      "author": "Multiple — Clement of Rome; Mathetes; Polycarp of Smyrna; Ignatius of Antioch; Barnabas; Papias of Hierapolis; Justin Martyr; Irenaeus of Lyons",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1885,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-02-second-century-fathers",
+      "title": "Fathers of the Second Century: Hermas, Tatian, Athenagoras, Theophilus, and Clement of Alexandria (Ante-Nicene Fathers, Volume 2)",
+      "author": "Multiple — Hermas; Tatian; Athenagoras; Theophilus of Antioch; Clement of Alexandria",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1885,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-04-third-century-fathers-origen",
+      "title": "Fathers of the Third Century: Tertullian, Part Fourth; Minucius Felix; Commodian; Origen, Parts First and Second (Ante-Nicene Fathers, Volume 4)",
+      "author": "Multiple — Tertullian (part 4); Minucius Felix; Commodian; Origen of Alexandria",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1885,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-05-hippolytus-cyprian-caius-novatian",
+      "title": "Hippolytus, Cyprian, Caius, Novatian, Appendix (ANF-05)",
+      "author": "Hippolytus of Rome; Cyprian; Caius; Novatian",
+      "publisher": "CCEL (Christian Literature Publishing Co.)",
+      "year": 1886,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-06-gregory-thaumaturgus-dionysius-africanus-methodius",
+      "title": "Gregory Thaumaturgus, Dionysius the Great, Julius Africanus, Anatolius, Methodius, Arnobius (ANF-06)",
+      "author": "Gregory Thaumaturgus; Dionysius of Alexandria; Julius Africanus; Anatolius; Methodius; Arnobius",
+      "publisher": "CCEL (Christian Literature Publishing Co.)",
+      "year": 1886,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-07-apostolic-constitutions-didache",
+      "title": "Fathers of the Third and Fourth Centuries: Apostolic Teaching and Constitutions, Homily, and Liturgies (ANF-07)",
+      "author": "Multiple — Lactantius; Dionysius of Alexandria; Didache (anon.); Apostolic Constitutions (anon.); 2 Clement (anon.); Liturgies of Mark, James, Clement, Chrysostom, and Basil",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1885,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "anf-09-origen-commentaries-and-recent-discoveries",
+      "title": "Recently Discovered Additions to Early Christian Literature; Commentaries of Origen on John and Matthew (ANF-09)",
+      "author": "Origen of Alexandria; various",
+      "publisher": "CCEL (Christian Literature Publishing Co.)",
+      "year": 1897,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "cyril-alexandria-commentary-john-vol1-pusey",
+      "title": "Cyril of Alexandria, Commentary on the Gospel of John, Vol. 1 (John 1-8)",
+      "author": "Cyril of Alexandria",
+      "publisher": "Library of the Fathers 43 (Oxford: Parker)",
+      "year": 1874,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "cyril-alexandria-commentary-john-vol2-pusey",
+      "title": "Cyril of Alexandria, Commentary on the Gospel of John, Vol. 2 (John 9-21)",
+      "author": "Cyril of Alexandria",
+      "publisher": "Library of the Fathers 48 (London: Walter Smith)",
+      "year": 1885,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "cyril-alexandria-commentary-luke-payne-smith-vol1",
+      "title": "Cyril of Alexandria, Commentary on the Gospel according to S. Luke, Vol. 1 (Syriac version)",
+      "author": "Cyril of Alexandria",
+      "publisher": "Oxford University Press",
+      "year": 1859,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "cyril-alexandria-commentary-luke-payne-smith-vol2",
+      "title": "Cyril of Alexandria, Commentary on the Gospel according to S. Luke, Vol. 2 (Syriac version)",
+      "author": "Cyril of Alexandria",
+      "publisher": "Oxford University Press",
+      "year": 1859,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "eusebius-proof-of-the-gospel-ferrar-vol1",
+      "title": "The Proof of the Gospel (Demonstratio Evangelica), Vol. 1 — Books I–V",
+      "author": "Eusebius of Caesarea",
+      "publisher": "",
+      "year": 1920,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "eusebius-proof-of-the-gospel-ferrar-vol2",
+      "title": "The Proof of the Gospel (Demonstratio Evangelica), Vol. 2 — Books VI–X",
+      "author": "Eusebius of Caesarea",
+      "publisher": "",
+      "year": 1920,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "isaac-of-nineveh-mystic-treatises-wensinck",
+      "title": "Isaac of Nineveh, Mystic Treatises (Wensinck translation)",
+      "author": "Isaac of Nineveh (Isaac the Syrian)",
+      "publisher": "Koninklijke Akademie van Wetenschappen, Amsterdam",
+      "year": 1923,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "john-of-damascus-orthodox-faith",
+      "title": "An Exact Exposition of the Orthodox Faith (De Fide Orthodoxa)",
+      "author": "John of Damascus",
+      "publisher": "Public-domain OCR text",
+      "year": null,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "narsai-liturgical-homilies-connolly",
+      "title": "The Liturgical Homilies of Narsai",
+      "author": "Narsai of Nisibis",
+      "publisher": "Cambridge University Press (Texts and Studies 8.1)",
+      "year": 1909,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf1-09-chrysostom-priesthood",
+      "title": "St. Chrysostom: On the Priesthood; Ascetic Treatises; Select Homilies and Letters; Homilies on the Statutes (NPNF Series 1, Volume 9)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1889,
+      "license": "public-domain",
+      "bundled": true
+    },
+    {
+      "slug": "npnf1-10-chrysostom-matthew",
+      "title": "St. Chrysostom: Homilies on the Gospel of Saint Matthew (NPNF Series 1, Volume 10)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1888,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf1-11-chrysostom-acts-romans",
+      "title": "Saint Chrysostom: Homilies on the Acts of the Apostles and the Epistle to the Romans (NPNF Series 1, Volume 11)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1889,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf1-12-chrysostom-corinthians",
+      "title": "Saint Chrysostom: Homilies on the Epistles of Paul to the Corinthians (NPNF Series 1, Volume 12)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1889,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf1-13-chrysostom-galatians-philemon",
+      "title": "Saint Chrysostom: Homilies on Galatians, Ephesians, Philippians, Colossians, Thessalonians, Timothy, Titus, and Philemon (NPNF Series 1, Volume 13)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1889,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf1-14-chrysostom-john-hebrews",
+      "title": "Saint Chrysostom: Homilies on the Gospel of St. John and the Epistle to the Hebrews (NPNF Series 1, Volume 14)",
+      "author": "John Chrysostom",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1889,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-01-eusebius-church-history",
+      "title": "Eusebius Pamphilius: Church History, Life of Constantine, Oration in Praise of Constantine (NPNF2-01)",
+      "author": "Eusebius of Caesarea",
+      "publisher": "CCEL (Christian Literature Publishing Co.)",
+      "year": 1890,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-03-theodoret-jerome-gennadius-rufinus",
+      "title": "Theodoret, Jerome, Gennadius, Rufinus: Historical Writings (NPNF2-03)",
+      "author": "Theodoret of Cyrus; Jerome; Gennadius; Rufinus",
+      "publisher": "CCEL (Christian Literature Publishing Co.)",
+      "year": 1892,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-04-athanasius",
+      "title": "Athanasius: Select Works and Letters (NPNF Series 2, Volume 4)",
+      "author": "Athanasius of Alexandria",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1892,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-05-gregory-nyssa",
+      "title": "Gregory of Nyssa: Dogmatic Treatises, Etc. (NPNF Series 2, Volume 5)",
+      "author": "Gregory of Nyssa",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1893,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-07-cyril-gregory-nazianzen",
+      "title": "Cyril of Jerusalem, Gregory Nazianzen (NPNF Series 2, Volume 7)",
+      "author": "Cyril of Jerusalem; Gregory of Nazianzus",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1894,
+      "license": "public-domain",
+      "bundled": false
+    },
+    {
+      "slug": "npnf2-08-basil",
+      "title": "Basil: Letters and Select Works (NPNF Series 2, Volume 8)",
+      "author": "Basil of Caesarea (Basil the Great)",
+      "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
+      "year": 1894,
+      "license": "public-domain",
+      "bundled": true
+    },
+    {
+      "slug": "npnf2-13-ephrem-aphrahat",
+      "title": "Select Works of S. Ephrem the Syrian and Aphrahat the Persian Sage",
+      "author": "",
+      "publisher": "Christian Literature Publishing Co.",
+      "year": 1898,
+      "license": "public-domain",
+      "bundled": true
+    }
+  ]
+}

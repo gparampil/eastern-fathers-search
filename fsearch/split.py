@@ -1,0 +1,492 @@
+"""Split a source volume into citable passages.
+
+Pipeline per volume (see profiles.py for the per-volume facts):
+  1. strip PDF page markers and running footers
+  2. cut the text into works and units (book / homily / letter / hymn ...),
+     skipping editorial text (introductions, prefaces, indexes, title pages)
+  3. cut each unit into paragraphs (printed section numbers, else blank lines
+     or short wrapped lines), merge slivers, split overlong paragraphs
+  4. emit one JSON record per passage with a stable id and a readable citation
+
+Usage:
+  python -m fsearch.split --source DIR [--slug SLUG ...] [--out data/passages]
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+from . import ROOT, utf8_stdout
+from .profiles import PROFILES
+from .textutil import roman_to_int, slugify
+
+RULE = re.compile(r"^[—–\-_=]{6,}$")
+BARE_NUM = re.compile(r"^(\d{1,4}|[ivxlc]{1,6})$")
+MARKER = re.compile(r"^--- Page \d+ ---$")
+NAV = re.compile(r"^Previous Page\s*Table Of Contents\s*Next Page$", re.I)
+UNIT_GENERIC = re.compile(
+    r"^(Book|Letter|Homily|Chapter|Instruction|Hymn|Demonstration)\s+([IVXLCDM]+)\.?$")
+UNIT_ORDINAL = re.compile(r"^(first|second|third)\s+instruction\.$", re.I)
+ORD = {"first": 1, "second": 2, "third": 3}
+NUMBERED = re.compile(r"^(\d{1,3})\.\s+(\S.*)$")
+BARE_ROMAN = re.compile(r"^([IVXLCDM]+)\.(?:\(Resp\..*)?$")
+DEMO = re.compile(r"^Demonstration\s+([IVXLCDM]+)\.\s*—\s*(.*)$")
+REFRAIN = re.compile(r"^(R\.,?\s|\(?Resp\.?\s?-|Resp\.\s?-)")
+SKIP_TRIGGER = re.compile(r"^(Introduction|Preface|The Argument|Argument)\.?$", re.I)
+FOOTNOTE_DIGITS = re.compile(r"(?<=[A-Za-z’'.,;:!?)\]])\d{1,3}(?=[\s,.;:!?)\]\"”’-]|$)")
+MIN_CHARS = 60
+MERGE_BELOW = 280
+SPLIT_ABOVE = 2400
+SPLIT_TARGET = 1500
+EDITORIAL_WARN = []
+
+
+class SplitError(Exception):
+    pass
+
+
+def read_lines(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    text = text.replace("\xa0", " ").replace("­", "")
+    return [ln.rstrip() for ln in text.split("\n")]
+
+
+def strip_pdf_furniture(lines):
+    """Return [(lineno, text)] with page markers and running footers removed.
+
+    Footer layout in these files: ... body / <page number> / <running title> /
+    --- Page N ---. Both footer lines go.
+    """
+    drop = set()
+    for i, ln in enumerate(lines):
+        if not MARKER.match(ln.strip()):
+            continue
+        drop.add(i)
+        k = i - 1
+        while k >= 0 and not lines[k].strip():
+            k -= 1
+        if k < 0:
+            continue
+        if BARE_NUM.match(lines[k].strip()):
+            drop.add(k)
+            continue
+        j = k - 1
+        while j >= 0 and not lines[j].strip():
+            j -= 1
+        if j >= 0 and BARE_NUM.match(lines[j].strip()) and len(lines[k].strip()) < 90:
+            drop.add(j)
+            drop.add(k)
+    return [(i + 1, ln) for i, ln in enumerate(lines) if i not in drop]
+
+
+def is_title_like(s):
+    s = s.strip()
+    return bool(s) and len(s) < 110 and (s == s.lower() or s.isupper()) and re.search(r"[A-Za-z]", s)
+
+
+def find_events(cleaned, profile, volume):
+    """Return {lineno: event} where event is ('work', key) / ('skip',)."""
+    events, titles_consumed = {}, set()
+    for kind, line, check, key in profile.get("anchors", []):
+        match = [t for n, t in cleaned if n == line]
+        if not match or check not in match[0]:
+            raise SplitError("%s: anchor line %d does not contain %r (got %r)" % (
+                volume, line, check, match[0][:60] if match else None))
+        events[line] = ("work", key) if kind == "work" else ("skip",)
+    if profile.get("auto_rules"):
+        works = profile["works"]
+        for idx, (n, t) in enumerate(cleaned):
+            if RULE.match(t.strip()):
+                lines = []
+                j = idx - 1
+                while j >= 0 and len(lines) < 4:
+                    prev = cleaned[j][1]
+                    if not prev.strip():
+                        if lines:
+                            break
+                        j -= 1
+                        continue
+                    if not is_title_like(prev):
+                        break
+                    lines.append((cleaned[j][0], prev.strip()))
+                    j -= 1
+                if not lines:
+                    continue
+                lines.reverse()
+                title = " ".join(x[1] for x in lines).lower()
+                key = next((w[0] for w in works if w[0] in title), None)
+                if key is None:
+                    continue
+                events[lines[0][0]] = ("work", key)
+                for ln_no, _ in lines:
+                    titles_consumed.add(ln_no)
+                titles_consumed.add(n)
+        for pat in profile.get("skip_markers", []):
+            rx = re.compile(pat)
+            for n, t in cleaned:
+                if rx.match(t.strip()) and n not in events:
+                    events[n] = ("skip",)
+    return events, titles_consumed
+
+
+def work_info(profile, key):
+    for w in profile["works"]:
+        if w[0] == key:
+            return w
+    raise SplitError("unknown work key %r" % key)
+
+
+class Unit:
+    def __init__(self, kind, number, label, slug, title=None):
+        self.kind, self.number, self.label, self.slug, self.title = kind, number, label, slug, title
+        self.lines = []
+
+
+def unit_from_line(s, mode, wkind):
+    m = UNIT_GENERIC.match(s)
+    if m:
+        n = roman_to_int(m.group(2))
+        k = m.group(1)
+        return Unit(k.lower(), n, "%s %d" % (k, n), "%s-%d" % (k.lower(), n))
+    m = UNIT_ORDINAL.match(s)
+    if m:
+        n = ORD[m.group(1).lower()]
+        return Unit("instruction", n, "Instruction %d" % n, "instruction-%d" % n)
+    if mode == "bare":
+        m = BARE_ROMAN.match(s)
+        if m:
+            n = roman_to_int(m.group(1))
+            return Unit(wkind.lower(), n, "%s %d" % (wkind, n), "%s-%d" % (wkind.lower(), n))
+    if mode == "titled" and re.match(r"^On [A-Za-z][A-Za-z ,'’-]{3,50}\.$", s):
+        t = s.rstrip(".")
+        return Unit("homily", None, t, slugify(t))
+    if mode == "demo":
+        m = DEMO.match(s)
+        if m:
+            n = roman_to_int(m.group(1))
+            return Unit("demonstration", n, "Demonstration %d" % n, "demonstration-%d" % n, m.group(2).rstrip("."))
+        if s == "Letter of an Inquirer.":
+            return Unit("letter", None, "Letter of an Inquirer", "letter-of-an-inquirer")
+    return None
+
+
+def extra_unit(s, wslug, counters):
+    """Heading shapes that only some Chrysostom works use."""
+    low = s.lower()
+    if low == "eulogy." and wslug == "ignatius":
+        return Unit("eulogy", None, "Eulogy", "eulogy")
+    if wslug == "olympias" and re.match(r"^to (my lady|olympias)\.$", low) and not s[0].isupper():
+        counters["olympias"] = counters.get("olympias", 0) + 1
+        n = counters["olympias"]
+        return Unit("letter", n, "Letter %d" % n, "letter-%d" % n)
+    if wslug == "innocent" and re.match(r"^(letter from st\. john chrysostom to innocent|to innocent|to the beloved brother john)", low) and not s[0].isupper():
+        counters["innocent"] = counters.get("innocent", 0) + 1
+        n = counters["innocent"]
+        return Unit("letter", n, "Letter %d" % n, "letter-%d" % n)
+    if wslug == "eutropius" and False:
+        return None
+    return None
+
+
+def segment(cleaned, profile, volume, markers=()):
+    events, consumed = find_events(cleaned, profile, volume)
+    style = profile["style"]
+    works = []  # list of dict(work info, units)
+    cur_work, cur_unit, skipping = None, None, True
+    intro_skip = False  # editorial block inside a work; ends at a unit heading or a "1." line
+    counters = {}
+    for n, t in cleaned:
+        s = t.strip()
+        ev = events.get(n)
+        if ev:
+            if ev[0] == "skip":
+                skipping, cur_unit = True, None
+                cur_work = cur_work  # keep until next work event
+                continue
+            info = work_info(profile, ev[1])
+            cur_work = {"key": ev[1], "title": info[1], "slug": info[2],
+                        "unit_kind": info[3] if len(info) > 3 else None,
+                        "mode": info[4] if len(info) > 4 else "generic", "units": []}
+            works.append(cur_work)
+            cur_unit, skipping, intro_skip = None, False, False
+            if n in consumed:
+                continue
+        if n in consumed or RULE.match(s):
+            continue
+        if skipping or cur_work is None:
+            continue
+        if re.match(r"^translated (with introduction,? and notes )?by$", s) and cur_unit is not None:
+            # a title page for the next work: trim its title lines off this unit
+            page_start = max([m for m in markers if m < n] or [0])
+            while cur_unit.lines and cur_unit.lines[-1][0] > page_start:
+                cur_unit.lines.pop()
+            skipping = True
+            continue
+        if NAV.match(s):
+            continue
+        if intro_skip:
+            m1 = NUMBERED.match(s)
+            if not (m1 and m1.group(1) == "1") and not (
+                    s and (unit_from_line(s, cur_work["mode"], cur_work["unit_kind"])
+                           or extra_unit(s, cur_work["slug"], counters))):
+                continue
+            intro_skip = False
+        if s and (re.match(r"^introduction\b", s, re.I) and (cur_unit is None or not cur_unit.lines)
+                  or re.match(r"^Letters [IVXLC]+[.,]", s)):
+            intro_skip = True
+            continue
+        unit = None
+        if (s and cur_work["key"] in profile.get("renumber_on_reset", ()) and cur_unit is not None
+                and cur_unit.number and re.match(r"^1\. ", s)
+                and any(re.match(r"^2\. ", x) for _, x in cur_unit.lines)):
+            # the source lost the headings of hymns XV-XIX: a stanza "1." after
+            # stanza 2 or later is the start of the next hymn
+            k = cur_unit.number + 1
+            unit = Unit("hymn", k, "Hymn %d" % k, "hymn-%d" % k)
+            cur_unit = unit
+            cur_work["units"].append(unit)
+            cur_unit.lines.append((n, s))
+            continue
+        if s:
+            unit = unit_from_line(s, cur_work["mode"], cur_work["unit_kind"]) or \
+                extra_unit(s, cur_work["slug"], counters)
+        if unit:
+            cur_unit = unit
+            cur_work["units"].append(unit)
+            continue
+        if cur_unit is None:
+            if not s:
+                continue
+            cur_unit = Unit("section", None, "Text", "text")
+            cur_work["units"].append(cur_unit)
+        cur_unit.lines.append((n, s))
+    return works
+
+
+def dehyphenate(lines):
+    out = []
+    for n, s in lines:
+        if not s:
+            continue
+        if out and s and out[-1][1].endswith("-") and not out[-1][1].endswith("--") \
+                and re.search(r"[A-Za-z]-$", out[-1][1]) and s[0].islower():
+            pn, ps = out[-1]
+            out[-1] = (pn, ps[:-1] + s)
+        else:
+            out.append((n, s))
+    return out
+
+
+def clean_footnote_digits(text):
+    return FOOTNOTE_DIGITS.sub("", text)
+
+
+def drop_editorial_prefix(unit_lines, multiline_subtitle=False):
+    """Remove an editor's Introduction / Argument block, and a subtitle, that
+    sit between a unit heading and the first printed section number.
+
+    Returns (title, lines)."""
+    lines = list(unit_lines)
+    trig = next((i for i, (_, s) in enumerate(lines[:6]) if SKIP_TRIGGER.match(s)), None)
+    first_num = next((i for i, (_, s) in enumerate(lines[:80]) if NUMBERED.match(s) and NUMBERED.match(s).group(1) == "1"), None)
+    title = None
+    if trig is not None and first_num is not None and first_num > trig:
+        return None, lines[first_num:]
+    if first_num is not None and 0 < first_num <= 14:
+        head = [s for _, s in lines[:first_num] if s]
+        if head and len(" ".join(head)) < 700:
+            title = " ".join(head)
+        return title, lines[first_num:]
+    if multiline_subtitle and lines:
+        k = 0
+        while k < len(lines) and not lines[k][1]:
+            k += 1
+        if k < len(lines) and re.match(r"^(Against|On|Concerning|To those) ", lines[k][1]):
+            for e in range(k, min(k + 4, len(lines))):
+                if re.search(r"[.!?]$", lines[e][1]):
+                    return " ".join(x[1] for x in lines[k:e + 1]), lines[e + 1:]
+    # subtitle only: short first line(s) like "To Eustathius the Philosopher."
+    nonblank = [(i, s) for i, (_, s) in enumerate(lines[:3]) if s]
+    if nonblank and len(nonblank[0][1]) < 100 and re.match(r"^(To |Basil to |Without address|Libanius to|On |Concerning )", nonblank[0][1]):
+        return nonblank[0][1], lines[nonblank[0][0] + 1:]
+    return None, lines
+
+
+def paragraphs(unit_lines, style, drop_refrain):
+    """Return [(sec, text)] paragraphs. sec is a printed number or None."""
+    lines = [(n, s) for n, s in unit_lines]
+    if drop_refrain:
+        lines = [(n, s) for n, s in lines if not REFRAIN.match(s)]
+    paras = []
+    if style == "plain":
+        for _, s in lines:
+            if not s:
+                continue
+            m = NUMBERED.match(s)
+            if m:
+                paras.append((int(m.group(1)), m.group(2).strip()))
+            else:
+                paras.append((None, s))
+        return paras
+    lines = dehyphenate(lines)
+    body = [s for _, s in lines if s]
+    if not body:
+        return []
+    widths = sorted(len(s) for s in body)
+    wrap = widths[int(len(widths) * 0.9)] if widths else 80
+    sec, buf = None, []
+
+    def flush():
+        nonlocal buf
+        if buf:
+            paras.append((sec, " ".join(buf)))
+        buf = []
+
+    for _, s in lines:
+        if not s:
+            continue
+        m = NUMBERED.match(s)
+        if m and ((sec is None and int(m.group(1)) == 1) or (sec is not None and (sec < int(m.group(1)) <= sec + 3 or int(m.group(1)) == 1))):
+            flush()
+            sec = int(m.group(1))
+            s = m.group(2)
+        buf.append(s)
+        if len(s) < 0.6 * wrap and re.search(r"[.!?:”\"’)]$", s):
+            flush()
+            if sec is not None:
+                paras_last = paras[-1] if paras else None
+    flush()
+    return paras
+
+
+def split_long(text):
+    if len(text) <= SPLIT_ABOVE:
+        return [text]
+    parts, rest = [], text
+    while len(rest) > SPLIT_ABOVE:
+        cut = rest.rfind(". ", int(SPLIT_TARGET * 0.6), SPLIT_ABOVE)
+        if cut == -1:
+            cut = rest.rfind(" ", SPLIT_TARGET, SPLIT_ABOVE)
+        cut = cut + 1 if cut != -1 else SPLIT_TARGET
+        parts.append(rest[:cut].strip())
+        rest = rest[cut:].strip()
+    if rest:
+        parts.append(rest)
+    return parts
+
+
+def build_chunks(paras):
+    """Merge slivers (<MERGE_BELOW) into the next paragraph of the same section."""
+    merged = []
+    for sec, text in paras:
+        text = re.sub(r"\s+", " ", text).strip()
+        if not text:
+            continue
+        if merged and len(merged[-1][1]) < MERGE_BELOW and (merged[-1][0] == sec or sec is None):
+            merged[-1] = (merged[-1][0], merged[-1][1] + " " + text)
+        else:
+            merged.append((sec, text))
+    if len(merged) > 1 and len(merged[-1][1]) < MERGE_BELOW:
+        sec, last = merged.pop()
+        merged[-1] = (merged[-1][0], merged[-1][1] + " " + last)
+    chunks = []
+    for sec, text in merged:
+        for part in split_long(text):
+            chunks.append((sec, part))
+    return chunks
+
+
+def citation(author_short, work_title, unit, sec, seq, part, parts_in_sec):
+    bits = [author_short + ", " + work_title]
+    if unit.label and unit.label != "Text":
+        bits.append(unit.label)
+    if sec is not None:
+        loc = "sec %d" % sec
+        if parts_in_sec > 1:
+            loc += " (part %d)" % part
+    else:
+        loc = "para %d" % seq
+    bits.append(loc)
+    return ", ".join(bits)
+
+
+def split_volume(source_dir, slug):
+    profile = PROFILES[slug]
+    lines = read_lines(os.path.join(source_dir, slug + ".txt"))
+    markers = [i + 1 for i, ln in enumerate(lines) if MARKER.match(ln.strip())]
+    if profile["style"] == "pdf":
+        cleaned = strip_pdf_furniture(lines)
+    else:
+        cleaned = [(i + 1, ln) for i, ln in enumerate(lines)]
+    works = segment(cleaned, profile, slug, markers)
+    records = []
+    for w in works:
+        author, author_short = profile["author"], profile["author_short"]
+        ov = profile.get("author_overrides", {}).get(w["key"])
+        if ov:
+            author, author_short = ov
+        for unit in w["units"]:
+            title, ulines = drop_editorial_prefix(unit.lines, profile.get("multiline_subtitle", False)) if profile["style"] == "pdf" else (None, unit.lines)
+            if profile["style"] == "plain":
+                ulines = [(n, s) for n, s in ulines if not NAV.match(s)]
+                if profile.get("footnote_digits"):
+                    ulines = [(n, clean_footnote_digits(s)) for n, s in ulines]
+            paras = paragraphs(ulines, profile["style"], profile["style"] == "plain")
+            chunks = build_chunks(paras)
+            seq = 0
+            sec_counts = {}
+            for sec, _ in chunks:
+                sec_counts[sec] = sec_counts.get(sec, 0) + 1
+            sec_seen = {}
+            for sec, text in chunks:
+                if len(text) < MIN_CHARS:
+                    continue
+                seq += 1
+                sec_seen[sec] = sec_seen.get(sec, 0) + 1
+                pid = "%s:%s:%s:p%d" % (profile["short"], w["slug"], unit.slug, seq)
+                records.append({
+                    "id": pid,
+                    "source": slug,
+                    "author": author,
+                    "author_short": author_short,
+                    "work": w["title"],
+                    "unit": unit.label,
+                    "unit_title": _short_title(unit.title or title),
+                    "sec": sec,
+                    "citation": citation(author_short, w["title"], unit, sec, seq,
+                                         sec_seen[sec], sec_counts[sec]),
+                    "text": text,
+                })
+    return records
+
+
+def _short_title(t):
+    """Editorial argument paragraphs are not titles; keep only short ones."""
+    return t if t and len(t) <= 140 else None
+
+
+def write_jsonl(records, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        for r in records:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def main(argv=None):
+    utf8_stdout()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--slug", action="append")
+    ap.add_argument("--out", default=os.path.join(ROOT, "data", "passages"))
+    args = ap.parse_args(argv)
+    for slug in args.slug or list(PROFILES):
+        recs = split_volume(args.source, slug)
+        write_jsonl(recs, os.path.join(args.out, slug + ".jsonl"))
+        print("%s: %d passages, %d chars" % (slug, len(recs), sum(len(r["text"]) for r in recs)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

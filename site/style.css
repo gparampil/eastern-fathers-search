@@ -1,0 +1,37 @@
+:root { --ink:#1d1d1f; --muted:#5b5b63; --line:#d9d9e0; --accent:#7a1f2b; --bg:#fbfaf7; --mark:#ffe9a8; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
+header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 1rem; }
+header { padding-top: 1.5rem; }
+h1 { margin:0 0 .25rem; font-size:1.9rem; color:var(--accent); }
+h2 { font-size:1.05rem; margin:.2rem 0 .4rem; }
+.tagline, .hint, footer, .meta { color:var(--muted); }
+.tagline { margin-top:0; max-width: 60ch; }
+.hint { font-size:.85rem; margin:.1rem 0 .6rem; }
+.sr { position:absolute; left:-9999px; }
+#search-form { display:flex; gap:.5rem; margin:1rem 0; flex-wrap:wrap; }
+#q { flex:1 1 20rem; padding:.6rem .7rem; font-size:1rem; border:1px solid var(--line); border-radius:4px; }
+select, button { padding:.55rem .7rem; font-size:1rem; border:1px solid var(--line); border-radius:4px; background:#fff; }
+button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+#layout { display:grid; grid-template-columns: 15rem 1fr; gap:1.5rem; align-items:start; }
+@media (max-width: 760px) { #layout { grid-template-columns: 1fr; } #topics { max-height: 12rem; } }
+#topics { border-right:1px solid var(--line); padding-right:1rem; max-height: 75vh; overflow:auto; }
+#topic-list { list-style:none; padding:0; margin:0; }
+#topic-list li { margin:0; }
+#topic-list button { width:100%; text-align:left; background:none; color:var(--ink); border:0; padding:.25rem .3rem; font-size:.92rem; border-radius:3px; }
+#topic-list button:hover { background:#efe9e4; }
+#topic-list button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+.count { color:var(--muted); font-size:.8rem; }
+button[aria-pressed="true"] .count { color:#f1d9dc; }
+.group { margin:0 0 1.6rem; }
+.group h3 { margin:0 0 .4rem; padding-bottom:.2rem; border-bottom:2px solid var(--line); font-size:1.1rem; }
+.hit { margin:.8rem 0 1rem; }
+.cite { font-weight:bold; font-size:.95rem; }
+.snippet { margin:.15rem 0 0; }
+mark { background:var(--mark); padding:0 1px; }
+.notice { background:#f3efe6; border:1px solid var(--line); padding:.5rem .7rem; border-radius:4px; }
+.more { margin:.3rem 0; }
+.cols { display:grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap:1.2rem; }
+.col h2 { border-bottom:2px solid var(--line); padding-bottom:.2rem; }
+a { color:var(--accent); }
+footer { padding: 1.5rem 1rem 2rem; font-size:.85rem; }

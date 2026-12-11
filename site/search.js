@@ -1,0 +1,256 @@
+/* Browser search. Mirrors fsearch/textutil.py and fsearch/search.py: the
+   stopword list comes from data/index.json so there is one definition.
+   All page text is inserted with textContent / createTextNode, never as HTML strings. */
+(function () {
+  "use strict";
+  var MAX_RESULTS = 200, PER_GROUP_SHOWN = 8, SNIP = 160;
+  var idx = null, store = null, stop = null, postingsCache = Object.create(null);
+  var els = {};
+
+  function fold(text) {
+    text = text.replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/Æ/g, "ae");
+    return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  }
+  function stem(w) {
+    if (w.length > 4 && w.slice(-3) === "ies") {
+      w = w.slice(0, -3) + "y";
+    } else if (w.length > 3 && w.slice(-1) === "s" && !/(ss|us|is)$/.test(w)) {
+      w = w.slice(0, -1);
+    }
+    if (w.length > 5 && w.slice(-3) === "ing") {
+      w = w.slice(0, -3);
+    } else if (w.length > 4 && w.slice(-2) === "ed") {
+      w = w.slice(0, -2);
+    }
+    if (w.length > 4 && w.slice(-1) === "e") { w = w.slice(0, -1); }
+    return w;
+  }
+  function tokenize(text) {
+    var out = [], m = fold(text).match(/[a-z0-9]+/g) || [];
+    for (var i = 0; i < m.length; i++) {
+      if (m[i].length < 2 || stop[m[i]]) { continue; }
+      out.push(stem(m[i]));
+    }
+    return out;
+  }
+  function postings(term) {
+    if (postingsCache[term]) { return postingsCache[term]; }
+    var d = Object.prototype.hasOwnProperty.call(idx.terms, term) ? idx.terms[term] : [];
+    var out = [], acc = 0;
+    for (var i = 0; i < d.length; i++) { acc += d[i]; out.push(acc); }
+    postingsCache[term] = out;
+    return out;
+  }
+  function unique(a) {
+    var seen = Object.create(null), out = [];
+    a.forEach(function (x) { if (!seen[x]) { seen[x] = 1; out.push(x); } });
+    return out;
+  }
+  function count(arr, x) { var c = 0; for (var i = 0; i < arr.length; i++) { if (arr[i] === x) { c++; } } return c; }
+
+  function search(query, topic, authorIdx) {
+    var terms = unique(tokenize(query)), allowed = null, i;
+    if (topic) {
+      allowed = Object.create(null);
+      (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).forEach(function (n) { allowed[n] = true; });
+    }
+    if (authorIdx !== null) {
+      var byAuthor = Object.create(null);
+      for (i = 0; i < store.author.length; i++) { if (store.author[i] === authorIdx) { byAuthor[i] = true; } }
+      if (allowed) { Object.keys(allowed).forEach(function (k) { if (!byAuthor[k]) { delete allowed[k]; } }); }
+      else { allowed = byAuthor; }
+    }
+    if (!terms.length) {
+      if (!topic) { return { ids: [], mode: "none", terms: terms }; }
+      var ordered = (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).filter(function (n) { return !allowed || allowed[n]; });
+      return { ids: ordered, mode: "topic", terms: terms };
+    }
+    var sets = terms.map(function (t) { return postings(t); });
+    var hit = sets[0].filter(function (n) { return sets.every(function (s) { return s.indexOf(n) !== -1; }); });
+    var mode = "and";
+    if (!hit.length) {
+      mode = "or";
+      var u = Object.create(null);
+      sets.forEach(function (s) { s.forEach(function (n) { u[n] = true; }); });
+      hit = Object.keys(u).map(Number);
+    }
+    if (allowed) { hit = hit.filter(function (n) { return allowed[n]; }); }
+    var scored = hit.map(function (n) {
+      var toks = tokenize(store.text[n]);
+      var counts = terms.map(function (t) { return count(toks, t); });
+      var distinct = counts.filter(function (c) { return c > 0; }).length;
+      var total = counts.reduce(function (a, b) { return a + b; }, 0);
+      return [mode === "or" ? -distinct : 0, -total, n];
+    });
+    scored.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
+    return { ids: scored.map(function (s) { return s[2]; }), mode: mode, terms: terms };
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+
+  /* Split text into plain and highlighted pieces; returns DOM nodes. */
+  function highlight(text, termSet) {
+    var frag = document.createDocumentFragment(), last = 0, m, re = /[^\W_]+/g;
+    while ((m = re.exec(text)) !== null) {
+      var pieces = fold(m[0]).match(/[a-z0-9]+/g) || [];
+      var hit = pieces.some(function (p) { return p.length > 1 && !stop[p] && termSet[stem(p)]; });
+      if (hit) {
+        if (m.index > last) { frag.appendChild(document.createTextNode(text.slice(last, m.index))); }
+        frag.appendChild(el("mark", null, m[0]));
+        last = m.index + m[0].length;
+      }
+    }
+    if (last < text.length) { frag.appendChild(document.createTextNode(text.slice(last))); }
+    return frag;
+  }
+
+  function snippet(n, terms) {
+    var text = store.text[n], termSet = Object.create(null), start = 0;
+    terms.forEach(function (t) { termSet[t] = true; });
+    if (terms.length) {
+      var re = /[^\W_]+/g, m;
+      while ((m = re.exec(text)) !== null) {
+        var pieces = fold(m[0]).match(/[a-z0-9]+/g) || [];
+        if (pieces.some(function (p) { return p.length > 1 && !stop[p] && termSet[stem(p)]; })) { start = m.index; break; }
+      }
+    }
+    var from = Math.max(0, start - SNIP), to = Math.min(text.length, start + SNIP + 80);
+    if (from > 0) { var sp = text.indexOf(" ", from); from = sp === -1 ? from : sp + 1; }
+    if (to < text.length) { var sp2 = text.lastIndexOf(" ", to); to = sp2 > from ? sp2 : to; }
+    var p = el("p", "snippet");
+    if (from > 0) { p.appendChild(document.createTextNode("… ")); }
+    p.appendChild(highlight(text.slice(from, to), termSet));
+    if (to < text.length) { p.appendChild(document.createTextNode(" …")); }
+    return p;
+  }
+
+  function render(state) {
+    var box = els.results;
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    var authorIdx = state.author === "" ? null : idx.authors.indexOf(state.author);
+    if (authorIdx === -1) { authorIdx = null; }
+    var res = search(state.q, state.topic, authorIdx);
+    if (res.mode === "none") {
+      box.appendChild(el("p", null, "Type a word or phrase, or pick a topic on the left."));
+      return;
+    }
+    var total = res.ids.length, ids = res.ids.slice(0, MAX_RESULTS);
+    var status = el("p", "meta", total + (total === 1 ? " passage" : " passages") + (total > MAX_RESULTS ? " (showing the first " + MAX_RESULTS + ")" : ""));
+    box.appendChild(status);
+    if (state.topic) {
+      var info = idx.topics.filter(function (t) { return t.id === state.topic; })[0];
+      if (info) {
+        var note = el("p", "notice");
+        note.appendChild(document.createTextNode("Topic: " + info.name + ". " + info.definition + " "));
+        var a = el("a", null, "Side-by-side view");
+        a.href = "topics/" + encodeURIComponent(info.id) + ".html";
+        note.appendChild(a);
+        box.appendChild(note);
+      }
+    }
+    if (res.mode === "or") {
+      box.appendChild(el("p", "notice", "No passage contains every word, so these are passages containing some of them, best matches first."));
+    }
+    var groups = Object.create(null);
+    ids.forEach(function (n) { (groups[store.author[n]] = groups[store.author[n]] || []).push(n); });
+    Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (ai) {
+      var list = groups[ai], g = el("div", "group");
+      g.appendChild(el("h3", null, idx.authors[ai] + " (" + list.length + ")"));
+      var holder = el("div");
+      g.appendChild(holder);
+      function draw(upto) {
+        while (holder.firstChild) { holder.removeChild(holder.firstChild); }
+        list.slice(0, upto).forEach(function (n) {
+          var h = el("div", "hit");
+          h.appendChild(el("div", "cite", store.citation[n]));
+          h.appendChild(snippet(n, res.terms));
+          holder.appendChild(h);
+        });
+        if (upto < list.length) {
+          var b = el("button", "more", "Show " + Math.min(PER_GROUP_SHOWN, list.length - upto) + " more of " + (list.length - upto));
+          b.type = "button";
+          b.addEventListener("click", function () { draw(upto + PER_GROUP_SHOWN); });
+          holder.appendChild(b);
+        }
+      }
+      draw(PER_GROUP_SHOWN);
+      box.appendChild(g);
+    });
+    if (!total) { box.appendChild(el("p", null, "Nothing found. Try a simpler word, or browse a topic.")); }
+  }
+
+  function readHash() {
+    var p = new URLSearchParams(location.hash.replace(/^#/, ""));
+    return { q: p.get("q") || "", topic: p.get("topic") || "", author: p.get("author") || "" };
+  }
+  function writeHash(s) {
+    var p = new URLSearchParams();
+    if (s.q) { p.set("q", s.q); }
+    if (s.topic) { p.set("topic", s.topic); }
+    if (s.author) { p.set("author", s.author); }
+    var h = p.toString();
+    if (("#" + h) !== location.hash) { history.replaceState(null, "", h ? "#" + h : location.pathname); }
+  }
+  function current() {
+    return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
+  }
+  function run() { var s = current(); writeHash(s); render(s); drawTopics(); }
+
+  function drawTopics() {
+    var ul = els.topicList;
+    while (ul.firstChild) { ul.removeChild(ul.firstChild); }
+    idx.topics.forEach(function (t) {
+      if (!t.count) { return; }
+      var li = document.createElement("li"), b = el("button", null, t.name + " ");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(els.topicSel === t.id));
+      b.appendChild(el("span", "count", "(" + t.count + ")"));
+      b.addEventListener("click", function () {
+        els.topicSel = els.topicSel === t.id ? "" : t.id;
+        run();
+      });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+  }
+
+  function init() {
+    els.q = document.getElementById("q");
+    els.author = document.getElementById("author");
+    els.results = document.getElementById("results");
+    els.topicList = document.getElementById("topic-list");
+    els.topicSel = "";
+    Promise.all([fetch("data/index.json").then(function (r) { return r.json(); }),
+                 fetch("data/passages.json").then(function (r) { return r.json(); })])
+      .then(function (both) {
+        idx = both[0]; store = both[1];
+        stop = Object.create(null);
+        idx.stopwords.forEach(function (w) { stop[w] = true; });
+        document.getElementById("site-name").textContent = idx.name;
+        document.title = idx.name;
+        idx.authors.forEach(function (a) {
+          var o = document.createElement("option"); o.value = a; o.textContent = a; els.author.appendChild(o);
+        });
+        var s = readHash();
+        els.q.value = s.q; els.topicSel = s.topic; els.author.value = s.author;
+        document.getElementById("search-form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
+        els.author.addEventListener("change", run);
+        window.addEventListener("hashchange", function () {
+          var h = readHash(); els.q.value = h.q; els.topicSel = h.topic; els.author.value = h.author;
+          render(current()); drawTopics();
+        });
+        drawTopics();
+        render(current());
+      })
+      .catch(function () {
+        els.results.textContent = "Could not load the search index. Serve this folder over HTTP (python -m http.server -d site).";
+      });
+  }
+  if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
+  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } }; }
+})();

@@ -1,0 +1,39 @@
+Fathers Search
+Code: MIT License (see LICENSE).
+
+Bundled texts
+The passage data in data/passages/ is derived from the public-domain English
+translations listed below. The translations were published in the United
+States before 1931 and are in the public domain there. The split into
+passages, the citations and the topic tags are new work released under the
+same MIT License as the code. The texts themselves carry no license
+restriction.
+
+  npnf1-09-chrysostom-priesthood
+    St. Chrysostom: On the Priesthood; Ascetic Treatises; Select Homilies and
+    Letters; Homilies on the Statues. Nicene and Post-Nicene Fathers, First
+    Series, vol. 9. Ed. Philip Schaff. Buffalo, NY: Christian Literature
+    Publishing Co., 1889. Digital rendering via the Christian Classics
+    Ethereal Library (CCEL).
+
+  npnf2-08-basil
+    Basil: Letters and Select Works. Nicene and Post-Nicene Fathers, Second
+    Series, vol. 8. Eds. Philip Schaff and Henry Wace. Buffalo, NY: Christian
+    Literature Publishing Co., 1894. Digital rendering via CCEL.
+
+  npnf2-13-ephrem-aphrahat
+    Select Works of S. Ephrem the Syrian, and Aphrahat the Persian Sage.
+    Nicene and Post-Nicene Fathers, Second Series, vol. 13. Eds. Philip Schaff
+    and Henry Wace. Buffalo, NY: Christian Literature Publishing Co., 1898.
+    Translators: J. B. Morris (Nativity Hymns I-XIII); A. Edward Johnston
+    (remaining Ephrem selections); John Gwynn (Aphrahat, Select
+    Demonstrations); J. T. Sarsfield Stopford (Nisibene Hymns).
+
+Editors' introductions, prefaces, notes and indexes are not included in the
+passage data. The translators' work is the text that is indexed.
+
+Only volumes that pass the rights gate (fsearch/rights.py) can be built into
+the public data. data/manifest.json lists every volume that passes and marks
+the ones whose passages are bundled here. Material that is in copyright,
+under church copyright or circulated privately is never part of this
+repository.

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fathers Search</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="site-name">Fathers Search</h1>
+  <p class="tagline">Find what the Eastern Fathers wrote on a topic, with a citation for every passage. Public-domain English translations only; keyword and topic search, no commentary.</p>
+</header>
+<main>
+  <form id="search-form" role="search">
+    <label for="q" class="sr">Search</label>
+    <input id="q" type="search" placeholder="e.g. repentance, the dignity of the priest, fasting" autocomplete="off">
+    <label for="author" class="sr">Author</label>
+    <select id="author"><option value="">All authors</option></select>
+    <button type="submit">Search</button>
+  </form>
+  <div id="layout">
+    <nav id="topics" aria-label="Topics">
+      <h2>Topics</h2>
+      <p class="hint">Tags come from an offline, rule-based pass and are a starting point, not a verdict.</p>
+      <ul id="topic-list"></ul>
+    </nav>
+    <section id="results" aria-live="polite">
+      <p id="status">Loading index...</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <p>Passages are from public-domain translations (see NOTICE). This is a finding aid, not a doctrinal authority.</p>
+</footer>
+<script src="search.js"></script>
+</body>
+</html>
