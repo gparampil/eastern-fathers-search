@@ -292,16 +292,36 @@ def segment(cleaned, profile, volume, markers=()):
     start_line = profile.get("start_line", 0)
     dyn = profile.get("dynamic_works")
     title_rx = re.compile(dyn["title_re"]) if dyn else None
-    last_title, seen_titles, cur_line = None, {}, [0]
+    last_title, seen_titles, cur_line, title_line = None, {}, [0], [None]
 
-    def new_dynamic_work():
-        title = last_title or "Text"
+    def new_dynamic_work(mode=None, title=None, from_line=None):
+        """Start a work found by title line. Lines printed after the title line but
+        before the first numbered unit belong to the new work, not to the previous
+        one: they are taken back from the previous work and kept only when the title
+        matches dynamic_works["keep_preamble"] (e.g. a Preface)."""
+        title = title or last_title or "Text"
+        pre = []
+        if works and works[-1]["units"] and title_line[0] is not None:
+            for u in reversed(works[-1]["units"]):
+                keep = [(ln, tx) for ln, tx in u.lines if ln < title_line[0]]
+                pre = [(ln, tx) for ln, tx in u.lines if ln >= title_line[0]] + pre
+                u.lines = keep
+                if keep or pre == []:
+                    break
+                works[-1]["units"].remove(u)
         seen_titles[title] = seen_titles.get(title, 0) + 1
         if seen_titles[title] > 1:
-            title = "%s (text %d)" % (title, seen_titles[title])
+            title = "%s (version %d)" % (title, seen_titles[title])
         w = {"key": title, "title": title, "slug": slugify(title)[:60], "unit_kind": "Chapter",
-             "mode": dyn.get("mode", "chaptitle"), "units": [], "start": cur_line[0]}
+             "mode": mode or dyn.get("mode", "chaptitle"), "units": [], "start": cur_line[0]}
         works.append(w)
+        keep_re = dyn.get("keep_preamble")
+        if pre and keep_re and re.match(keep_re, title):
+            body = [(ln, tx) for ln, tx in pre[1:] if tx.strip()]
+            if body:
+                u = Unit("section", None, "Preface", "preface")
+                u.lines = body
+                w["units"].append(u)
         return w
 
     for n, t in cleaned:
@@ -311,6 +331,16 @@ def segment(cleaned, profile, volume, markers=()):
         cur_line[0] = n
         if title_rx and s and len(s) < 130 and title_rx.match(s):
             last_title = s
+            title_line[0] = n
+        if dyn and s and len(s) < 130 and dyn.get("starters") and any(re.match(r, s) for r in dyn["starters"]):
+            # a text with no numbered units: starts at its title line
+            cur_line[0] = n
+            title_line[0] = n
+            cur_work = new_dynamic_work(mode="generic", title=s)
+            cur_work["unit_kind"] = "Section"
+            cur_work["starter"] = True
+            cur_unit, skipping, prefix, soft = None, False, None, False
+            continue
         ev = events.get(n)
         if ev:
             if ev[0] == "skip":
@@ -345,7 +375,8 @@ def segment(cleaned, profile, volume, markers=()):
                             "mode": info[4] if len(info) > 4 else "generic", "units": []}
                 works.append(cur_work)
                 cur_unit, skipping, intro_skip = None, False, False
-        if dyn and cur_work is None and s and not RULE.match(s):
+        if dyn and (cur_work is None or (cur_work.get("starter") and last_title != cur_work["title"])) \
+                and s and not RULE.match(s):
             u0 = unit_from_line(s, dyn.get("mode", "chaptitle"), "Chapter")
             if u0 and u0.number == 1 and u0.kind not in profile.get("prefix_kinds", ()):
                 cur_work = new_dynamic_work()
@@ -400,7 +431,8 @@ def segment(cleaned, profile, volume, markers=()):
                 unit.label = "%s, %s" % (prefix[0], unit.label)
                 unit.slug = "%s-%s" % (prefix[1], unit.slug)
         if unit and dyn and unit.number == 1 and unit.kind not in profile.get("prefix_kinds", ()) \
-                and cur_work["units"] and (cur_unit is None or (cur_unit.number or 0) > 1):
+                and cur_work["units"] and (cur_unit is None or (cur_unit.number or 0) > 1
+                                           or (cur_work["mode"] == "generic" and cur_unit.number is None)):
             # numbering starts over: the next text of the volume begins here
             cur_work = new_dynamic_work()
             prefix = None
