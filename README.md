@@ -127,7 +127,7 @@ Endpoints:
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request |
 
-Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is unset the answer is 503 "admin not configured"; it never falls open.
+Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is empty or missing the answer is 503 "admin not configured"; it never falls open.
 
 The ingest backlog is the Requests table and the zero-result searches in the dashboard.
 
@@ -142,7 +142,7 @@ npm run dev                        # wrangler dev --port 8811; run `python run_a
 node --test                        # JavaScript unit tests, no dependencies
 ```
 
-`wrangler.toml` carries the `database_id` of the real `efs` D1 database. `/admin` answers 503 locally because the Access variables are empty.
+`wrangler.toml` carries the `database_id` of the real `efs` D1 database. The Access variables are set in `[vars]` (bare team host `late-cake-9c1d.cloudflareaccess.com` plus the AUD tag), so `/admin` locally answers 403 without a token instead of 503.
 
 ## One-time Cloudflare setup (owner)
 
@@ -151,11 +151,11 @@ Steps 1 to 3 are done; the repository is private until launch.
 1. Create the empty GitHub repository `gparampil/eastern-fathers-search` and push this one to it.
 2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing the existing value. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has the real id.
 3. Apply the schema to the real database: `npx wrangler d1 migrations apply efs --remote`.
-4. Deploy once from your machine: `python run_all.py verify` (builds `site/data`, topic pages, sitemap and robots; runs tests and evals), then `npx wrangler deploy`. This creates the Worker `eastern-fathers-search` with the `DB` binding and the static assets, at https://eastern-fathers-search.gparampil.workers.dev/. Check that `/` loads and `/admin/` answers 503 "admin not configured".
+4. Deploy once from your machine: `python run_all.py verify` (builds `site/data`, topic pages, sitemap and robots; runs tests and evals), then `npx wrangler deploy`. This creates the Worker `eastern-fathers-search` with the `DB` binding and the static assets, at https://eastern-fathers-search.gparampil.workers.dev/. Check that `/` loads and `/admin/` is refused (503 if the Access variables are empty, 403 without a token once they are set).
 5. Git auto-deploy: dashboard, Workers & Pages, the Worker `eastern-fathers-search`, Settings, Builds, Connect. Choose GitHub, account `gparampil`, repository `eastern-fathers-search`, branch `main`. Build command `python run_all.py verify`, deploy command `npx wrangler deploy`. (The build image has Python 3.14 and Node 24; the build needs Python 3.10 or newer.) Each push to `main` then builds and deploys.
 6. Zero Trust dashboard (one.dash.cloudflare.com), Access, Applications, Add an application, Self-hosted. Application name `efs admin`. Add the hostname `eastern-fathers-search.gparampil.workers.dev`: the whole site while testing, then path `admin*` only after launch (also add a second destination with path `admin/*` if the form asks for it). Add a policy: Action Allow, Include, Emails, your own address. Save. Preview URLs, if you enable them, are separate hostnames and need their own application, or leave them off.
 7. Open the new application, Overview, and copy the Application Audience (AUD) Tag. Your team domain is shown under Zero Trust, Settings, Custom Pages, or is the `<team>.cloudflareaccess.com` hostname on the login page.
-8. Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Workers Builds redeploys (or run `npx wrangler deploy`). Visit https://eastern-fathers-search.gparampil.workers.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
+8. (Done for this deployment.) Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Workers Builds redeploys (or run `npx wrangler deploy`). Visit https://eastern-fathers-search.gparampil.workers.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
 9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `workers.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request`, Method equals POST. Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
 10. Optional page views: dashboard, Analytics & Logs, Web Analytics, Add a site, enter the hostname, choose the JS snippet option, and copy the `token` value. Put it in `site/config.js` as `cfBeaconToken`, commit and push. Leave it empty to load nothing.
 

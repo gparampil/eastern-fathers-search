@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import unittest
 
-from fsearch import build_pages, index as index_mod, search as search_mod
+from fsearch import SITE_URL, build_pages, index as index_mod, search as search_mod
 from fsearch.textutil import tokenize
 from tests.helpers import make_source
 
@@ -117,6 +117,25 @@ class SiteSafety(unittest.TestCase):
             src = fh.read()
         for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
             self.assertNotIn(banned, src)
+
+    def test_clean_urls_everywhere(self):
+        import glob
+        import re
+        d = build_dir()
+        out = make_source({})
+        build_pages.build(d, out)
+        with open(os.path.join(out, "baptism.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn('<link rel="canonical" href="%stopics/baptism">' % SITE_URL, page)
+        self.assertIn('<meta property="og:url" content="%stopics/baptism">' % SITE_URL, page)
+        files = [os.path.join(out, "baptism.html")] + glob.glob(os.path.join(ROOT, "site", "*.html")) \
+            + glob.glob(os.path.join(ROOT, "site", "admin", "*.html")) + glob.glob(os.path.join(ROOT, "site", "topics", "*.html"))
+        for path in files:
+            with open(path, encoding="utf-8") as fh:
+                src = fh.read()
+            self.assertIsNone(re.search(r"""(?:href|content)=["'][^"']*\.html(?:[?#"'])""", src), path)
+        with open(os.path.join(ROOT, "site", "search.js"), encoding="utf-8") as fh:
+            self.assertNotIn('".html"', fh.read())
 
     def test_topic_pages_escape_passage_text(self):
         d = build_dir()

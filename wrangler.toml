@@ -9,11 +9,12 @@ directory = "site"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/admin", "/admin/*"]
 
-# Public Access settings (not secrets). Leave empty and /admin answers 503 "admin not configured".
-# Fill in after creating the Cloudflare Access application (see README).
+# Public Access settings (not secrets: the team domain is a hostname and the AUD tag appears in every token).
+# Team domain is a bare host; the code builds https://<host>/cdn-cgi/access/certs and checks iss == https://<host>.
+# If either value is empty or missing, /admin answers 503 "admin not configured" and never falls open.
 [vars]
-ACCESS_TEAM_DOMAIN = ""
-ACCESS_AUD = ""
+ACCESS_TEAM_DOMAIN = "late-cake-9c1d.cloudflareaccess.com"
+ACCESS_AUD = "c574adccbb87c88d4149a72fbb4708dee761b2f253e025146cf3cb6534479ba7"
 
 [[d1_databases]]
 binding = "DB"

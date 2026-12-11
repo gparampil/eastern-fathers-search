@@ -38,7 +38,7 @@ def page(name, topic, columns, count):
     esc = html.escape
     title = page_title(name, topic)
     desc = page_description(topic)
-    url = SITE_URL + "topics/" + topic["id"] + ".html"
+    url = SITE_URL + "topics/" + topic["id"]
     out = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            "<title>%s</title>" % esc(title),
@@ -48,12 +48,12 @@ def page(name, topic, columns, count):
            '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
            '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(url, quote=True)),
            '<link rel="stylesheet" href="../style.css"></head><body><header>',
-           '<p><a href="../index.html">%s</a> / topics</p>' % esc(name),
+           '<p><a href="../">%s</a> / topics</p>' % esc(name),
            "<h1>%s</h1>" % esc(topic["name"]),
            '<p class="tagline">%s</p>' % esc(topic["definition"]),
            '<p class="hint">%d tagged passages in total. Showing up to %d per author, strongest tag evidence first. '
            'Tags come from an offline rule-based pass and are a starting point, not a verdict. '
-           '<a href="../index.html?topic=%s">Search within this topic</a>.</p></header><main>'
+           '<a href="../?topic=%s">Search within this topic</a>.</p></header><main>'
            % (count, PER_AUTHOR, esc(topic["id"])),
            '<div class="cols">']
     for author, items in columns:
@@ -66,7 +66,7 @@ def page(name, topic, columns, count):
                        % (esc(cite), esc(ex)))
         out.append("</section>")
     out.append('</div></main><footer><p>Public-domain translations. A finding aid, not a doctrinal authority. '
-               '<a href="../privacy.html">Privacy</a></p></footer>'
+               '<a href="../privacy">Privacy</a></p></footer>'
                '<script src="../config.js"></script><script src="../analytics.js"></script></body></html>')
     return "".join(out)
 
@@ -94,7 +94,8 @@ def build(data_dir, out_dir):
 
 def write_sitemap_and_robots(topics_dir, site_dir):
     """sitemap.xml (home plus one URL per generated topic page) and robots.txt, into site_dir."""
-    urls = [SITE_URL] + [SITE_URL + "topics/" + f for f in sorted(os.listdir(topics_dir)) if f.endswith(".html")]
+    urls = [SITE_URL] + [SITE_URL + "topics/" + f[:-5] for f in sorted(os.listdir(topics_dir)) if f.endswith(".html")]
+    urls.append(SITE_URL + "privacy")
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     xml += ["  <url><loc>%s</loc></url>" % html.escape(u) for u in urls]

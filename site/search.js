@@ -196,7 +196,7 @@
         var note = el("p", "notice");
         note.appendChild(document.createTextNode("Topic: " + info.name + ". " + info.definition + " "));
         var a = el("a", null, "Side-by-side view");
-        a.href = "topics/" + encodeURIComponent(info.id) + ".html";
+        a.href = "topics/" + encodeURIComponent(info.id);
         note.appendChild(a);
         box.appendChild(note);
       }

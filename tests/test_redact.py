@@ -104,10 +104,12 @@ class BuildPagesSeo(unittest.TestCase):
         os.makedirs(os.path.join(d, "topics"))
         for n in ("fasting", "prayer"):
             open(os.path.join(d, "topics", n + ".html"), "w").close()
-        self.assertEqual(build_pages.write_sitemap_and_robots(os.path.join(d, "topics"), d), 3)
+        self.assertEqual(build_pages.write_sitemap_and_robots(os.path.join(d, "topics"), d), 4)
         with open(os.path.join(d, "sitemap.xml"), encoding="utf-8") as fh:
             xml = fh.read()
         self.assertIn("<loc>%s</loc>" % SITE_URL, xml)
-        self.assertIn("<loc>%stopics/fasting.html</loc>" % SITE_URL, xml)
+        self.assertIn("<loc>%stopics/fasting</loc>" % SITE_URL, xml)
+        self.assertIn("<loc>%sprivacy</loc>" % SITE_URL, xml)
+        self.assertNotIn(".html</loc>", xml)
         with open(os.path.join(d, "robots.txt"), encoding="utf-8") as fh:
             self.assertIn("Sitemap: %ssitemap.xml" % SITE_URL, fh.read())
