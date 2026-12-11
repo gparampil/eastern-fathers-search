@@ -18,7 +18,8 @@ import re
 import sys
 
 from . import ROOT, utf8_stdout
-from .profiles import PROFILES
+from .miniyaml import parse_records
+from .profiles import EXCLUDED_AUTHORS, EXCLUSION_REASON, PROFILES
 from .textutil import roman_to_int, slugify
 
 RULE = re.compile(r"^[—–\-_=]{6,}$")
@@ -95,6 +96,12 @@ def find_events(cleaned, profile, volume):
             raise SplitError("%s: anchor line %d does not contain %r (got %r)" % (
                 volume, line, check, match[0][:60] if match else None))
         events[line] = ("work", key) if kind == "work" else ("skip",)
+    first = min([ln for _, ln, *_ in profile.get("anchors", [])] or [0])
+    for pat in profile.get("end_re", []):
+        rx = re.compile(pat)
+        for n, t in cleaned:
+            if n > first and rx.match(t.strip()) and n not in events:
+                events[n] = ("skip",)
     if profile.get("auto_rules"):
         works = profile["works"]
         for idx, (n, t) in enumerate(cleaned):
@@ -123,11 +130,11 @@ def find_events(cleaned, profile, volume):
                 for ln_no, _ in lines:
                     titles_consumed.add(ln_no)
                 titles_consumed.add(n)
-        for pat in profile.get("skip_markers", []):
-            rx = re.compile(pat)
-            for n, t in cleaned:
-                if rx.match(t.strip()) and n not in events:
-                    events[n] = ("skip",)
+    for pat in profile.get("skip_markers", []):
+        rx = re.compile(pat)
+        for n, t in cleaned:
+            if rx.match(t.strip()) and n not in events:
+                events[n] = ("skip",)
     return events, titles_consumed
 
 
@@ -197,8 +204,11 @@ def segment(cleaned, profile, volume, markers=()):
     cur_work, cur_unit, skipping = None, None, True
     intro_skip = False  # editorial block inside a work; ends at a unit heading or a "1." line
     counters = {}
+    start_line = profile.get("start_line", 0)
     for n, t in cleaned:
         s = t.strip()
+        if n < start_line:
+            continue
         ev = events.get(n)
         if ev:
             if ev[0] == "skip":
@@ -215,6 +225,17 @@ def segment(cleaned, profile, volume, markers=()):
                 continue
         if n in consumed or RULE.match(s):
             continue
+        if profile.get("sequential") and skipping and s and len(works) < len(profile["works"]):
+            # volumes of homilies on successive books: after a title page the next
+            # "Homily I." starts the next work in the order the profile lists them
+            info = profile["works"][len(works)]
+            u1 = unit_from_line(s, info[4] if len(info) > 4 else "generic", info[3] if len(info) > 3 else None)
+            if u1 and u1.number == 1:
+                cur_work = {"key": info[0], "title": info[1], "slug": info[2],
+                            "unit_kind": info[3] if len(info) > 3 else None,
+                            "mode": info[4] if len(info) > 4 else "generic", "units": []}
+                works.append(cur_work)
+                cur_unit, skipping, intro_skip = None, False, False
         if skipping or cur_work is None:
             continue
         if re.match(r"^translated (with introduction,? and notes )?by$", s) and cur_unit is not None:
@@ -314,7 +335,7 @@ def drop_editorial_prefix(unit_lines, multiline_subtitle=False):
     return None, lines
 
 
-def paragraphs(unit_lines, style, drop_refrain):
+def paragraphs(unit_lines, style, drop_refrain, implicit_first=False):
     """Return [(sec, text)] paragraphs. sec is a printed number or None."""
     lines = [(n, s) for n, s in unit_lines]
     if drop_refrain:
@@ -336,7 +357,7 @@ def paragraphs(unit_lines, style, drop_refrain):
         return []
     widths = sorted(len(s) for s in body)
     wrap = widths[int(len(widths) * 0.9)] if widths else 80
-    sec, buf = None, []
+    sec, buf = (1 if implicit_first else None), []
 
     def flush():
         nonlocal buf
@@ -415,6 +436,8 @@ def citation(author_short, work_title, unit, sec, seq, part, parts_in_sec):
 def split_volume(source_dir, slug):
     profile = PROFILES[slug]
     lines = read_lines(os.path.join(source_dir, slug + ".txt"))
+    if profile.get("bracket_sections"):
+        lines = [re.sub(r"^\[(\d+)\.\]\s*", r"\1. ", ln) for ln in lines]
     markers = [i + 1 for i, ln in enumerate(lines) if MARKER.match(ln.strip())]
     if profile["style"] == "pdf":
         cleaned = strip_pdf_furniture(lines)
@@ -422,6 +445,7 @@ def split_volume(source_dir, slug):
         cleaned = [(i + 1, ln) for i, ln in enumerate(lines)]
     works = segment(cleaned, profile, slug, markers)
     records = []
+    seen_ids = set()
     for w in works:
         author, author_short = profile["author"], profile["author_short"]
         ov = profile.get("author_overrides", {}).get(w["key"])
@@ -433,7 +457,12 @@ def split_volume(source_dir, slug):
                 ulines = [(n, s) for n, s in ulines if not NAV.match(s)]
                 if profile.get("footnote_digits"):
                     ulines = [(n, clean_footnote_digits(s)) for n, s in ulines]
-            paras = paragraphs(ulines, profile["style"], profile["style"] == "plain")
+            implicit = profile.get("implicit_first_section", False)
+            if implicit == "auto":
+                # the first section carries no printed number; only assume it when
+                # this unit prints a "2." of its own
+                implicit = any(re.match(r"^2\.\s", x) for _, x in ulines)
+            paras = paragraphs(ulines, profile["style"], profile["style"] == "plain", implicit)
             chunks = build_chunks(paras)
             seq = 0
             sec_counts = {}
@@ -446,6 +475,12 @@ def split_volume(source_dir, slug):
                 seq += 1
                 sec_seen[sec] = sec_seen.get(sec, 0) + 1
                 pid = "%s:%s:%s:p%d" % (profile["short"], w["slug"], unit.slug, seq)
+                if pid in seen_ids:  # a heading seen twice in one work: keep ids unique
+                    k = 2
+                    while "%s-%d" % (pid, k) in seen_ids:
+                        k += 1
+                    pid = "%s-%d" % (pid, k)
+                seen_ids.add(pid)
                 records.append({
                     "id": pid,
                     "source": slug,
@@ -474,17 +509,84 @@ def write_jsonl(records, path):
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
+EXCLUDED_FILE = os.path.join(ROOT, "data", "excluded-authors.yaml")
+MANIFEST_FILE = os.path.join(ROOT, "data", "manifest.json")
+
+
+def drop_excluded(records):
+    """Return (kept, {author: count}) with passages by excluded authors removed."""
+    kept, dropped = [], {}
+    for r in records:
+        if r["author"] in EXCLUDED_AUTHORS:
+            dropped[r["author"]] = dropped.get(r["author"], 0) + 1
+        else:
+            kept.append(r)
+    return kept, dropped
+
+
+def read_exclusions(path):
+    """{author: {slug: count}} from the committed yaml."""
+    out = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            for rec in parse_records(fh.read()):
+                counts = {}
+                for item in rec.get("dropped_by_volume", []) or []:
+                    slug, _, n = item.rpartition("=")
+                    counts[slug] = int(n)
+                out[rec["author"]] = counts
+    return out
+
+
+def write_exclusions(path, by_author, manifest_path=None):
+    """Write data/excluded-authors.yaml (and the summary in the manifest)."""
+    rows = []
+    for author in sorted(set(EXCLUDED_AUTHORS) | set(by_author)):
+        counts = {k: v for k, v in sorted(by_author.get(author, {}).items()) if v}
+        rows.append({"author": author, "reason": EXCLUDED_AUTHORS.get(author, EXCLUSION_REASON),
+                     "volumes": sorted(counts), "passages_dropped": sum(counts.values()),
+                     "dropped_by_volume": ["%s=%d" % kv for kv in sorted(counts.items())]})
+    lines = ["# Authors left out of the corpus (owner decision 2026-12-11: Latin West writers).",
+             "# Generated by `python -m fsearch.split`; one record per author. A work by any of",
+             "# these authors is split like the rest and then dropped, so the counts are real.", ""]
+    for r in rows:
+        lines.append("- author: %s" % r["author"])
+        lines.append('  reason: "%s"' % r["reason"].replace('"', "'"))
+        lines.append("  volumes: [%s]" % ", ".join(r["volumes"]))
+        lines.append("  passages_dropped: %d" % r["passages_dropped"])
+        lines.append("  dropped_by_volume: [%s]" % ", ".join(r["dropped_by_volume"]))
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    if manifest_path and os.path.exists(manifest_path):
+        with open(manifest_path, encoding="utf-8") as fh:
+            m = json.load(fh)
+        m["excluded_authors"] = [{k: r[k] for k in ("author", "reason", "volumes", "passages_dropped")}
+                                 for r in rows]
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(m, fh, ensure_ascii=False, indent=2)
+    return rows
+
+
 def main(argv=None):
     utf8_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True)
     ap.add_argument("--slug", action="append")
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "passages"))
+    ap.add_argument("--exclusions", default=EXCLUDED_FILE)
+    ap.add_argument("--manifest", default=MANIFEST_FILE)
     args = ap.parse_args(argv)
+    by_author = read_exclusions(args.exclusions)
     for slug in args.slug or list(PROFILES):
-        recs = split_volume(args.source, slug)
+        recs, dropped = drop_excluded(split_volume(args.source, slug))
         write_jsonl(recs, os.path.join(args.out, slug + ".jsonl"))
-        print("%s: %d passages, %d chars" % (slug, len(recs), sum(len(r["text"]) for r in recs)))
+        for author in by_author:  # this volume's counts are recomputed
+            by_author[author].pop(slug, None)
+        for author, n in dropped.items():
+            by_author.setdefault(author, {})[slug] = n
+        print("%s: %d passages, %d chars%s" % (slug, len(recs), sum(len(r["text"]) for r in recs),
+              ", dropped %s" % dropped if dropped else ""))
+    write_exclusions(args.exclusions, by_author, args.manifest)
     return 0
 
 

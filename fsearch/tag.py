@@ -48,9 +48,23 @@ def load_vocab(path=None):
     return topics
 
 
-def load_passages(passages_dir):
+def staged_sources(manifest_path):
+    """Slugs the manifest marks live=false (split and tagged, not yet on the site)."""
+    if not manifest_path or not os.path.exists(manifest_path):
+        return set()
+    with open(manifest_path, encoding="utf-8") as fh:
+        m = json.load(fh)
+    return {i["slug"] for i in m.get("included", []) if i.get("live") is False}
+
+
+def load_passages(passages_dir, live_manifest=None):
+    """All passages under passages_dir. With live_manifest, volumes the manifest
+    marks live=false are left out (they are staged, not on the site)."""
     out = []
+    skip = staged_sources(live_manifest)
     for path in sorted(glob.glob(os.path.join(passages_dir, "*.jsonl"))):
+        if os.path.basename(path)[:-6] in skip:
+            continue
         with open(path, encoding="utf-8") as fh:
             out.extend(json.loads(line) for line in fh if line.strip())
     return out

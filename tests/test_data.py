@@ -6,6 +6,7 @@ import re
 import unittest
 
 from fsearch import tag
+from fsearch.profiles import LIVE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASSAGES = glob.glob(os.path.join(ROOT, "data", "passages", "*.jsonl"))
@@ -39,9 +40,14 @@ class Passages(unittest.TestCase):
             self.assertGreaterEqual(len(r["text"]), 60, r["id"])
             self.assertLessEqual(len(r["text"]), 2600, r["id"])
 
-    def test_only_pilot_volumes(self):
-        self.assertEqual({r["source"] for r in rows()},
-                         {"npnf2-13-ephrem-aphrahat", "npnf1-09-chrysostom-priesthood", "npnf2-08-basil"})
+    def test_live_volumes_are_the_pilots(self):
+        live = {r["source"] for r in rows() if r["source"] in LIVE}
+        self.assertEqual(live, {"npnf2-13-ephrem-aphrahat", "npnf1-09-chrysostom-priesthood", "npnf2-08-basil"})
+
+    def test_every_volume_on_disk_is_in_the_manifest(self):
+        with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
+            slugs = {i["slug"] for i in json.load(fh)["included"]}
+        self.assertLessEqual({r["source"] for r in rows()}, slugs)
 
 
 class Tags(unittest.TestCase):

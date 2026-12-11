@@ -11,6 +11,18 @@ Anchors (line numbers are 1-based, in the cleaned-of-nothing raw file):
 Text before the first anchor is skipped.
 """
 
+# Volumes shown on the site. Everything else in PROFILES is split and tagged
+# but staged: the browser index cannot carry them (search moves server-side).
+LIVE = frozenset(["npnf1-09-chrysostom-priesthood", "npnf2-08-basil", "npnf2-13-ephrem-aphrahat"])
+
+EXCLUSION_REASON = "Latin West (owner decision 2026-12-11)"
+# Writers left out of the corpus, with a reason where it differs from the default.
+# split.py drops any passage whose author is listed here.
+EXCLUDED_AUTHORS = {name: EXCLUSION_REASON for name in [
+    "Tertullian", "Cyprian", "Jerome", "Novatian", "Lactantius", "Rufinus",
+    "Minucius Felix", "Commodian", "Arnobius", "Gennadius",
+]}
+
 CHRYSOSTOM = "npnf1-09-chrysostom-priesthood"
 BASIL = "npnf2-08-basil"
 EPHREM = "npnf2-13-ephrem-aphrahat"
@@ -104,4 +116,65 @@ PROFILES = {
         "skip_markers": [],
         "author_overrides": {"aphrahat": ("Aphrahat the Persian Sage", "Aphrahat")},
     },
+}
+
+
+def _chrys(short, works, anchors, extra=None):
+    prof = {
+        "short": short, "style": "pdf", "author": "John Chrysostom",
+        "author_short": "Chrysostom", "auto_rules": False, "works": works,
+        "anchors": anchors, "skip_markers": [], "implicit_first_section": "auto", "end_re": [r"^INDEX(ES)? OF SUBJECTS\.?$", r"^You might also enjoy these classic"],
+    }
+    prof.update(extra or {})
+    return prof
+
+
+PROFILES["npnf1-10-chrysostom-matthew"] = _chrys(
+    "npnf1-10",
+    [("matthew", "Homilies on the Gospel of St. Matthew", "matthew", "Homily", "generic")],
+    [("work", 736, "Homily I.", "matthew")])
+
+_CHRYS_TITLE = r"(?i)^((the )?homilies|commentary) of st\. john chrysostom,?$"
+
+
+def _hw(key, name):
+    return (key, "Homilies on %s" % name, key, "Homily", "generic")
+
+
+for _slug, _short, _works, _start in [
+    ("npnf1-11-chrysostom-acts-romans", "npnf1-11",
+     [_hw("acts", "the Acts of the Apostles"), _hw("romans", "the Epistle to the Romans")], 600),
+    ("npnf1-12-chrysostom-corinthians", "npnf1-12",
+     [_hw("1corinthians", "the First Epistle to the Corinthians"),
+      _hw("2corinthians", "the Second Epistle to the Corinthians")], 430),
+    ("npnf1-13-chrysostom-galatians-philemon", "npnf1-13",
+     [("galatians", "Commentary on the Epistle to the Galatians", "galatians", "Chapter", "generic"),
+      _hw("ephesians", "the Epistle to the Ephesians"),
+      _hw("philippians", "the Epistle to the Philippians"),
+      _hw("colossians", "the Epistle to the Colossians"),
+      _hw("1thessalonians", "the First Epistle to the Thessalonians"),
+      _hw("2thessalonians", "the Second Epistle to the Thessalonians"),
+      _hw("1timothy", "the First Epistle to Timothy"),
+      _hw("2timothy", "the Second Epistle to Timothy"),
+      _hw("titus", "the Epistle to Titus"),
+      _hw("philemon", "the Epistle to Philemon")], 590),
+    ("npnf1-14-chrysostom-john-hebrews", "npnf1-14",
+     [_hw("john", "the Gospel of St. John"), _hw("hebrews", "the Epistle to the Hebrews")], 800),
+]:
+    PROFILES[_slug] = _chrys(_short, _works, [], {
+        "sequential": True, "start_line": _start, "skip_markers": [_CHRYS_TITLE],
+        "bracket_sections": _slug.endswith(("corinthians", "john-hebrews")),
+    })
+
+
+# slug -> (verdict, note). Verdicts: good / usable with issues / skipped.
+STATUS = {
+    "npnf1-09-chrysostom-priesthood": ("good", "Pilot volume, unchanged."),
+    "npnf2-08-basil": ("good", "Pilot volume, unchanged."),
+    "npnf2-13-ephrem-aphrahat": ("good", "Pilot volume, unchanged."),
+    "npnf1-10-chrysostom-matthew": ("usable with issues", "90 homilies in order, printed sections numbered. The source lost the headings of Homilies 53, 54, 58 and 79 (and part of the text of 52 and 53), so their text sits under the preceding homily's citation. Words are sometimes glued where footnote markers were removed."),
+    "npnf1-11-chrysostom-acts-romans": ("good", "Acts 1-55 and Romans 1-32. No printed section numbers, so citations use paragraph counts. Each homily's Argument and the translators' prefaces are left out."),
+    "npnf1-12-chrysostom-corinthians": ("good", "1 Corinthians 1-44 and 2 Corinthians 1-30, printed sections numbered. Arguments and prefaces left out."),
+    "npnf1-13-chrysostom-galatians-philemon": ("good", "Commentary on Galatians (chapters 1-6) and the homilies on Ephesians through Philemon. Arguments, prefaces and the Greek indexes left out. Paragraph citations."),
+    "npnf1-14-chrysostom-john-hebrews": ("good", "John 1-88 and Hebrews 1-34, printed sections numbered. Arguments and prefaces left out."),
 }
