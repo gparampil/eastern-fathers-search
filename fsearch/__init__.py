@@ -1,8 +1,10 @@
-"""Topical search over Eastern Church Fathers texts (working name, see NAME)."""
+"""Topical search over Eastern Church Fathers texts."""
 import os
 import sys
 
-NAME = "Fathers Search"  # working name; change here and in README.md only
+NAME = "Eastern Fathers Search"  # change here, in README.md, LICENSE, NOTICE and site/*.html
+SITE_URL = "https://georgeparamp.github.io/eastern-fathers-search/"  # always ends with a slash
+REPO_URL = "https://github.com/georgeparamp/eastern-fathers-search"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

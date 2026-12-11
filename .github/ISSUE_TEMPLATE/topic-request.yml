@@ -1,0 +1,18 @@
+name: Topic or source request
+description: Ask for a topic, a Father or a public-domain text to be added.
+labels: ["topic-request"]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: Topic or source
+      description: A topic you could not find, or a Father or public-domain book you would like searched.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help
+      description: Optional. What were you trying to find or teach?
+    validations:
+      required: false

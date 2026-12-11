@@ -5,3 +5,5 @@ data/llm-requests/
 site/data/
 site/topics/
 .DS_Store
+site/sitemap.xml
+site/robots.txt

@@ -35,3 +35,11 @@ mark { background:var(--mark); padding:0 1px; }
 .col h2 { border-bottom:2px solid var(--line); padding-bottom:.2rem; }
 a { color:var(--accent); }
 footer { padding: 1.5rem 1rem 2rem; font-size:.85rem; }
+.request { margin: .6rem 0 1rem; font-size: .9rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.request input { flex: 0 1 18rem; }
+.request-status, .zero .request-status { font-size: .9rem; }
+.request-btn, .expand { cursor: pointer; }
+.snippet.full { white-space: pre-wrap; }
+.hit .more { padding:.2rem .5rem; font-size:.85rem; background:none; color:var(--accent); }
+.request-btn { padding:.25rem .6rem; font-size:.95rem; }
+.request input { padding:.4rem .5rem; border:1px solid var(--line); border-radius:4px; }

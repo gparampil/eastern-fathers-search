@@ -129,6 +129,52 @@
     return p;
   }
 
+  var EFS = (typeof window !== "undefined" && window.EFS) || null;
+  var opened = Object.create(null), requestsSent = 0, MAX_REQUESTS = 5;
+
+  function slug(s) { return fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+  function track(path, title) { return EFS ? EFS.track(path, title) : false; }
+
+  /* Send a topic or source request as an analytics event. Reports the outcome in `status`. */
+  function sendRequest(raw, status, input) {
+    var text = raw.replace(/\s+/g, " ").trim();
+    while (status.firstChild) { status.removeChild(status.firstChild); }
+    if (!text) { return; }
+    if (text.length > 120) { text = text.slice(0, 120).trim(); }
+    if (requestsSent >= MAX_REQUESTS) {
+      status.textContent = "That is enough requests for one visit. Thank you.";
+      return;
+    }
+    requestsSent++;
+    var ok = false;
+    if (EFS && EFS.enabled) { ok = EFS.track("request/" + EFS.analyticsText(raw, EFS.MAX_REQUEST), "request"); }
+    if (ok) {
+      status.textContent = "Thanks, request noted.";
+      if (input) { input.value = ""; }
+    } else {
+      status.appendChild(document.createTextNode("Your browser blocked the request. "));
+      var a = el("a", null, "Open a pre-filled request on GitHub");
+      a.href = EFS ? EFS.issueLink(text) : "#";
+      a.target = "_blank";
+      a.rel = "noopener";
+      status.appendChild(a);
+    }
+  }
+
+  function zeroResult(box, query) {
+    var p = el("p", "zero", "No passages found. ");
+    var shown = query.length > 60 ? query.slice(0, 60) + "…" : query;
+    var b = el("button", "request-btn", "Request \u201c" + shown + "\u201d");
+    b.type = "button";
+    var st = el("span", "request-status");
+    st.setAttribute("role", "status");
+    b.addEventListener("click", function () { sendRequest(query, st, null); });
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(" "));
+    p.appendChild(st);
+    box.appendChild(p);
+  }
+
   function render(state) {
     var box = els.results;
     while (box.firstChild) { box.removeChild(box.firstChild); }
@@ -137,7 +183,7 @@
     var res = search(state.q, state.topic, authorIdx);
     if (res.mode === "none") {
       box.appendChild(el("p", null, "Type a word or phrase, or pick a topic on the left."));
-      return;
+      return -1;
     }
     var total = res.ids.length, ids = res.ids.slice(0, MAX_RESULTS);
     var status = el("p", "meta", total + (total === 1 ? " passage" : " passages") + (total > MAX_RESULTS ? " (showing the first " + MAX_RESULTS + ")" : ""));
@@ -153,7 +199,7 @@
         box.appendChild(note);
       }
     }
-    if (res.mode === "or") {
+    if (res.mode === "or" && total > 0) {
       box.appendChild(el("p", "notice", "No passage contains every word, so these are passages containing some of them, best matches first."));
     }
     var groups = Object.create(null);
@@ -166,9 +212,30 @@
       function draw(upto) {
         while (holder.firstChild) { holder.removeChild(holder.firstChild); }
         list.slice(0, upto).forEach(function (n) {
-          var h = el("div", "hit");
+          var h = el("div", "hit"), body = snippet(n, res.terms), expanded = false;
           h.appendChild(el("div", "cite", store.citation[n]));
-          h.appendChild(snippet(n, res.terms));
+          h.appendChild(body);
+          var tg = el("button", "more", "Read the full passage");
+          tg.type = "button";
+          tg.setAttribute("aria-expanded", "false");
+          tg.addEventListener("click", function () {
+            expanded = !expanded;
+            var next;
+            if (expanded) {
+              var ts = Object.create(null);
+              res.terms.forEach(function (t) { ts[t] = true; });
+              next = el("p", "snippet full");
+              next.appendChild(highlight(store.text[n], ts));
+              if (!opened[n]) { opened[n] = true; track("open/" + store.id[n], "open"); }
+            } else {
+              next = snippet(n, res.terms);
+            }
+            h.replaceChild(next, body);
+            body = next;
+            tg.textContent = expanded ? "Show less" : "Read the full passage";
+            tg.setAttribute("aria-expanded", String(expanded));
+          });
+          h.appendChild(tg);
           holder.appendChild(h);
         });
         if (upto < list.length) {
@@ -181,25 +248,56 @@
       draw(PER_GROUP_SHOWN);
       box.appendChild(g);
     });
-    if (!total) { box.appendChild(el("p", null, "Nothing found. Try a simpler word, or browse a topic.")); }
+    if (!total) {
+      if (state.q) { zeroResult(box, state.q); }
+      else { box.appendChild(el("p", null, "No passages found. Try a simpler word, or browse a topic.")); }
+    }
+    return total;
   }
 
-  function readHash() {
-    var p = new URLSearchParams(location.hash.replace(/^#/, ""));
+  function readState() {
+    var p = new URLSearchParams(location.search);
+    if (!location.search && location.hash.length > 1) { p = new URLSearchParams(location.hash.replace(/^#/, "")); }  /* old links */
     return { q: p.get("q") || "", topic: p.get("topic") || "", author: p.get("author") || "" };
   }
-  function writeHash(s) {
+  function stateUrl(s) {
     var p = new URLSearchParams();
     if (s.q) { p.set("q", s.q); }
     if (s.topic) { p.set("topic", s.topic); }
     if (s.author) { p.set("author", s.author); }
-    var h = p.toString();
-    if (("#" + h) !== location.hash) { history.replaceState(null, "", h ? "#" + h : location.pathname); }
+    var qs = p.toString();
+    return location.pathname + (qs ? "?" + qs : "");
+  }
+  /* Typing pauses and filter chips replace the entry; an explicit submit or filter click adds one. */
+  function writeState(s, push) {
+    var url = stateUrl(s);
+    if (url === location.pathname + location.search && !location.hash) { return; }
+    history[push ? "pushState" : "replaceState"](null, "", url);
   }
   function current() {
     return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
   }
-  function run() { var s = current(); writeHash(s); render(s); drawTopics(); }
+  var lastTracked = "", idleTimer = null;
+  function run(opts) {
+    opts = opts || {};
+    var s = current();
+    writeState(s, !!opts.push);
+    var total = render(s);
+    drawTopics();
+    if (opts.track && s.q && total >= 0) {
+      var key = s.q + "|" + s.topic + "|" + s.author;
+      var q = EFS ? EFS.analyticsText(s.q, EFS.MAX_QUERY) : "";
+      if (key !== lastTracked && q) {
+        lastTracked = key;
+        track("search/" + q, "results:" + total);
+        if (total === 0) { track("search-zero/" + q, "results:0"); }
+      }
+    }
+  }
+  function applyState(s) {
+    els.q.value = s.q; els.topicSel = s.topic; els.author.value = s.author;
+    if (els.author.value !== s.author) { els.author.value = ""; }
+  }
 
   function drawTopics() {
     var ul = els.topicList;
@@ -212,7 +310,8 @@
       b.appendChild(el("span", "count", "(" + t.count + ")"));
       b.addEventListener("click", function () {
         els.topicSel = els.topicSel === t.id ? "" : t.id;
-        run();
+        if (els.topicSel) { track("filter/topic/" + t.id, "filter"); }
+        run({ push: true });
       });
       li.appendChild(b);
       ul.appendChild(li);
@@ -232,20 +331,38 @@
         stop = Object.create(null);
         idx.stopwords.forEach(function (w) { stop[w] = true; });
         document.getElementById("site-name").textContent = idx.name;
-        document.title = idx.name;
         idx.authors.forEach(function (a) {
           var o = document.createElement("option"); o.value = a; o.textContent = a; els.author.appendChild(o);
         });
-        var s = readHash();
-        els.q.value = s.q; els.topicSel = s.topic; els.author.value = s.author;
-        document.getElementById("search-form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
-        els.author.addEventListener("change", run);
-        window.addEventListener("hashchange", function () {
-          var h = readHash(); els.q.value = h.q; els.topicSel = h.topic; els.author.value = h.author;
+        applyState(readState());
+        document.getElementById("search-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          clearTimeout(idleTimer);
+          run({ push: true, track: true });
+        });
+        els.q.addEventListener("input", function () {
+          clearTimeout(idleTimer);
+          if (els.q.value.trim().length >= 3) { idleTimer = setTimeout(function () { run({ track: true }); }, 1500); }
+        });
+        els.author.addEventListener("change", function () {
+          if (els.author.value) { track("filter/author/" + slug(els.author.value), "filter"); }
+          run({ push: true });
+        });
+        var rf = document.getElementById("request-form");
+        if (rf) {
+          rf.addEventListener("submit", function (e) {
+            e.preventDefault();
+            sendRequest(document.getElementById("request-text").value, document.getElementById("request-status"), document.getElementById("request-text"));
+          });
+        }
+        window.addEventListener("popstate", function () {
+          clearTimeout(idleTimer);
+          applyState(readState());
           render(current()); drawTopics();
         });
         drawTopics();
         render(current());
+        if (current().q) { lastTracked = current().q + "|" + current().topic + "|" + current().author; }
       })
       .catch(function () {
         els.results.textContent = "Could not load the search index. Serve this folder over HTTP (python -m http.server -d site).";

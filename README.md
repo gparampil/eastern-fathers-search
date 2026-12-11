@@ -1,4 +1,6 @@
-# Fathers Search (working name)
+# Eastern Fathers Search
+
+Live site: https://georgeparamp.github.io/eastern-fathers-search/ (source: https://github.com/georgeparamp/eastern-fathers-search)
 
 A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. It runs in a browser with no server and no AI at query time.
 
@@ -70,7 +72,7 @@ Python 3.10 or newer and no installs. Node is optional and only used by one test
 
 ```
 python run_all.py verify          # rebuild index from committed data, run tests and evals
-python -m http.server -d site     # then open http://localhost:8000
+python -m http.server -d site     # then open http://localhost:8000 (the address bar holds the search)
 ```
 
 To rebuild from the source corpus (not in this repository):
@@ -82,6 +84,22 @@ python -m fsearch.tag llm                                   # writes request fil
 ```
 
 How it works is in [docs/architecture.md](docs/architecture.md).
+
+## Live site
+
+https://georgeparamp.github.io/eastern-fathers-search/
+
+`.github/workflows/pages.yml` runs `python run_all.py verify` on every push to `main`, then publishes `site/` to GitHub Pages. One-time setting: repository Settings, Pages, Source = "GitHub Actions". All paths in `site/` are relative, so the same files work under the `/eastern-fathers-search/` subpath and on localhost. A search lives in the address (`?q=fasting&topic=fasting&author=...`), so a link shares the search, and a link with those parameters runs it on load.
+
+## Analytics and requests
+
+Analytics are off. `site/config.js` ships with `goatcounter: ""`; while it is empty no script is loaded and nothing is sent. To turn it on, create a free [GoatCounter](https://www.goatcounter.com/) site and set the code (the part before `.goatcounter.com`) in `site/config.js`, then push.
+
+When on, it counts page views (topic pages included), searches (normalised query and result count, sent on Enter or after 1.5 seconds idle on three or more characters, never per keystroke), passages opened in full, and topic and author filter use. A query or request containing an @, six or more digits in a row, or a URL is dropped and counted as `[redacted]` (`fsearch/redact.py` and `site/analytics.js` implement the same rule, and a test runs both). No cookies, no IP addresses stored by this site; see `site/privacy.html`. GoatCounter ignores localhost by default, so test against the live site. Visitors with tracker blockers are not counted.
+
+The home page has a one-field box ("Missing a topic or a source?") and a one-click Request button on a zero-result search. A request is a GoatCounter event named `request/<text>`; at most five per page load. If analytics is off or blocked, the page says so and offers a pre-filled GitHub issue (`.github/ISSUE_TEMPLATE/topic-request.yml`, label `topic-request`).
+
+In the GoatCounter dashboard, look at events whose paths start with `request/` (explicit requests) and `search-zero/` (searches that found nothing). Together they are the ingest backlog: what readers wanted that the corpus or the topic list does not cover.
 
 ## Roadmap
 
@@ -105,13 +123,17 @@ How it works is in [docs/architecture.md](docs/architecture.md).
 ## Layout
 
 ```
-fsearch/        rights, split, tag, index, search, build_pages (Python standard library only)
+fsearch/        rights, split, tag, index, search, redact, build_pages (Python standard library only)
 topics.yaml     controlled vocabulary
 data/           manifest.json (public), passages/ (committed pilot data), tags/
-site/           index.html, search.js, style.css (index and topic pages are generated)
+site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css (data, topic pages, sitemap.xml and robots.txt are generated)
 evals/          gold.yaml, run.py, baseline.json
 docs/           architecture.md
 tests/          unittest suite
 ```
 
+## Rights
+
 Code is MIT licensed. The bundled texts are public-domain translations; see [NOTICE](NOTICE).
+
+Jurisdiction: the translations are 19th and early 20th century, and the translators died long ago. They are in the public domain under US rules and under India's life-plus-60 rule. The rights gate's 1930 cutoff on edition year is a conservative build check, not the legal test.
