@@ -1,0 +1,3 @@
+# Files in site/ that must not be published as static assets (gitignore format).
+# _headers and _redirects are read by Cloudflare and are not served.
+.DS_Store

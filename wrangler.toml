@@ -1,6 +1,13 @@
 name = "eastern-fathers-search"
-compatibility_date = "2026-01-01"
-pages_build_output_dir = "site"
+main = "src/worker.js"
+compatibility_date = "2026-12-11"
+
+# Static site in site/. The Worker runs first for the API and admin paths only; admin files are
+# never served without passing the Access middleware. Everything else is served as a static asset.
+[assets]
+directory = "site"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/admin", "/admin/*"]
 
 # Public Access settings (not secrets). Leave empty and /admin answers 503 "admin not configured".
 # Fill in after creating the Cloudflare Access application (see README).

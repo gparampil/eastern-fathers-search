@@ -1,6 +1,6 @@
 # Eastern Fathers Search
 
-Live site: https://eastern-fathers-search.pages.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
+Live site: https://eastern-fathers-search.gparampil.workers.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
 
 A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Search runs in the browser with no server and no AI at query time; a small first-party Cloudflare backend only records usage and topic requests.
 
@@ -87,24 +87,25 @@ How it works is in [docs/architecture.md](docs/architecture.md).
 
 ## Live site and hosting
 
-https://eastern-fathers-search.pages.dev/ on Cloudflare Pages (project `eastern-fathers-search`). Paths in `site/` stay relative, so the same files also work on localhost. A search lives in the address (`?q=fasting&topic=fasting&author=...`), so a link shares the search, and a link with those parameters runs it on load.
+https://eastern-fathers-search.gparampil.workers.dev/ as a Cloudflare Worker with static assets (Worker `eastern-fathers-search`). Paths in `site/` stay relative, so the same files also work on localhost. A search lives in the address (`?q=fasting&topic=fasting&author=...`), so a link shares the search, and a link with those parameters runs it on load.
 
-Cloudflare Pages build settings:
+How it is served (all declared in `wrangler.toml`):
 
-| Setting | Value |
+| Piece | Value |
 |---|---|
-| Production branch | `main` |
-| Build command | `python run_all.py verify` |
-| Build output directory | `site` |
-| Environment variable | `PYTHON_VERSION` = `3.12` (the build needs Python 3.10 or newer; CI uses 3.12) |
-| Functions | the `/functions` folder at the repository root, picked up automatically |
-| D1 binding | variable name `DB` (declared in `wrangler.toml`) |
+| Worker entry | `src/worker.js`, a thin router over the handlers in `functions/` |
+| Static assets | the `site/` folder, binding `ASSETS`; `site/_headers` still applies to static files, `site/.assetsignore` lists files not to upload |
+| Worker runs first for | `/api/*`, `/admin`, `/admin/*`; everything else is served straight from assets |
+| D1 binding | `DB` (database `efs`) |
+| Build (Workers Builds) | build command `python run_all.py verify`, deploy command `npx wrangler deploy` |
 
-`ci.yml` still runs the Python tests, the evals and `node --test` on every push. There is no GitHub Pages workflow any more.
+The Worker puts the same security headers as `site/_headers` on its own responses, because `_headers` does not cover responses built by code.
+
+`ci.yml` still runs the Python tests, the evals and `node --test` on every push.
 
 ## Analytics and requests
 
-Everything is first party. The browser sends events to the site's own Pages Functions, which write to a D1 (SQLite) database named `efs`. No third-party analytics script is loaded.
+Everything is first party. The browser sends events to the site's own Worker, which write to a D1 (SQLite) database named `efs`. No third-party analytics script is loaded.
 
 What is recorded (see also `site/privacy.html`):
 
@@ -126,7 +127,7 @@ Endpoints:
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request |
 
-Everything under `/admin` is protected twice: a Cloudflare Access application on `/admin*`, and `functions/admin/_middleware.js` plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is unset the answer is 503 "admin not configured"; it never falls open.
+Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is unset the answer is 503 "admin not configured"; it never falls open.
 
 The ingest backlog is the Requests table and the zero-result searches in the dashboard.
 
@@ -137,7 +138,7 @@ Needs Node 20 or newer. Everything installs into the project (`node_modules`).
 ```
 npm install                        # wrangler, the only dependency
 npm run db:migrate:local           # creates the local D1 database under .wrangler/ (git-ignored)
-npm run dev                        # wrangler pages dev site --port 8811; run `python run_all.py verify` first so site/data exists
+npm run dev                        # wrangler dev --port 8811; run `python run_all.py verify` first so site/data exists
 node --test                        # JavaScript unit tests, no dependencies
 ```
 
@@ -150,12 +151,12 @@ Steps 1 to 3 are done; the repository is private until launch.
 1. Create the empty GitHub repository `gparampil/eastern-fathers-search` and push this one to it.
 2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing the existing value. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has the real id.
 3. Apply the schema to the real database: `npx wrangler d1 migrations apply efs --remote`.
-4. Cloudflare dashboard, Workers & Pages, Create application, Pages, Connect to Git. Pick the repository. Project name `eastern-fathers-search`. Production branch `main`. Build command `python run_all.py verify`, output directory `site`. Under Environment variables add `PYTHON_VERSION` = `3.12`. Save and Deploy.
-5. Check the binding. Because `wrangler.toml` has `pages_build_output_dir`, Cloudflare reads bindings and variables from that file. In the project, Settings, Bindings, `DB` should appear, pointing at `efs`.
-6. Zero Trust dashboard (one.dash.cloudflare.com), Access, Applications, Add an application, Self-hosted. Application name `efs admin`. Add public hostname `eastern-fathers-search.pages.dev`, path `admin*` (also add a second destination with path `admin/*` if the form asks for it). Add a policy: Action Allow, Include, Emails, your own address. Save. Preview deployments get their own hostnames (`<hash>.eastern-fathers-search.pages.dev`); add `*.eastern-fathers-search.pages.dev`, path `admin*` too, or turn preview deployments off.
+4. Deploy once from your machine: `python run_all.py verify` (builds `site/data`, topic pages, sitemap and robots; runs tests and evals), then `npx wrangler deploy`. This creates the Worker `eastern-fathers-search` with the `DB` binding and the static assets, at https://eastern-fathers-search.gparampil.workers.dev/. Check that `/` loads and `/admin/` answers 503 "admin not configured".
+5. Git auto-deploy: dashboard, Workers & Pages, the Worker `eastern-fathers-search`, Settings, Builds, Connect. Choose GitHub, account `gparampil`, repository `eastern-fathers-search`, branch `main`. Build command `python run_all.py verify`, deploy command `npx wrangler deploy`. (The build image has Python 3.14 and Node 24; the build needs Python 3.10 or newer.) Each push to `main` then builds and deploys.
+6. Zero Trust dashboard (one.dash.cloudflare.com), Access, Applications, Add an application, Self-hosted. Application name `efs admin`. Add the hostname `eastern-fathers-search.gparampil.workers.dev`: the whole site while testing, then path `admin*` only after launch (also add a second destination with path `admin/*` if the form asks for it). Add a policy: Action Allow, Include, Emails, your own address. Save. Preview URLs, if you enable them, are separate hostnames and need their own application, or leave them off.
 7. Open the new application, Overview, and copy the Application Audience (AUD) Tag. Your team domain is shown under Zero Trust, Settings, Custom Pages, or is the `<team>.cloudflareaccess.com` hostname on the login page.
-8. Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Pages redeploys. Visit https://eastern-fathers-search.pages.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
-9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `pages.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request`, Method equals POST. Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
+8. Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Workers Builds redeploys (or run `npx wrangler deploy`). Visit https://eastern-fathers-search.gparampil.workers.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
+9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `workers.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request`, Method equals POST. Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
 10. Optional page views: dashboard, Analytics & Logs, Web Analytics, Add a site, enter the hostname, choose the JS snippet option, and copy the `token` value. Put it in `site/config.js` as `cfBeaconToken`, commit and push. Leave it empty to load nothing.
 
 Database size is small: at a few thousand searches a day D1's free tier is ample. To see the raw rows: `npx wrangler d1 execute efs --remote --command "select * from requests order by id desc limit 20"`.
@@ -186,7 +187,8 @@ fsearch/        rights, split, tag, index, search, redact, build_pages (Python s
 topics.yaml     controlled vocabulary
 data/           manifest.json (public), passages/ (committed pilot data), tags/
 site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css, _headers, admin/ (data, topic pages, sitemap.xml and robots.txt are generated)
-functions/      Cloudflare Pages Functions: api/ (public), admin/ (Access-protected), _lib/ (redact, validate, rate limit, Access JWT)
+src/worker.js   Worker entry: routes /api and /admin to the handlers, everything else to the static assets
+functions/      request handlers (Pages-style onRequest modules, called by the Worker): api/ (public), admin/ (Access-protected), _lib/ (redact, validate, rate limit, Access JWT)
 migrations/     D1 schema
 tests/js/       node --test unit tests for the Functions
 evals/          gold.yaml, run.py, baseline.json
