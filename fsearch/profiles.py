@@ -320,3 +320,113 @@ PROFILES["npnf2-07-cyril-gregory-nazianzen"] = {
         ("skip", 30390, "Indexes", None),
     ],
 }
+
+
+_CYRIL_UNITS = [
+    {"kind": "book", "re": r"^BOOK ([IVXLC][A-Za-z]{0,6})\.?$", "prefix": True},
+    {"kind": "chapter", "re": r"^CHAPTER ([A-Za-z0-9]{1,6})[.,]?$"},
+]
+
+PROFILES["cyril-alexandria-commentary-john-vol1-pusey"] = {
+    "short": "cyril-jn1", "style": "scan", "author": "Cyril of Alexandria",
+    "author_short": "Cyril of Alexandria", "header_after_digitized": True,
+    "strip_prefix": r"^Book \d{0,2}[IVXL]{0,4}\.? (?=[a-z])", "start_line": 3300, "end_re": r"^PRINTED BY THE SOCIETY",
+    "works": [{"title": "Commentary on the Gospel of John", "slug": "john", "start": r"^BOOK I\.?$"}],
+    "units": _CYRIL_UNITS,
+}
+PROFILES["cyril-alexandria-commentary-john-vol2-pusey"] = {
+    "short": "cyril-jn2", "style": "scan", "author": "Cyril of Alexandria",
+    "author_short": "Cyril of Alexandria", "header_after_digitized": True,
+    "strip_prefix": r"^Book \d{0,2}[IVXL]{0,4}\.? (?=[a-z])", "start_line": 5400, "first_numbers": {"book": 7}, "end_re": r"^THE END\.?",
+    "works": [{"title": "Commentary on the Gospel of John", "slug": "john", "start": r"^BOOK VII\.?$"}],
+    "units": _CYRIL_UNITS,
+}
+
+
+_LUKE_UNITS = [{"kind": "sermon", "re": r"^SERMONS? ([A-Za-z]{1,9})\b.{0,40}$"}]
+
+PROFILES["cyril-alexandria-commentary-luke-payne-smith-vol1"] = {
+    "short": "cyril-lk1", "style": "scan", "author": "Cyril of Alexandria",
+    "author_short": "Cyril of Alexandria", "header_after_digitized": True,
+    "start_line": 690, "max_jump": 22, "first_numbers": {"sermon": 3}, "heading_fix": {"SERMON XL From": 11}, "end_re": r"^PRINCETON THEOL", "lead_label": "Sermons 1-2",
+    "works": [{"title": "Commentary on the Gospel of Luke (Sermons)", "slug": "luke", "start": r"^COMMENTARY OF S\. CYRIL"}],
+    "units": _LUKE_UNITS,
+}
+PROFILES["cyril-alexandria-commentary-luke-payne-smith-vol2"] = {
+    "short": "cyril-lk2", "style": "scan", "author": "Cyril of Alexandria",
+    "author_short": "Cyril of Alexandria", "header_after_digitized": True,
+    "start_line": 80, "max_jump": 8, "end_re": r"^(LAUS DEO|PRINCETON THEOL)", "first_numbers": {"sermon": 81}, "lead_label": "Sermon 80 (end)",
+    "works": [{"title": "Commentary on the Gospel of Luke (Sermons)", "slug": "luke", "start": r"^SERMON LXXXL?\b"}],
+    "units": _LUKE_UNITS,
+}
+
+
+_EUS_UNITS = [
+    {"kind": "book", "re": r"^(?:\(\S+\) )?BOOK ([IVXLC]+) ?$", "prefix": True},
+    {"kind": "chapter", "re": r"^(?:\(\S+\) )?(?:CHAPTER|CHAPT\S{1,3}|CHAP\S{3,5}) ([A-Za-z0-9:]{1,3})(?: \(\d+\))?.{0,12}$"},
+]
+_EUS_SKIP = [r"^Ch\. ?\S{1,4}\.? .{0,70}\d{1,3}$", r"^\d{1,3} [A-Z][A-Z .,'\-:;]{6,60}$",
+             r"^[A-Z][A-Z .,'\-:;]{6,60} \d{1,3}$"]
+
+PROFILES["eusebius-proof-of-the-gospel-ferrar-vol1"] = {
+    "short": "eus-pg1", "style": "scan", "author": "Eusebius of Caesarea",
+    "author_short": "Eusebius", "start_line": 1900, "end_re": r"^BOOKS +FOR",
+    "skip_lines": _EUS_SKIP,
+    "works": [{"title": "The Proof of the Gospel (Demonstratio Evangelica)", "slug": "proof-of-the-gospel", "start": r"^BOOK I ?$"}],
+    "units": _EUS_UNITS,
+}
+PROFILES["eusebius-proof-of-the-gospel-ferrar-vol2"] = {
+    "short": "eus-pg2", "style": "scan", "author": "Eusebius of Caesarea",
+    "author_short": "Eusebius", "start_line": 60, "end_re": r"^INDEX OF QUOTATIONS FROM", "first_numbers": {"book": 6},
+    "skip_lines": _EUS_SKIP,
+    "works": [{"title": "The Proof of the Gospel (Demonstratio Evangelica)", "slug": "proof-of-the-gospel", "start": r"^BOOK VI ?$"}],
+    "units": _EUS_UNITS,
+}
+
+
+PROFILES["isaac-of-nineveh-mystic-treatises-wensinck"] = {
+    "short": "isaac", "style": "scan", "author": "Isaac of Nineveh (Isaac the Syrian)",
+    "author_short": "Isaac of Nineveh", "start_line": 28, "end_re": r"^REGISTER", "max_jump": 4,
+    "lead_label": "Treatises 1-3",
+    "first_numbers": {"treatise": 4},
+    "skip_lines": [r"^\d{1,3}$", r".*\b(TREATISES|PREATEISES|PRENUTISES|PREATISES|BEHAVIOUR|EXCELL\w*)\b.*\d{1,3}$",
+                   r"^\d{1,3} .*(TREATISE|ISAAC|MYSTIC).*$"],
+    "works": [{"title": "Mystic Treatises", "slug": "mystic-treatises", "start": r"^SIX TREATISES ON THE BEHAVIOUR"}],
+    "units": [{"kind": "treatise", "re": r"^([IVXLC]{1,7})\.?$"}],
+}
+
+
+def _narsai(num, title, rx):
+    return {"title": "Liturgical Homily %s: %s" % (num, title), "slug": "homily-%s" % num.lower(), "start": rx}
+
+
+PROFILES["narsai-liturgical-homilies-connolly"] = {
+    "short": "narsai", "style": "scan", "author": "Narsai of Nisibis", "author_short": "Narsai",
+    "start_line": 5100, "end_re": r"^ADDITIONAL NOTES$", "join_blank": True,
+    "skip_lines": [r"^\d{1,3}$", r"^\d{1,3} \S.*$", r"^vol\. ?\w{1,4}\.?$", r"^[A-Z .,'\u2018\u2019]{6,70} \d{1,3}$"],
+    "strip_inline": r"\bp\. ?\d{3}\b",
+    "works": [
+        _narsai("XVII", "An Exposition of the Mysteries", r"^HOMILY XVII"),
+        _narsai("XXII", "On Baptism", r"^HOMILY XXII"),
+        _narsai("XXI", "On the Mysteries of the Church and on Baptism", r"^HOMILY XXI \("),
+        _narsai("XXXII", "On the Church and on the Priesthood", r"^HOMILY XXXII"),
+    ],
+    "units": [],
+}
+
+STATUS_SKIPPED = {
+    "john-of-damascus-orthodox-faith": ("skipped", "Not split. The text is the Fathers of the Church (Catholic University of America) 1958 translation by F. H. Chase (running header \"SAINT JOHN OF DAMASCUS\", footnotes in that series' style), but the metadata calls it public-domain with no year. A 1958 translation is probably in copyright. Held back pending the owner's check of the rights gate."),
+}
+
+STATUS.update(STATUS_SKIPPED)
+_OCR = "Google Books or archive.org OCR: doubled spaces, margin notes, page-foot notes and some garbled words remain; paragraphs that look like OCR garbage are dropped. "
+STATUS.update({
+    "cyril-alexandria-commentary-john-vol1-pusey": ("usable with issues", _OCR + "Books 1-6 of the Commentary on John with chapter headings (garbled numerals repaired by order). Pusey's prefaces and tables of contents left out."),
+    "cyril-alexandria-commentary-john-vol2-pusey": ("usable with issues", _OCR + "Books 7-12 of the Commentary on John; Pusey's prefaces and the Greek-words index left out. Some chapter headings are unreadable, so those chapters sit under their book."),
+    "cyril-alexandria-commentary-luke-payne-smith-vol1": ("usable with issues", _OCR + "Sermons 1-80 on Luke (the translation by R. Payne Smith). The source lost many sermon headings, so some units cover a run of sermons (labelled, for example, Sermons 12-32)."),
+    "cyril-alexandria-commentary-luke-payne-smith-vol2": ("usable with issues", _OCR + "Sermons 81 onward; some units cover a run of sermons where headings were lost."),
+    "eusebius-proof-of-the-gospel-ferrar-vol1": ("usable with issues", _OCR + "Books 1-5 of the Proof of the Gospel (Ferrar translation, 1920). Chapter headings are partly unreadable; running headers and footnote apparatus are only partly removed."),
+    "eusebius-proof-of-the-gospel-ferrar-vol2": ("usable with issues", _OCR + "Books 6-10; the indexes are left out. Chapter headings are partly unreadable."),
+    "isaac-of-nineveh-mystic-treatises-wensinck": ("usable with issues", _OCR + "Wensinck's translation of the Mystic Treatises. Only some of the 82 treatise numbers survive in the OCR, so units cover runs (labelled, for example, Treatises 6-10). Introduction and Register left out."),
+    "narsai-liturgical-homilies-connolly": ("usable with issues", "Connolly's English translation of four Liturgical Homilies (XVII, XXII, XXI, XXXII), cited by paragraph. Connolly's introduction, notes, appendix (Syriac text) and indexes left out; some footnote lines remain."),
+})

@@ -88,7 +88,7 @@
       "publisher": "Library of the Fathers 43 (Oxford: Parker)",
       "year": 1874,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -98,7 +98,7 @@
       "publisher": "Library of the Fathers 48 (London: Walter Smith)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -108,7 +108,7 @@
       "publisher": "Oxford University Press",
       "year": 1859,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -118,7 +118,7 @@
       "publisher": "Oxford University Press",
       "year": 1859,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -128,7 +128,7 @@
       "publisher": "",
       "year": 1920,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -138,7 +138,7 @@
       "publisher": "",
       "year": 1920,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -148,7 +148,7 @@
       "publisher": "Koninklijke Akademie van Wetenschappen, Amsterdam",
       "year": 1923,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {
@@ -168,7 +168,7 @@
       "publisher": "Cambridge University Press (Texts and Studies 8.1)",
       "year": 1909,
       "license": "public-domain",
-      "bundled": false,
+      "bundled": true,
       "live": false
     },
     {

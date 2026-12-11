@@ -507,8 +507,41 @@ def citation(author_short, work_title, unit, sec, seq, part, parts_in_sec):
     return ", ".join(bits)
 
 
+def split_scan_volume(source_dir, slug, profile):
+    from . import scan
+    cleaned = scan.clean_lines(read_lines(os.path.join(source_dir, slug + ".txt")), profile)
+    records, seen_ids = [], set()
+    for entry in scan.segment(cleaned, profile, slug):
+        w = entry["w"]
+        author, author_short = w.get("author", (profile["author"], profile["author_short"]))
+        for unit in entry["units"]:
+            paras = [(None, t) for t in scan.paragraph_texts(unit["lines"], profile.get("join_blank", False))]
+            seq = 0
+            for _, text in build_chunks(paras):
+                if len(text) < MIN_CHARS:
+                    continue
+                seq += 1
+                pid = "%s:%s:%s:p%d" % (profile["short"], w["slug"], unit["slug"], seq)
+                k = 2
+                while pid in seen_ids:
+                    pid = "%s:%s:%s:p%d-%d" % (profile["short"], w["slug"], unit["slug"], seq, k)
+                    k += 1
+                seen_ids.add(pid)
+                bits = [author_short + ", " + w["title"]]
+                if unit["label"] != "Text" and unit["slug"] != "text":
+                    bits.append(unit["label"])
+                bits.append("para %d" % seq)
+                records.append({
+                    "id": pid, "source": slug, "author": author, "author_short": author_short,
+                    "work": w["title"], "unit": unit["label"], "unit_title": _short_title(unit["title"]),
+                    "sec": None, "citation": ", ".join(bits), "text": text})
+    return records
+
+
 def split_volume(source_dir, slug):
     profile = PROFILES[slug]
+    if profile["style"] == "scan":
+        return split_scan_volume(source_dir, slug, profile)
     lines = read_lines(os.path.join(source_dir, slug + ".txt"))
     if profile.get("bracket_sections"):
         lines = [re.sub(r"^\[(\d+)\.\]\s*", r"\1. ", ln) for ln in lines]
