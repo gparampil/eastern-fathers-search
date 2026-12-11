@@ -7784,6 +7784,362 @@
 {"id": "anf-07:early-liturgies-clementine-liturgy:text:p245", "backend": "keyword", "topics": [["eucharist", 3]]}
 {"id": "anf-07:early-liturgies-clementine-liturgy:text:p246", "backend": "keyword", "topics": []}
 {"id": "anf-07:early-liturgies-clementine-liturgy:text:p247", "backend": "keyword", "topics": [["worship", 7], ["eucharist", 6], ["church", 3], ["holy-spirit", 3]]}
+{"id": "anf-09:diatessaron:text:p1", "backend": "keyword", "topics": [["angels", 5], ["light-darkness", 4], ["priesthood", 3], ["prayer", 2]]}
+{"id": "anf-09:diatessaron:text:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p3", "backend": "keyword", "topics": [["mary", 10], ["angels", 7]]}
+{"id": "anf-09:diatessaron:text:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p5", "backend": "keyword", "topics": [["humility", 2]]}
+{"id": "anf-09:diatessaron:text:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p7", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p8", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p9", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:text:p10", "backend": "keyword", "topics": [["children", 3], ["light-darkness", 2], ["mercy", 2]]}
+{"id": "anf-09:diatessaron:section-2:p1", "backend": "keyword", "topics": [["marriage", 3]]}
+{"id": "anf-09:diatessaron:section-2:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-2:p3", "backend": "keyword", "topics": [["christology", 2]]}
+{"id": "anf-09:diatessaron:section-2:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-2:p5", "backend": "keyword", "topics": [["israel-jews", 6], ["children", 4]]}
+{"id": "anf-09:diatessaron:section-2:p6", "backend": "keyword", "topics": [["israel-jews", 2], ["marriage", 2]]}
+{"id": "anf-09:diatessaron:section-3:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-3:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-3:p3", "backend": "keyword", "topics": [["children", 5]]}
+{"id": "anf-09:diatessaron:section-3:p4", "backend": "keyword", "topics": [["children", 4]]}
+{"id": "anf-09:diatessaron:section-3:p5", "backend": "keyword", "topics": [["feasts", 4], ["children", 2]]}
+{"id": "anf-09:diatessaron:section-3:p6", "backend": "keyword", "topics": [["repentance", 2]]}
+{"id": "anf-09:diatessaron:section-3:p7", "backend": "keyword", "topics": [["light-darkness", 5], ["grace", 4]]}
+{"id": "anf-09:diatessaron:section-4:p1", "backend": "keyword", "topics": [["baptism", 5], ["repentance", 3]]}
+{"id": "anf-09:diatessaron:section-4:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-4:p3", "backend": "keyword", "topics": [["baptism", 6], ["christology", 2]]}
+{"id": "anf-09:diatessaron:section-4:p4", "backend": "keyword", "topics": [["fasting", 2]]}
+{"id": "anf-09:diatessaron:section-4:p5", "backend": "keyword", "topics": [["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-5:p1", "backend": "keyword", "topics": [["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-5:p2", "backend": "keyword", "topics": [["israel-jews", 4]]}
+{"id": "anf-09:diatessaron:section-5:p3", "backend": "keyword", "topics": [["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-5:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-5:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-6:p1", "backend": "keyword", "topics": [["bridegroom", 4], ["marriage", 4]]}
+{"id": "anf-09:diatessaron:section-6:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-6:p3", "backend": "keyword", "topics": [["israel-jews", 3], ["light-darkness", 3], ["temptation", 2]]}
+{"id": "anf-09:diatessaron:section-6:p4", "backend": "keyword", "topics": [["temptation", 4], ["sickness-healing", 3]]}
+{"id": "anf-09:diatessaron:section-7:p1", "backend": "keyword", "topics": [["preaching", 5], ["sickness-healing", 5]]}
+{"id": "anf-09:diatessaron:section-7:p2", "backend": "keyword", "topics": [["sin", 4], ["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-7:p3", "backend": "keyword", "topics": [["bridegroom", 3], ["marriage", 3], ["sickness-healing", 2]]}
+{"id": "anf-09:diatessaron:section-7:p4", "backend": "keyword", "topics": [["israel-jews", 7]]}
+{"id": "anf-09:diatessaron:section-7:p5", "backend": "keyword", "topics": [["israel-jews", 7]]}
+{"id": "anf-09:diatessaron:section-8:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-8:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-8:p3", "backend": "keyword", "topics": [["prayer", 3]]}
+{"id": "anf-09:diatessaron:section-8:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-8:p5", "backend": "keyword", "topics": [["mercy", 2]]}
+{"id": "anf-09:diatessaron:section-8:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-8:p7", "backend": "keyword", "topics": [["light-darkness", 5]]}
+{"id": "anf-09:diatessaron:section-8:p8", "backend": "keyword", "topics": [["judgment", 5]]}
+{"id": "anf-09:diatessaron:section-9:p1", "backend": "keyword", "topics": [["love", 11], ["sin", 4], ["oaths-speech", 3]]}
+{"id": "anf-09:diatessaron:section-9:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-9:p3", "backend": "keyword", "topics": [["forgiveness", 5], ["prayer", 5], ["almsgiving", 4], ["temptation", 2]]}
+{"id": "anf-09:diatessaron:section-9:p4", "backend": "keyword", "topics": [["light-darkness", 9]]}
+{"id": "anf-09:diatessaron:section-10:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-10:p2", "backend": "keyword", "topics": [["friendship", 5], ["paradise", 2]]}
+{"id": "anf-09:diatessaron:section-10:p3", "backend": "keyword", "topics": [["cross", 6], ["sin", 2]]}
+{"id": "anf-09:diatessaron:section-11:p1", "backend": "keyword", "topics": [["sickness-healing", 4], ["israel-jews", 3], ["death", 2], ["faith", 2]]}
+{"id": "anf-09:diatessaron:section-11:p2", "backend": "keyword", "topics": [["resurrection", 2]]}
+{"id": "anf-09:diatessaron:section-11:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-11:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-11:p5", "backend": "keyword", "topics": [["temptation", 7]]}
+{"id": "anf-09:diatessaron:section-12:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-12:p2", "backend": "keyword", "topics": [["sickness-healing", 3], ["faith", 2]]}
+{"id": "anf-09:diatessaron:section-12:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-12:p4", "backend": "keyword", "topics": [["sickness-healing", 6], ["temptation", 4], ["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-13:p1", "backend": "keyword", "topics": [["israel-jews", 2]]}
+{"id": "anf-09:diatessaron:section-13:p2", "backend": "keyword", "topics": [["israel-jews", 4], ["light-darkness", 2], ["love", 2]]}
+{"id": "anf-09:diatessaron:section-13:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-13:p4", "backend": "keyword", "topics": [["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-13:p5", "backend": "keyword", "topics": [["oil-chrism", 2], ["sickness-healing", 2]]}
+{"id": "anf-09:diatessaron:section-13:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-14:p1", "backend": "keyword", "topics": [["temptation", 8], ["baptism", 3]]}
+{"id": "anf-09:diatessaron:section-14:p2", "backend": "keyword", "topics": [["judgment", 3], ["oaths-speech", 2]]}
+{"id": "anf-09:diatessaron:section-14:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-14:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-15:p1", "backend": "keyword", "topics": [["oil-chrism", 2]]}
+{"id": "anf-09:diatessaron:section-15:p2", "backend": "keyword", "topics": [["faith", 2]]}
+{"id": "anf-09:diatessaron:section-15:p3", "backend": "keyword", "topics": [["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-15:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-16:p1", "backend": "keyword", "topics": [["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-16:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-16:p3", "backend": "keyword", "topics": [["sickness-healing", 2]]}
+{"id": "anf-09:diatessaron:section-16:p4", "backend": "keyword", "topics": [["episcopacy", 4]]}
+{"id": "anf-09:diatessaron:section-16:p5", "backend": "keyword", "topics": [["episcopacy", 6]]}
+{"id": "anf-09:diatessaron:section-16:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p4", "backend": "keyword", "topics": [["temptation", 2]]}
+{"id": "anf-09:diatessaron:section-17:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-17:p7", "backend": "keyword", "topics": [["israel-jews", 7], ["scripture", 4], ["faith", 3], ["sickness-healing", 3]]}
+{"id": "anf-09:diatessaron:section-18:p1", "backend": "keyword", "topics": [["resurrection", 5], ["scripture", 5]]}
+{"id": "anf-09:diatessaron:section-18:p2", "backend": "keyword", "topics": [["feasts", 2]]}
+{"id": "anf-09:diatessaron:section-18:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-18:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-18:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-19:p1", "backend": "keyword", "topics": [["faith", 2], ["sickness-healing", 2]]}
+{"id": "anf-09:diatessaron:section-19:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-19:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-19:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-19:p5", "backend": "keyword", "topics": [["israel-jews", 2]]}
+{"id": "anf-09:diatessaron:section-20:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-20:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-20:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-20:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-20:p5", "backend": "keyword", "topics": [["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-21:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-21:p2", "backend": "keyword", "topics": [["worship", 7], ["marriage", 5]]}
+{"id": "anf-09:diatessaron:section-21:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-21:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-22:p1", "backend": "keyword", "topics": [["sickness-healing", 6]]}
+{"id": "anf-09:diatessaron:section-22:p2", "backend": "keyword", "topics": [["israel-jews", 8], ["death", 3]]}
+{"id": "anf-09:diatessaron:section-22:p3", "backend": "keyword", "topics": [["faith", 6], ["love", 2]]}
+{"id": "anf-09:diatessaron:section-23:p1", "backend": "keyword", "topics": [["worship", 2]]}
+{"id": "anf-09:diatessaron:section-23:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-23:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-23:p4", "backend": "keyword", "topics": [["salvation", 2]]}
+{"id": "anf-09:diatessaron:section-24:p1", "backend": "keyword", "topics": [["creation", 2]]}
+{"id": "anf-09:diatessaron:section-24:p2", "backend": "keyword", "topics": [["resurrection", 3]]}
+{"id": "anf-09:diatessaron:section-24:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-24:p4", "backend": "keyword", "topics": [["children", 4], ["faith", 3]]}
+{"id": "anf-09:diatessaron:section-24:p5", "backend": "keyword", "topics": [["faith", 2]]}
+{"id": "anf-09:diatessaron:section-24:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-25:p1", "backend": "keyword", "topics": [["children", 4]]}
+{"id": "anf-09:diatessaron:section-25:p2", "backend": "keyword", "topics": [["judgment", 2], ["temptation", 2]]}
+{"id": "anf-09:diatessaron:section-25:p3", "backend": "keyword", "topics": [["marriage", 3]]}
+{"id": "anf-09:diatessaron:section-25:p4", "backend": "keyword", "topics": [["children", 3]]}
+{"id": "anf-09:diatessaron:section-26:p1", "backend": "keyword", "topics": [["sin", 4]]}
+{"id": "anf-09:diatessaron:section-26:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-26:p3", "backend": "keyword", "topics": [["light-darkness", 2]]}
+{"id": "anf-09:diatessaron:section-27:p1", "backend": "keyword", "topics": [["mercy", 3]]}
+{"id": "anf-09:diatessaron:section-27:p2", "backend": "keyword", "topics": [["baptism", 2]]}
+{"id": "anf-09:diatessaron:section-27:p3", "backend": "keyword", "topics": [["israel-jews", 7], ["sickness-healing", 4]]}
+{"id": "anf-09:diatessaron:section-28:p1", "backend": "keyword", "topics": [["feasts", 7], ["worship", 7]]}
+{"id": "anf-09:diatessaron:section-28:p2", "backend": "keyword", "topics": [["israel-jews", 8], ["worship", 3]]}
+{"id": "anf-09:diatessaron:section-28:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-28:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-28:p5", "backend": "keyword", "topics": [["children", 4], ["love", 3], ["almsgiving", 2]]}
+{"id": "anf-09:diatessaron:section-29:p1", "backend": "keyword", "topics": [["time-eternity", 4], ["judgment", 2]]}
+{"id": "anf-09:diatessaron:section-29:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-29:p3", "backend": "keyword", "topics": [["wealth", 4], ["death", 3]]}
+{"id": "anf-09:diatessaron:section-29:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-29:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-30:p1", "backend": "keyword", "topics": [["worship", 2]]}
+{"id": "anf-09:diatessaron:section-30:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-30:p3", "backend": "keyword", "topics": [["feasts", 7], ["worship", 7]]}
+{"id": "anf-09:diatessaron:section-30:p4", "backend": "keyword", "topics": [["worship", 3]]}
+{"id": "anf-09:diatessaron:section-30:p5", "backend": "keyword", "topics": [["baptism", 6]]}
+{"id": "anf-09:diatessaron:section-31:p1", "backend": "keyword", "topics": [["kingship", 2], ["salvation", 2]]}
+{"id": "anf-09:diatessaron:section-31:p2", "backend": "keyword", "topics": [["almsgiving", 2]]}
+{"id": "anf-09:diatessaron:section-31:p3", "backend": "keyword", "topics": [["mercy", 3]]}
+{"id": "anf-09:diatessaron:section-31:p4", "backend": "keyword", "topics": [["wealth", 3]]}
+{"id": "anf-09:diatessaron:section-32:p1", "backend": "keyword", "topics": [["wealth", 5]]}
+{"id": "anf-09:diatessaron:section-32:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-32:p3", "backend": "keyword", "topics": [["faith", 4], ["israel-jews", 2], ["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-32:p4", "backend": "keyword", "topics": [["light-darkness", 6]]}
+{"id": "anf-09:diatessaron:section-33:p1", "backend": "keyword", "topics": [["faith", 7], ["cross", 4], ["forgiveness", 4], ["prayer", 3]]}
+{"id": "anf-09:diatessaron:section-33:p2", "backend": "keyword", "topics": [["faith", 2], ["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-33:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-33:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-34:p1", "backend": "keyword", "topics": [["children", 6], ["resurrection", 5]]}
+{"id": "anf-09:diatessaron:section-34:p2", "backend": "keyword", "topics": [["resurrection", 3], ["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-34:p3", "backend": "keyword", "topics": [["love", 9], ["israel-jews", 4]]}
+{"id": "anf-09:diatessaron:section-34:p4", "backend": "keyword", "topics": [["gentiles-mission", 2]]}
+{"id": "anf-09:diatessaron:section-35:p1", "backend": "keyword", "topics": [["scripture", 3]]}
+{"id": "anf-09:diatessaron:section-35:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-35:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-35:p4", "backend": "keyword", "topics": [["light-darkness", 4], ["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-35:p5", "backend": "keyword", "topics": [["grace", 4], ["justice", 3], ["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-36:p1", "backend": "keyword", "topics": [["death", 5], ["light-darkness", 2]]}
+{"id": "anf-09:diatessaron:section-36:p2", "backend": "keyword", "topics": [["israel-jews", 6], ["children", 4]]}
+{"id": "anf-09:diatessaron:section-36:p3", "backend": "keyword", "topics": [["sin", 2]]}
+{"id": "anf-09:diatessaron:section-37:p1", "backend": "keyword", "topics": [["episcopacy", 4]]}
+{"id": "anf-09:diatessaron:section-37:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-37:p3", "backend": "keyword", "topics": [["temptation", 3]]}
+{"id": "anf-09:diatessaron:section-37:p4", "backend": "keyword", "topics": [["faith", 5], ["names-of-christ", 4], ["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-37:p5", "backend": "keyword", "topics": [["death", 3], ["friendship", 2], ["light-darkness", 2], ["sleep-vigil", 2]]}
+{"id": "anf-09:diatessaron:section-38:p1", "backend": "keyword", "topics": [["mary", 6], ["israel-jews", 4], ["resurrection", 3]]}
+{"id": "anf-09:diatessaron:section-38:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-38:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-38:p4", "backend": "keyword", "topics": [["feasts", 3]]}
+{"id": "anf-09:diatessaron:section-38:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-39:p1", "backend": "keyword", "topics": [["almsgiving", 4], ["feasts", 2]]}
+{"id": "anf-09:diatessaron:section-39:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-39:p3", "backend": "keyword", "topics": [["worship", 4]]}
+{"id": "anf-09:diatessaron:section-39:p4", "backend": "keyword", "topics": [["worship", 2]]}
+{"id": "anf-09:diatessaron:section-39:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p1", "backend": "keyword", "topics": [["worship", 4]]}
+{"id": "anf-09:diatessaron:section-40:p2", "backend": "keyword", "topics": [["light-darkness", 8]]}
+{"id": "anf-09:diatessaron:section-40:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p7", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-40:p8", "backend": "keyword", "topics": [["love", 2]]}
+{"id": "anf-09:diatessaron:section-40:p9", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-41:p1", "backend": "keyword", "topics": [["wisdom", 2]]}
+{"id": "anf-09:diatessaron:section-41:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-41:p3", "backend": "keyword", "topics": [["light-darkness", 2]]}
+{"id": "anf-09:diatessaron:section-41:p4", "backend": "keyword", "topics": [["light-darkness", 2]]}
+{"id": "anf-09:diatessaron:section-41:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-41:p6", "backend": "keyword", "topics": [["feasts", 2], ["preaching", 2]]}
+{"id": "anf-09:diatessaron:section-41:p7", "backend": "keyword", "topics": [["kingship", 2]]}
+{"id": "anf-09:diatessaron:section-42:p1", "backend": "keyword", "topics": [["war-peace", 2]]}
+{"id": "anf-09:diatessaron:section-42:p2", "backend": "keyword", "topics": [["providence", 3]]}
+{"id": "anf-09:diatessaron:section-42:p3", "backend": "keyword", "topics": [["sleep-vigil", 6]]}
+{"id": "anf-09:diatessaron:section-42:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-43:p1", "backend": "keyword", "topics": [["bridegroom", 9], ["marriage", 6], ["wisdom", 4], ["judgment", 2]]}
+{"id": "anf-09:diatessaron:section-43:p2", "backend": "keyword", "topics": [["church", 4]]}
+{"id": "anf-09:diatessaron:section-43:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-43:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-44:p1", "backend": "keyword", "topics": [["feasts", 2]]}
+{"id": "anf-09:diatessaron:section-44:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-44:p3", "backend": "keyword", "topics": [["feasts", 4]]}
+{"id": "anf-09:diatessaron:section-44:p4", "backend": "keyword", "topics": [["feasts", 5]]}
+{"id": "anf-09:diatessaron:section-44:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-45:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-45:p2", "backend": "keyword", "topics": [["love", 6]]}
+{"id": "anf-09:diatessaron:section-45:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-45:p4", "backend": "keyword", "topics": [["faith", 4]]}
+{"id": "anf-09:diatessaron:section-46:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-46:p2", "backend": "keyword", "topics": [["holy-spirit", 2]]}
+{"id": "anf-09:diatessaron:section-46:p3", "backend": "keyword", "topics": [["love", 9]]}
+{"id": "anf-09:diatessaron:section-46:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-47:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-47:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-47:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-47:p4", "backend": "keyword", "topics": [["time-eternity", 3]]}
+{"id": "anf-09:diatessaron:section-47:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-48:p1", "backend": "keyword", "topics": [["prayer", 8], ["sleep-vigil", 6]]}
+{"id": "anf-09:diatessaron:section-48:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-48:p3", "backend": "keyword", "topics": [["war-peace", 7], ["priesthood", 4], ["israel-jews", 3], ["scripture", 3]]}
+{"id": "anf-09:diatessaron:section-48:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-49:p1", "backend": "keyword", "topics": [["israel-jews", 2]]}
+{"id": "anf-09:diatessaron:section-49:p2", "backend": "keyword", "topics": [["oaths-speech", 3]]}
+{"id": "anf-09:diatessaron:section-49:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-49:p4", "backend": "keyword", "topics": [["israel-jews", 2]]}
+{"id": "anf-09:diatessaron:section-49:p5", "backend": "keyword", "topics": [["israel-jews", 4]]}
+{"id": "anf-09:diatessaron:section-50:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-50:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-50:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-50:p4", "backend": "keyword", "topics": [["cross", 4], ["feasts", 2]]}
+{"id": "anf-09:diatessaron:section-50:p5", "backend": "keyword", "topics": [["israel-jews", 6], ["cross", 4]]}
+{"id": "anf-09:diatessaron:section-51:p1", "backend": "keyword", "topics": [["cross", 7], ["wealth", 4], ["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-51:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-51:p3", "backend": "keyword", "topics": [["death", 2]]}
+{"id": "anf-09:diatessaron:section-51:p4", "backend": "keyword", "topics": [["cross", 4]]}
+{"id": "anf-09:diatessaron:section-51:p5", "backend": "keyword", "topics": [["cross", 7], ["israel-jews", 6], ["salvation", 4], ["christology", 2]]}
+{"id": "anf-09:diatessaron:section-51:p6", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-51:p7", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-52:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-52:p2", "backend": "keyword", "topics": [["cross", 3], ["israel-jews", 3]]}
+{"id": "anf-09:diatessaron:section-52:p3", "backend": "keyword", "topics": [["israel-jews", 5], ["mary", 4], ["names-of-christ", 2]]}
+{"id": "anf-09:diatessaron:section-52:p4", "backend": "keyword", "topics": [["names-of-christ", 5], ["resurrection", 4]]}
+{"id": "anf-09:diatessaron:section-53:p1", "backend": "keyword", "topics": [["resurrection", 5]]}
+{"id": "anf-09:diatessaron:section-53:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-53:p3", "backend": "keyword", "topics": [["sleep-vigil", 2]]}
+{"id": "anf-09:diatessaron:section-53:p4", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-53:p5", "backend": "keyword", "topics": [["scripture", 4]]}
+{"id": "anf-09:diatessaron:section-54:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-54:p2", "backend": "keyword", "topics": [["forgiveness", 2], ["scripture", 2]]}
+{"id": "anf-09:diatessaron:section-54:p3", "backend": "keyword", "topics": [["faith", 6]]}
+{"id": "anf-09:diatessaron:section-54:p4", "backend": "keyword", "topics": [["resurrection", 2]]}
+{"id": "anf-09:diatessaron:section-54:p5", "backend": "keyword", "topics": []}
+{"id": "anf-09:diatessaron:section-55:p1", "backend": "keyword", "topics": [["faith", 3]]}
+{"id": "anf-09:diatessaron:section-55:p2", "backend": "keyword", "topics": [["preaching", 3], ["sickness-healing", 2]]}
+{"id": "anf-09:diatessaron:section-55:p3", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-1:p1", "backend": "keyword", "topics": [["church", 3], ["virtue", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-2:p1", "backend": "keyword", "topics": [["humility", 2], ["mercy", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-3:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-4:p1", "backend": "keyword", "topics": [["anger", 8], ["death", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-5:p1", "backend": "keyword", "topics": [["anger", 4], ["providence", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-6:p1", "backend": "keyword", "topics": [["anger", 4], ["martyrdom", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-7:p1", "backend": "keyword", "topics": [["repentance", 5], ["salvation", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-8:p1", "backend": "keyword", "topics": [["repentance", 5], ["sin", 4], ["justice", 3], ["judgment", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-9:p1", "backend": "keyword", "topics": [["mercy", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-10:p1", "backend": "keyword", "topics": [["faith", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-11:p1", "backend": "keyword", "topics": [["judgment", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-12:p1", "backend": "keyword", "topics": [["faith", 4], ["salvation", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-13:p1", "backend": "keyword", "topics": [["humility", 6], ["judgment", 3], ["mercy", 3], ["wisdom", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-14:p1", "backend": "keyword", "topics": [["mercy", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-15:p1", "backend": "keyword", "topics": [["oaths-speech", 4]]}
+{"id": "anf-09:clement-first-epistle:chapter-16:p1", "backend": "keyword", "topics": [["sin", 8], ["humility", 4], ["providence", 4], ["christology", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-16:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-17:p1", "backend": "keyword", "topics": [["scripture", 3], ["friendship", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-18:p1", "backend": "keyword", "topics": [["sin", 9], ["mercy", 4], ["humility", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-18:p2", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-19:p1", "backend": "keyword", "topics": [["creation", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-20:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-21:p1", "backend": "keyword", "topics": [["humility", 3], ["children", 2], ["love", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-22:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-23:p1", "backend": "keyword", "topics": [["faith", 2], ["mercy", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-24:p1", "backend": "keyword", "topics": [["resurrection", 6], ["sleep-vigil", 4]]}
+{"id": "anf-09:clement-first-epistle:chapter-25:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-26:p1", "backend": "keyword", "topics": [["providence", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-27:p1", "backend": "keyword", "topics": [["creation", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-28:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-29:p1", "backend": "keyword", "topics": [["gentiles-mission", 5], ["virginity", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-30:p1", "backend": "keyword", "topics": [["humility", 6], ["pride", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-31:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-32:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-33:p1", "backend": "keyword", "topics": [["love", 4]]}
+{"id": "anf-09:clement-first-epistle:chapter-34:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-35:p1", "backend": "keyword", "topics": [["pride", 3], ["sin", 3], ["humility", 2], ["oaths-speech", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-36:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-37:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-38:p1", "backend": "keyword", "topics": [["humility", 2], ["wisdom", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-39:p1", "backend": "keyword", "topics": [["anger", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-40:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-41:p1", "backend": "keyword", "topics": [["eucharist", 2], ["sin", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-42:p1", "backend": "keyword", "topics": [["preaching", 3], ["faith", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-43:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-44:p1", "backend": "keyword", "topics": [["episcopacy", 3], ["priesthood", 3], ["sin", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-45:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-46:p1", "backend": "keyword", "topics": [["unity-schism", 3], ["faith", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-47:p1", "backend": "keyword", "topics": [["love", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-48:p1", "backend": "keyword", "topics": [["love", 4], ["virtue", 4]]}
+{"id": "anf-09:clement-first-epistle:chapter-48:p2", "backend": "keyword", "topics": [["love", 16]]}
+{"id": "anf-09:clement-first-epistle:chapter-50:p1", "backend": "keyword", "topics": [["love", 8], ["sin", 4], ["grace", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-51:p1", "backend": "keyword", "topics": [["sin", 3], ["death", 2], ["love", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-52:p1", "backend": "keyword", "topics": [["repentance", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-53:p1", "backend": "keyword", "topics": [["love", 3], ["fasting", 2], ["forgiveness", 2], ["sin", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-54:p1", "backend": "keyword", "topics": [["church", 2], ["priesthood", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-55:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-first-epistle:chapter-56:p1", "backend": "keyword", "topics": [["prayer", 2], ["sin", 2], ["war-peace", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-57:p1", "backend": "keyword", "topics": [["humility", 2], ["priesthood", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-58:p1", "backend": "keyword", "topics": [["faith", 2], ["humility", 2], ["salvation", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-59:p1", "backend": "keyword", "topics": [["gentiles-mission", 3], ["hope", 3], ["love", 3], ["prayer", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-60:p1", "backend": "keyword", "topics": [["sin", 5], ["faith", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-61:p1", "backend": "keyword", "topics": [["kingship", 3]]}
+{"id": "anf-09:clement-first-epistle:chapter-62:p1", "backend": "keyword", "topics": [["providence", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-63:p1", "backend": "keyword", "topics": [["anger", 2], ["church", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-64:p1", "backend": "keyword", "topics": [["providence", 2]]}
+{"id": "anf-09:clement-first-epistle:chapter-65:p1", "backend": "keyword", "topics": [["time-eternity", 3]]}
+{"id": "anf-09:clement-second-epistle:chapter-1:p1", "backend": "keyword", "topics": [["salvation", 4], ["death", 2], ["light-darkness", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-2:p1", "backend": "keyword", "topics": [["sin", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-3:p1", "backend": "keyword", "topics": [["repentance", 5]]}
+{"id": "anf-09:clement-second-epistle:chapter-4:p1", "backend": "keyword", "topics": [["repentance", 3]]}
+{"id": "anf-09:clement-second-epistle:chapter-5:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-second-epistle:chapter-6:p1", "backend": "keyword", "topics": [["wealth", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-7:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-second-epistle:chapter-8:p1", "backend": "keyword", "topics": [["repentance", 6]]}
+{"id": "anf-09:clement-second-epistle:chapter-9:p1", "backend": "keyword", "topics": [["love", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-10:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-second-epistle:chapter-11:p1", "backend": "keyword", "topics": [["faith", 3]]}
+{"id": "anf-09:clement-second-epistle:chapter-12:p1", "backend": "keyword", "topics": []}
+{"id": "anf-09:clement-second-epistle:chapter-13:p1", "backend": "keyword", "topics": [["love", 7]]}
+{"id": "anf-09:clement-second-epistle:chapter-14:p1", "backend": "keyword", "topics": [["church", 10], ["scripture", 4]]}
+{"id": "anf-09:clement-second-epistle:chapter-15:p1", "backend": "keyword", "topics": [["faith", 2], ["salvation", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-16:p1", "backend": "keyword", "topics": [["almsgiving", 4], ["judgment", 4], ["repentance", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-17:p1", "backend": "keyword", "topics": [["gentiles-mission", 3], ["salvation", 3], ["judgment", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-18:p1", "backend": "keyword", "topics": [["judgment", 2], ["temptation", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-19:p1", "backend": "keyword", "topics": [["providence", 4], ["salvation", 2]]}
+{"id": "anf-09:clement-second-epistle:chapter-20:p1", "backend": "keyword", "topics": []}
 {"id": "anf-09:apology-of-aristides-first-version:text:p1", "backend": "keyword", "topics": []}
 {"id": "anf-09:apology-of-aristides-first-version:text:p2", "backend": "keyword", "topics": [["anger", 2]]}
 {"id": "anf-09:apology-of-aristides-first-version:text:p3", "backend": "keyword", "topics": [["creation", 2]]}

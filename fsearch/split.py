@@ -42,6 +42,7 @@ SIMPLE_UNITS = {
     "lecture": (re.compile(r"^(Lecture)\s+([IVXLCDM]+)\.\s*(.*)$"), "Lecture"),
     "oration": (re.compile(r"^(Oration)\s+([IVXLCDM]+)\.\s*(.*)$"), "Oration"),
     "dialogue": (re.compile(r"^(Dialogue)\s+([IVXLCDM]+)\.\s*[—–-]*\s*(.*)$"), "Dialogue"),
+    "section": (re.compile(r"^(Section)\s+([IVXLCDM]+)\.\s*(.*)$"), "Section"),
     "epistle": (re.compile(r"^(Ep\.)\s+([IVXLCDM]+)\.\s*(.*)$"), "Letter"),
 }
 ROMTITLE = re.compile(r"^([IVXLC]{1,9})\.\s+(\S.*)$")
