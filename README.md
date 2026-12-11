@@ -1,6 +1,6 @@
 # Eastern Fathers Search
 
-Live site: https://eastern-fathers-search.pages.dev/ (source: https://github.com/georgeparamp/eastern-fathers-search)
+Live site: https://eastern-fathers-search.pages.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
 
 A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Search runs in the browser with no server and no AI at query time; a small first-party Cloudflare backend only records usage and topic requests.
 
@@ -147,7 +147,7 @@ node --test                        # JavaScript unit tests, no dependencies
 
 Nothing here has been done yet; the repository is local only.
 
-1. Create the empty GitHub repository `georgeparamp/eastern-fathers-search` and push this one to it.
+1. Create the empty GitHub repository `gparampil/eastern-fathers-search` and push this one to it.
 2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing `LOCAL-ONLY-REPLACE-ON-SETUP`. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has a real id.
 3. Apply the schema to the real database: `npx wrangler d1 migrations apply efs --remote`.
 4. Cloudflare dashboard, Workers & Pages, Create application, Pages, Connect to Git. Pick the repository. Project name `eastern-fathers-search`. Production branch `main`. Build command `python run_all.py verify`, output directory `site`. Under Environment variables add `PYTHON_VERSION` = `3.12`. Save and Deploy.

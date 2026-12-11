@@ -4,7 +4,7 @@ import sys
 
 NAME = "Eastern Fathers Search"  # change here, in README.md, LICENSE, NOTICE and site/*.html
 SITE_URL = "https://eastern-fathers-search.pages.dev/"  # always ends with a slash
-REPO_URL = "https://github.com/georgeparamp/eastern-fathers-search"
+REPO_URL = "https://github.com/gparampil/eastern-fathers-search"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

@@ -77,7 +77,7 @@ class SiteFiles(unittest.TestCase):
             src = fh.read()
         self.assertIn('cfBeaconToken: ""', src)
         self.assertNotIn("goatcounter", src.lower())
-        self.assertIn("georgeparamp/eastern-fathers-search/issues/new", src)
+        self.assertIn("gparampil/eastern-fathers-search/issues/new", src)
 
     def test_all_site_paths_are_relative(self):
         import re
