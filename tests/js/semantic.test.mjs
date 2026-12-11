@@ -79,10 +79,36 @@ test("503 when a binding is missing, throws, returns the wrong size, or is too s
 });
 
 test("a slow Vectorize answers 503 after the timeout", async () => {
+  const env = makeEnv({ slow: 600 });
+  env.SEMANTIC_TIMEOUT_MS = "150";
   const t = Date.now();
-  const res = await call(get("?q=fasting"), makeEnv({ slow: 3600 }));
+  const res = await call(get("?q=fasting"), env);
   assert.equal(res.status, 503);
-  assert.ok(Date.now() - t < 3500);
+  assert.ok(Date.now() - t < 500);
+});
+
+test("the default server timeout is 5 seconds", async () => {
+  const mod = await import("../../functions/api/semantic.js");
+  assert.equal(mod.TIMEOUT_MS, 5000);
+});
+
+test("Server-Timing reports ai, vec and total in ms, and never the query", async () => {
+  const env = makeEnv({ slow: 40 });
+  const res = await call(get("?q=secretquerywords"), env);
+  assert.equal(res.status, 200);
+  const h = res.headers.get("server-timing");
+  assert.match(h, /^ai;dur=\d+(\.\d+)?, vec;dur=\d+(\.\d+)?, total;dur=\d+(\.\d+)?$/);
+  const d = Object.fromEntries(h.split(", ").map((x) => x.split(";dur=")));
+  assert.ok(Number(d.vec) >= 30, "vec covers the slow Vectorize call");
+  assert.ok(Number(d.total) >= Number(d.ai) + Number(d.vec) - 1);
+  assert.ok(!h.includes("secret"));
+});
+
+test("a failed call still reports Server-Timing, with only the stages that finished", async () => {
+  const res = await call(get("?q=fasting"), makeEnv({ vecThrows: true }));
+  assert.equal(res.status, 503);
+  const h = res.headers.get("server-timing");
+  assert.match(h, /^ai;dur=[\d.]+, total;dur=[\d.]+$/);
 });
 
 test("the Worker itself never stores the query", async () => {
@@ -91,7 +117,7 @@ test("the Worker itself never stores the query", async () => {
   assert.equal((await call(get("?q=fasting"), env)).status, 200);
 });
 
-test("env.SEMANTIC_TIMEOUT_MS overrides the 3 second default", async () => {
+test("env.SEMANTIC_TIMEOUT_MS overrides the 5 second default", async () => {
   const env = makeEnv({ slow: 300 });
   env.SEMANTIC_TIMEOUT_MS = "50";
   assert.equal((await call(get("?q=fasting"), env)).status, 503);

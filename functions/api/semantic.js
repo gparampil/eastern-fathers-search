@@ -6,7 +6,7 @@ import { isSensitive } from "../_lib/redact.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
 export const TOP_K = 100; // the most Vectorize returns without values or metadata
-export const TIMEOUT_MS = 3000; // env.SEMANTIC_TIMEOUT_MS overrides it (local dev through remote bindings can be slower)
+export const TIMEOUT_MS = 5000; // env.SEMANTIC_TIMEOUT_MS overrides it (local dev through remote bindings can be slower)
 // Its own bucket, larger than the event one: a search can fire a few calls in a burst, but each costs neurons.
 const limiter = makeLimiter({ capacity: 30, refillPerSec: 0.25 });
 const json = (status, obj, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
@@ -27,18 +27,27 @@ export async function onRequest({ request, env }) {
   // Same screen as the analytics redaction: an email, long number, phone number or web address is not sent on.
   if (isSensitive(q)) { return json(400, { ok: false, error: "query not accepted" }); }
   if (!env.AI || !env.VECTORIZE) { return json(503, { ok: false, error: "semantic search not configured" }); }
+  const t0 = performance.now(), t = { ai: null, vec: null };
+  const ms = (x) => (Math.round(x * 10) / 10).toString();
+  // Server-Timing carries durations only (never the query). Stages that did not finish are left out.
+  const timing = () => ["ai", "vec"].filter((k) => t[k] !== null).map((k) => k + ";dur=" + ms(t[k])).concat("total;dur=" + ms(performance.now() - t0)).join(", ");
   try {
     const limit = Number(env.SEMANTIC_TIMEOUT_MS) > 0 ? Number(env.SEMANTIC_TIMEOUT_MS) : TIMEOUT_MS;
     const out = await withTimeout((async () => {
+      const a0 = performance.now();
       const emb = await env.AI.run(EMBEDDING.model, { input: [queryText(q)], dimensions: EMBEDDING.dimensions });
+      t.ai = performance.now() - a0;
       const vec = emb && emb.data && emb.data[0] && emb.data[0].embedding;
       if (!Array.isArray(vec) || vec.length !== EMBEDDING.dimensions) { throw new Error("bad embedding"); }
-      return env.VECTORIZE.query(vec, { topK: TOP_K, returnValues: false, returnMetadata: "none" });
+      const v0 = performance.now();
+      const res = await env.VECTORIZE.query(vec, { topK: TOP_K, returnValues: false, returnMetadata: "none" });
+      t.vec = performance.now() - v0;
+      return res;
     })(), limit);
     const matches = (out && out.matches) || [];
-    return json(200, { ids: matches.map((m) => m.id), scores: matches.map((m) => Math.round(m.score * 10000) / 10000) });
+    return json(200, { ids: matches.map((m) => m.id), scores: matches.map((m) => Math.round(m.score * 10000) / 10000) }, { "server-timing": timing() });
   } catch (e) {
     console.error("semantic search failed: " + (e && e.message)); // the message only, never the query
-    return json(503, { ok: false, error: "semantic search unavailable" });
+    return json(503, { ok: false, error: "semantic search unavailable" }, { "server-timing": timing() });
   }
 }

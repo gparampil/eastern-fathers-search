@@ -151,7 +151,7 @@ Endpoints:
 |---|---|---|
 | `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 429 |
 | `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}` |
-| `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the 100 passages nearest in meaning, `{ids, scores}`; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 3 s). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
+| `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the 100 passages nearest in meaning, `{ids, scores}`; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 5 s). Sends a `Server-Timing: ai;dur, vec;dur, total;dur` header (durations only). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
 | `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request |
@@ -171,8 +171,9 @@ npm run dev -- --name efs-local    # wrangler dev --port 8811; run `python run_a
                                    # AI and Vectorize have no local simulation: /api/semantic calls Cloudflare's real services with your
                                    # `wrangler login` and uses a little free allocation; D1 stays local. The --name matters: the
                                    # remote-bindings proxy for a worker called eastern-fathers-search is behind Access and is refused.
-                                   # Through the proxy a search takes 2 to 5 seconds, so the 2.5 s browser timeout often falls back
-                                   # to keywords locally; production has no proxy hop, but latency there has not been measured.
+                                   # Through the proxy a search takes 2 to 5 seconds, so a slow answer arrives after the keyword list and is merged in
+                                   # (the browser waits up to 6 s). Production measured a median of about 1.2 s, with occasional 3 s and cold 6 to 8 s calls;
+                                   # read the Server-Timing header to see where the time goes.
 node --test                        # JavaScript unit tests, no dependencies
 ```
 

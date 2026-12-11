@@ -51,3 +51,79 @@ test("match labels are honest about how a result was found", () => {
   assert.equal(matchLabel("topic", false, false, false), "");
   assert.equal(matchLabel("topic", true, false, true), "related in meaning");
 });
+
+// ---- painter: keyword list first, related passages merged in when they arrive ----
+const { makePainter } = require("../../site/search.js");
+
+function harness(opts = {}) {
+  const log = [];
+  const cache = {};
+  const waiting = [];
+  let state = { q: "fasting", topic: "", author: "" };
+  const deps = {
+    current: () => state,
+    render: (s, sem) => { log.push(["render", s.q, sem ? sem.slice() : null]); return 3; },
+    cached: (q) => cache[q],
+    semanticFor: (q) => new Promise((resolve, reject) => { waiting.push({ q, resolve: (v) => { if (v) { cache[q] = v; } resolve(v); }, reject }); }),
+    pending: (on) => log.push(["pending", on]),
+    keep: (fn) => { log.push(["keep"]); fn(); }
+  };
+  return { log, waiting, deps, painter: makePainter(deps), setState: (s) => { state = s; }, cache };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test("painter: keyword results render at once, the note shows, and a late response is merged in place", async () => {
+  const h = harness();
+  const total = h.painter();
+  assert.equal(total, 3);
+  assert.deepEqual(h.log, [["pending", false], ["render", "fasting", null], ["pending", true]]);
+  h.waiting[0].resolve([4, 5]);
+  await tick();
+  assert.deepEqual(h.log.slice(3), [["pending", false], ["keep"], ["render", "fasting", [4, 5]]]);
+});
+
+test("painter: a stale response is discarded when the user has searched again", async () => {
+  const h = harness();
+  h.painter();
+  h.setState({ q: "baptism", topic: "", author: "" });
+  h.painter();
+  h.waiting[0].resolve([1, 2]); // answer for "fasting" arrives after the new search began
+  await tick();
+  assert.ok(!h.log.some((e) => e[0] === "render" && e[2] && e[1] === "fasting"), "no fused render for the old query");
+  assert.deepEqual(h.log.filter((e) => e[0] === "pending").slice(-1), [["pending", true]], "note still on for the new search");
+  h.waiting[1].resolve([9]);
+  await tick();
+  assert.deepEqual(h.log.slice(-1), [["render", "baptism", [9]]]);
+});
+
+test("painter: a new search that needs no semantic call clears the note and ignores the old answer", async () => {
+  const h = harness();
+  h.painter();
+  h.cache["prayer"] = [7];
+  h.setState({ q: "prayer", topic: "", author: "" });
+  h.painter();
+  assert.deepEqual(h.log.slice(-2), [["pending", false], ["render", "prayer", [7]]]);
+  const before = h.log.length;
+  h.waiting[0].resolve([1]);
+  await tick();
+  assert.equal(h.log.length, before);
+});
+
+test("painter: failure or empty answer keeps the keyword list and clears the note", async () => {
+  for (const settle of [(w) => w.resolve(null), (w) => w.resolve([]), (w) => w.reject(new Error("x"))]) {
+    const h = harness();
+    h.painter();
+    settle(h.waiting[0]);
+    await tick();
+    assert.equal(h.log.filter((e) => e[0] === "render").length, 1, "only the keyword render happened");
+    assert.deepEqual(h.log.slice(-1), [["pending", false]]);
+  }
+});
+
+test("painter: an empty query asks for nothing", () => {
+  const h = harness();
+  h.setState({ q: "", topic: "baptism", author: "" });
+  h.painter();
+  assert.equal(h.waiting.length, 0);
+  assert.deepEqual(h.log, [["pending", false], ["render", "", null]]);
+});

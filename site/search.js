@@ -66,7 +66,7 @@
 
   /* Reciprocal Rank Fusion, same as fsearch/fuse.py: score = sum of 1/(k + rank), rank from 1,
      ties by passage number. Rankings are arrays of passage numbers. */
-  var RRF_K = 60, SEMANTIC_TIMEOUT_MS = 2500;
+  var RRF_K = 60, SEMANTIC_TIMEOUT_MS = 6000;
   function rrf(rankings, k) {
     k = k || RRF_K;
     var score = Object.create(null), items = [];
@@ -297,6 +297,7 @@
           h.appendChild(body);
           var tg = el("button", "more", "Read the full passage");
           tg.type = "button";
+          tg.setAttribute("data-key", n + ":more");
           tg.setAttribute("aria-expanded", "false");
           tg.addEventListener("click", function () {
             expanded = !expanded;
@@ -321,6 +322,7 @@
         if (upto < list.length) {
           var b = el("button", "more", "Show " + Math.min(PER_GROUP_SHOWN, list.length - upto) + " more of " + (list.length - upto));
           b.type = "button";
+          b.setAttribute("data-key", "group-" + ai + ":showmore");
           b.addEventListener("click", function () { draw(upto + PER_GROUP_SHOWN); });
           holder.appendChild(b);
         }
@@ -387,18 +389,45 @@
     });
     return semPending[q];
   }
-  /* Draw keyword results now; when the semantic answer arrives (and nothing newer has run), draw the fused list. */
-  function paint() {
-    var s = current(), seq = ++runSeq, total = render(s, semCache[s.q] || null);
-    drawTopics();
-    if (s.q && !semCache[s.q]) {
-      semanticFor(s.q).then(function (nums) {
-        if (seq !== runSeq || !nums || !nums.length) { return; }
-        render(s, nums);  // the state captured when this search ran, not whatever is in the box now
-      });
-    }
-    return total;
+  /* Painter: draw keyword results now; when the semantic answer arrives (and nothing newer has run), draw the
+     fused list in place. deps: current() -> state, render(state, sem) -> count, cached(q) -> sem or null,
+     semanticFor(q) -> Promise, pending(bool) shows or hides the "adding related passages" note,
+     keep(fn) runs fn (the late re-render) while keeping scroll position and focus, after() runs after each sync paint. */
+  function makePainter(deps) {
+    var seq = 0;
+    return function paint() {
+      var s = deps.current(), mine = ++seq, total;
+      deps.pending(false);
+      total = deps.render(s, deps.cached(s.q) || null);
+      if (deps.after) { deps.after(); }
+      if (s.q && !deps.cached(s.q)) {
+        deps.pending(true);
+        deps.semanticFor(s.q).then(function (nums) {
+          if (mine !== seq) { return; }  /* a newer search owns the page and the note */
+          deps.pending(false);
+          if (!nums || !nums.length) { return; }
+          deps.keep(function () { deps.render(s, nums); });  /* the state captured when this search ran */
+        }, function () { if (mine === seq) { deps.pending(false); } });
+      }
+      return total;
+    };
   }
+  /* Re-render without losing the page position or the focused control inside the results. */
+  function keepPosition(fn) {
+    var y = window.scrollY, a = document.activeElement, key = a && a.getAttribute && els.results.contains(a) ? a.getAttribute("data-key") : null;
+    fn();
+    if (key) {
+      var again = els.results.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
+      if (again) { again.focus({ preventScroll: true }); }
+    }
+    window.scrollTo(window.scrollX, y);
+  }
+  function showPending(on) {
+    if (!els.pending) { return; }
+    els.pending.textContent = on ? "adding related passages\u2026" : "";
+  }
+  var paint = null;
+
   function run(opts) {
     opts = opts || {};
     var s = current();
@@ -443,6 +472,11 @@
     els.results = document.getElementById("results");
     els.topicList = document.getElementById("topic-list");
     els.topicSel = "";
+    els.pending = el("p", "sem-pending");
+    els.pending.setAttribute("role", "status");
+    els.results.parentNode.insertBefore(els.pending, els.results);
+    paint = makePainter({ current: current, render: render, cached: function (q) { return semCache[q]; }, semanticFor: semanticFor,
+                          pending: showPending, keep: keepPosition, after: drawTopics });
     Promise.all([fetch("data/index.json").then(function (r) { return r.json(); }),
                  fetch("data/passages.json").then(function (r) { return r.json(); })])
       .then(function (both) {
@@ -487,5 +521,5 @@
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
-  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
+  if (typeof module !== "undefined") { module.exports = { makePainter: makePainter, fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
 })();

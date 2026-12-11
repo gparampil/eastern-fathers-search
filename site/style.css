@@ -44,3 +44,4 @@ footer { padding: 1.5rem 1rem 2rem; font-size:.85rem; }
 .request-btn { padding:.25rem .6rem; font-size:.95rem; }
 .request input { padding:.4rem .5rem; border:1px solid var(--line); border-radius:4px; }
 .match { font-size:.8rem; color:var(--muted); margin:.1rem 0 .2rem; }
+.sem-pending { min-height:1.4em; margin:.2em 0; font-size:.9em; color:var(--muted); }
