@@ -86,3 +86,26 @@ test("everything else is served from the static assets", async () => {
   }
   assert.deepEqual(assetCalls, ["/", "/topics/fasting.html", "/data/index.json", "/robots.txt"]);
 });
+
+const withCf = (req, cf) => { Object.defineProperty(req, "cf", { value: cf }); return req; };
+
+test("geo: event and request rows take country, region, city from request.cf only", async () => {
+  const env = makeEnv();
+  const cf = { country: "IN", region: "Kerala", city: " Kochi ", postalCode: "682001", latitude: "9.9", timezone: "Asia/Kolkata", asn: 55836 };
+  await call(withCf(post("/api/event", { kind: "search", q: "fasting", results: 3, country: "XX", region: "Evil", city: "Faketown" }, "7.7.7.7"), cf), env);
+  await call(withCf(post("/api/request", { text: "icons", source: "box", country: "XX", city: "Faketown" }, "8.8.8.8"), cf), env);
+  const [ev, rq] = env.inserts;
+  assert.deepEqual(ev.args.slice(-3), ["IN", "Kerala", "Kochi"]);
+  assert.deepEqual(rq.args.slice(-3), ["IN", "Kerala", "Kochi"]);
+  assert.match(ev.sql, /country, region, city\)/);
+  for (const i of [ev, rq]) { assert.ok(!i.args.some((a) => ["682001", "9.9", "Asia/Kolkata", 55836, "XX", "Faketown"].includes(a))); }
+});
+
+test("geo: nulls when request.cf is absent or empty, values capped at 64 characters", async () => {
+  const env = makeEnv();
+  await call(post("/api/event", { kind: "search", q: "fasting", results: 3, country: "XX" }, "9.9.9.9"), env);
+  await call(withCf(post("/api/event", { kind: "search", q: "fasting", results: 3 }, "9.9.9.8"), { country: "", region: 5, city: "x".repeat(200) }), env);
+  assert.deepEqual(env.inserts[0].args.slice(-3), [null, null, null]);
+  assert.deepEqual(env.inserts[1].args.slice(-3).slice(0, 2), [null, null]);
+  assert.equal(env.inserts[1].args.at(-1).length, 64);
+});

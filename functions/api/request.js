@@ -1,5 +1,5 @@
 // POST /api/request {text, source}: a topic or source request. No identifier is stored.
-import { validateRequest, readJsonCapped } from "../_lib/validate.js";
+import { validateRequest, readJsonCapped, geoFromRequest } from "../_lib/validate.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
 const limiter = makeLimiter({ capacity: 5, refillPerSec: 1 / 12 });
@@ -14,7 +14,8 @@ export async function onRequest({ request, env }) {
   const v = validateRequest(body.value);
   if (!v.ok) { return json(400, { ok: false, error: v.error }); }
   if (!env.DB) { return json(503, { ok: false, error: "database not configured" }); }
-  const r = v.row;
-  await env.DB.prepare("INSERT INTO requests (ts, text, source, status) VALUES (?, ?, ?, ?)").bind(r.ts, r.text, r.source, r.status).run();
+  const r = v.row, g = geoFromRequest(request);
+  await env.DB.prepare("INSERT INTO requests (ts, text, source, status, country, region, city) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(r.ts, r.text, r.source, r.status, g.country, g.region, g.city).run();
   return json(201, { ok: true });
 }

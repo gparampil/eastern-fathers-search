@@ -81,6 +81,8 @@
     g.appendChild(table("Passages opened, 30 days", [{ key: "passage_id", label: "Passage" }, { key: "n", label: "Opens", num: true }], d.top_opened));
     g.appendChild(table("Filter use, 30 days", [{ key: "filter_type", label: "Filter" }, { key: "filter_value", label: "Value" }, { key: "n", label: "Times", num: true }], d.filter_use));
     g.appendChild(table("Searches per day, 30 days", [{ key: "day", label: "Day" }, { key: "n", label: "Searches", num: true }], d.daily_searches));
+    g.appendChild(table("Searches by country, 30 days", [{ key: "country", label: "Country" }, { key: "n", label: "Searches", num: true }], d.searches_by_country || []));
+    g.appendChild(table("Searches by region and city, 30 days", [{ key: "country", label: "Country" }, { key: "region", label: "Region" }, { key: "city", label: "City" }, { key: "n", label: "Searches", num: true }], d.searches_by_place || []));
     root.appendChild(g);
   }
 

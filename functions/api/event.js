@@ -1,5 +1,5 @@
 // POST /api/event: one analytics event from the browser. No identifier is stored.
-import { validateEvent, readJsonCapped } from "../_lib/validate.js";
+import { validateEvent, readJsonCapped, geoFromRequest } from "../_lib/validate.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
 const limiter = makeLimiter({ capacity: 40, refillPerSec: 0.5 });
@@ -14,8 +14,8 @@ export async function onRequest({ request, env }) {
   const v = validateEvent(body.value);
   if (!v.ok) { return json(400, { ok: false, error: v.error }); }
   if (!env.DB) { return json(503, { ok: false, error: "database not configured" }); }
-  const r = v.row;
-  await env.DB.prepare("INSERT INTO events (ts, kind, q, results, zero, passage_id, filter_type, filter_value, page) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(r.ts, r.kind, r.q, r.results, r.zero, r.passage_id, r.filter_type, r.filter_value, r.page).run();
+  const r = v.row, g = geoFromRequest(request);
+  await env.DB.prepare("INSERT INTO events (ts, kind, q, results, zero, passage_id, filter_type, filter_value, page, country, region, city) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(r.ts, r.kind, r.q, r.results, r.zero, r.passage_id, r.filter_type, r.filter_value, r.page, g.country, g.region, g.city).run();
   return new Response(null, { status: 204 });
 }

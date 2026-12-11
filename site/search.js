@@ -367,7 +367,6 @@
   function current() {
     return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
   }
-  var lastTracked = "", idleTimer = null;
   var semCache = Object.create(null), semFailedAt = Object.create(null), semPending = Object.create(null), runSeq = 0, idIndex = null;
   function canAskSemantic(q) {
     return q.length >= 2 && q.length <= 200 && !(EFS && EFS.isSensitive && EFS.isSensitive(q));
@@ -395,12 +394,12 @@
      keep(fn) runs fn (the late re-render) while keeping scroll position and focus, after() runs after each sync paint. */
   function makePainter(deps) {
     var seq = 0;
-    return function paint() {
-      var s = deps.current(), mine = ++seq, total;
+    return function paint(opts) {
+      var s = deps.current(), mine = ++seq, total, withSemantic = !(opts && opts.semantic === false);
       deps.pending(false);
       total = deps.render(s, deps.cached(s.q) || null);
       if (deps.after) { deps.after(); }
-      if (s.q && !deps.cached(s.q)) {
+      if (withSemantic && s.q && !deps.cached(s.q)) {
         deps.pending(true);
         deps.semanticFor(s.q).then(function (nums) {
           if (mine !== seq) { return; }  /* a newer search owns the page and the note */
@@ -426,22 +425,41 @@
     if (!els.pending) { return; }
     els.pending.textContent = on ? "adding related passages\u2026" : "";
   }
-  var paint = null;
-
-  function run(opts) {
-    opts = opts || {};
-    var s = current();
-    writeState(s, !!opts.push);
-    var total = paint();
-    if (opts.track && s.q && total >= 0) {
-      var key = s.q + "|" + s.topic + "|" + s.author;
-      var q = EFS ? EFS.analyticsText(s.q, EFS.MAX_QUERY) : "";
-      if (key !== lastTracked && q) {
-        lastTracked = key;
-        EFS.trackSearch(s.q, total);
+  var paint = null, flow = null;
+  /* Decides when a search counts. Keyword results may repaint while typing (no semantic call, no event).
+     A search event and the /api/semantic call happen once per settled query: on Enter, on a filter click,
+     on page load with a query, or after the input has been idle `delay` ms, and only if the query/filters
+     differ from the last one recorded. deps: current(), write(state, push), paint(opts) -> count,
+     track(q, total), recordable(q) -> bool, setTimer/clearTimer (injectable for tests), delay. */
+  function makeSearchFlow(deps) {
+    var last = "", timer = null, delay = deps.delay || 1500;
+    var setT = deps.setTimer || function (f, ms) { return setTimeout(f, ms); };
+    var clearT = deps.clearTimer || function (t) { clearTimeout(t); };
+    function cancel() { if (timer !== null) { clearT(timer); timer = null; } }
+    function settle(push) {
+      var s = deps.current();
+      deps.write(s, !!push);
+      var total = deps.paint({ semantic: true });
+      if (s.q && total >= 0 && deps.recordable(s.q)) {
+        var key = s.q + "|" + s.topic + "|" + s.author;
+        if (key !== last) { last = key; deps.track(s.q, total); }
       }
     }
+    return {
+      input: function () {
+        cancel();
+        var s = deps.current();
+        deps.paint({ semantic: false });
+        if (s.q.length >= 3) { timer = setT(function () { timer = null; settle(false); }, delay); }
+      },
+      submit: function () { cancel(); settle(true); },
+      filter: function () { cancel(); settle(true); },
+      load: function () { cancel(); settle(false); },
+      restore: function () { cancel(); deps.paint({ semantic: true }); },
+      cancel: cancel
+    };
   }
+
   function applyState(s) {
     els.q.value = s.q; els.topicSel = s.topic; els.author.value = s.author;
     if (els.author.value !== s.author) { els.author.value = ""; }
@@ -459,7 +477,7 @@
       b.addEventListener("click", function () {
         els.topicSel = els.topicSel === t.id ? "" : t.id;
         if (els.topicSel) { if (EFS) { EFS.trackFilter("topic", t.id); } }
-        run({ push: true });
+        flow.filter();
       });
       li.appendChild(b);
       ul.appendChild(li);
@@ -477,6 +495,11 @@
     els.results.parentNode.insertBefore(els.pending, els.results);
     paint = makePainter({ current: current, render: render, cached: function (q) { return semCache[q]; }, semanticFor: semanticFor,
                           pending: showPending, keep: keepPosition, after: drawTopics });
+    flow = makeSearchFlow({
+      current: current, write: writeState, paint: function (o) { return paint(o); },
+      recordable: function (q) { return !!(EFS && EFS.analyticsText(q, EFS.MAX_QUERY)); },
+      track: function (q, total) { EFS.trackSearch(q, total); }
+    });
     Promise.all([fetch("data/index.json").then(function (r) { return r.json(); }),
                  fetch("data/passages.json").then(function (r) { return r.json(); })])
       .then(function (both) {
@@ -490,16 +513,14 @@
         applyState(readState());
         document.getElementById("search-form").addEventListener("submit", function (e) {
           e.preventDefault();
-          clearTimeout(idleTimer);
-          run({ push: true, track: true });
+          flow.submit();
         });
         els.q.addEventListener("input", function () {
-          clearTimeout(idleTimer);
-          if (els.q.value.trim().length >= 3) { idleTimer = setTimeout(function () { run({ track: true }); }, 1500); }
+          flow.input();
         });
         els.author.addEventListener("change", function () {
           if (els.author.value) { if (EFS) { EFS.trackFilter("author", slug(els.author.value)); } }
-          run({ push: true });
+          flow.filter();
         });
         var rf = document.getElementById("request-form");
         if (rf) {
@@ -509,17 +530,15 @@
           });
         }
         window.addEventListener("popstate", function () {
-          clearTimeout(idleTimer);
           applyState(readState());
-          paint();
+          flow.restore();
         });
-        paint();
-        if (current().q) { lastTracked = current().q + "|" + current().topic + "|" + current().author; }
+        flow.load();
       })
       .catch(function () {
         els.results.textContent = "Could not load the search index. Serve this folder over HTTP (python -m http.server -d site).";
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
-  if (typeof module !== "undefined") { module.exports = { makePainter: makePainter, fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
+  if (typeof module !== "undefined") { module.exports = { makePainter: makePainter, makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
 })();

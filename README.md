@@ -139,7 +139,7 @@ What is recorded (see also `site/privacy.html`):
 
 - `events`: a search (normalised, redacted term, result count, zero-result flag), an opened passage (id), a filter use (topic or author), each with the page path. Searches are sent on Enter or after 1.5 seconds idle on three or more characters, never per keystroke.
 - `requests`: the text from the "Missing a topic or a source?" box (`box`) or the one-click Request button on a zero-result search (`zero-result`), plus a triage status (`new`, `planned`, `done`, `declined`). At most five per page load. The page says "Thanks, request noted." only after a 2xx answer; otherwise "Couldn't send the request." and a pre-filled GitHub issue link (`.github/ISSUE_TEMPLATE/topic-request.yml`, label `topic-request`).
-- Timestamps are UTC, cut to the minute. No IP address, user agent, cookie or other identifier is stored (`migrations/0001_init.sql`).
+- Timestamps are UTC, cut to the minute. Each event and request also records the country, region and city Cloudflare derives from the connection (`migrations/0002_geo.sql`). No IP address, user agent, cookie or other identifier is stored (`migrations/0001_init.sql`).
 
 Redaction: a text containing an @, six or more digits in a row, a phone number written with spaces, dashes or brackets (eight or more digits once separators are removed), or a URL or domain is stored as `[redacted]`. The rule exists three times: `fsearch/redact.py`, `site/analytics.js` (browser, defence in depth) and `functions/_lib/redact.js` (server, the one that counts). `tests/test_redact.py` runs all three on the same samples.
 

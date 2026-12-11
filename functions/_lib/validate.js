@@ -17,6 +17,20 @@ export function minuteStamp(now = new Date()) {
   return now.toISOString().slice(0, 16) + "Z";
 }
 
+const GEO_MAX = 64;
+
+/** Country, region and city from Cloudflare's request.cf, or nulls. Only these three fields are ever read;
+ *  nothing the client sends is used, and no IP, coordinates, postal code, timezone or ASN is kept. */
+export function geoFromRequest(request) {
+  const cf = (request && request.cf) || {};
+  const clean = (v) => {
+    if (typeof v !== "string") { return null; }
+    const t = Array.from(v.replace(/[\u0000-\u001f\u007f]/g, " ").trim()).slice(0, GEO_MAX).join("").trim();
+    return t || null;
+  };
+  return { country: clean(cf.country), region: clean(cf.region), city: clean(cf.city) };
+}
+
 function isPlainObject(o) { return o !== null && typeof o === "object" && !Array.isArray(o); }
 
 export function validateEvent(o, now = new Date()) {

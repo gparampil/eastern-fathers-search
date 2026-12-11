@@ -127,3 +127,93 @@ test("painter: an empty query asks for nothing", () => {
   assert.equal(h.waiting.length, 0);
   assert.deepEqual(h.log, [["pending", false], ["render", "", null]]);
 });
+
+// ---- when a search counts: once per settled query, not per keystroke ----
+const { makeSearchFlow } = require("../../site/search.js");
+
+function flowHarness() {
+  const log = [];
+  const timers = [];
+  let state = { q: "", topic: "", author: "" };
+  const flow = makeSearchFlow({
+    current: () => state,
+    write: () => {},
+    paint: (o) => { log.push(["paint", state.q, o.semantic]); return 4; },
+    recordable: () => true,
+    track: (q, n) => log.push(["event", q, n]),
+    setTimer: (f, ms) => { const t = { f, ms, live: true }; timers.push(t); return t; },
+    clearTimer: (t) => { t.live = false; },
+    delay: 1500
+  });
+  const type = (q) => { state = { ...state, q }; flow.input(); };
+  const fire = () => { for (const t of timers) { if (t.live) { t.live = false; t.f(); } } };
+  const events = () => log.filter((e) => e[0] === "event");
+  const semantic = () => log.filter((e) => e[0] === "paint" && e[2] === true);
+  return { flow, log, type, fire, events, semantic, timers, set: (s) => { state = { ...state, ...s }; } };
+}
+
+test("flow: typing sends no event and makes no semantic call, though results repaint live", () => {
+  const h = flowHarness();
+  ["inerrancy", "inerrancy of", "inerrancy of the bible"].forEach(h.type);
+  assert.equal(h.events().length, 0);
+  assert.equal(h.semantic().length, 0);
+  assert.equal(h.log.filter((e) => e[0] === "paint").length, 3);
+  assert.equal(h.timers.filter((t) => t.live).length, 1, "only the last idle timer is armed");
+  assert.equal(h.timers[0].ms, 1500);
+});
+
+test("flow: one event and one semantic call after the input settles, none repeated for the same query", () => {
+  const h = flowHarness();
+  ["inerrancy", "inerrancy of the bible"].forEach(h.type);
+  h.fire();
+  assert.deepEqual(h.events(), [["event", "inerrancy of the bible", 4]]);
+  assert.equal(h.semantic().length, 1);
+  h.type("inerrancy of the bible"); h.fire();
+  assert.equal(h.events().length, 1, "same query is not recorded twice");
+  h.type("fasting"); h.fire();
+  assert.equal(h.events().length, 2);
+});
+
+test("flow: Enter sends at once and the trailing idle timer adds no duplicate", () => {
+  const h = flowHarness();
+  h.type("baptism");
+  h.flow.submit();
+  assert.equal(h.events().length, 1);
+  assert.equal(h.semantic().length, 1);
+  assert.equal(h.timers.filter((t) => t.live).length, 0, "timer cancelled");
+  h.fire();
+  assert.equal(h.events().length, 1);
+  assert.equal(h.semantic().length, 1);
+});
+
+test("flow: short input arms no timer; a filter click and page load count a search", () => {
+  const h = flowHarness();
+  h.type("ab");
+  assert.equal(h.timers.length, 0);
+  h.set({ q: "fasting" });
+  h.flow.load();
+  assert.equal(h.events().length, 1);
+  h.set({ topic: "repentance" });
+  h.flow.filter();
+  assert.equal(h.events().length, 2, "a changed filter is a new search");
+  h.flow.filter();
+  assert.equal(h.events().length, 2);
+  h.set({ q: "", topic: "" });
+  h.flow.filter();
+  assert.equal(h.events().length, 2, "no query, no search event");
+});
+
+test("flow: back/forward repaints with semantic but sends no event", () => {
+  const h = flowHarness();
+  h.set({ q: "prayer" });
+  h.flow.restore();
+  assert.equal(h.events().length, 0);
+  assert.equal(h.semantic().length, 1);
+});
+
+test("painter: paint({semantic:false}) makes no semantic call and clears the note", () => {
+  const h = harness();
+  h.painter({ semantic: false });
+  assert.equal(h.waiting.length, 0);
+  assert.deepEqual(h.log, [["pending", false], ["render", "fasting", null]]);
+});
