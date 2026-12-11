@@ -24,6 +24,11 @@ EXCLUDED_AUTHORS = {name: EXCLUSION_REASON for name in [
 ]}
 # Further Latin writers found in the volumes (added by the splitter run, for the owner to confirm).
 EXCLUDED_AUTHORS.update({
+    "Anonymous Latin (Scillitan Martyrs)": EXCLUSION_REASON + ": Latin martyr acts from Carthage (ANF 9)",
+    "Venantius Fortunatus": EXCLUSION_REASON + ": Latin poet, Poem on Easter (ANF 7)",
+    "Victorinus of Pettau": EXCLUSION_REASON + ": Latin commentator, Creation of the World and Commentary on the Apocalypse (ANF 7)",
+    "Pontius the Deacon": EXCLUSION_REASON + ": Life and Passion of Cyprian, written in Latin (ANF 5)",
+    "Anonymous Latin appendix (Cyprianic controversy)": EXCLUSION_REASON + ": Roman and Carthaginian council records, an anonymous treatise against Novatian and an anonymous treatise on re-baptism, all Latin (ANF 5 appendix)",
     "Constantine the Great": EXCLUSION_REASON + ": Oration to the Assembly of the Saints, written in Latin and translated into Greek by Eusebius's court translators",
 })
 
@@ -498,3 +503,179 @@ PROFILES["npnf2-03-theodoret-jerome-gennadius-rufinus"] = {
     ],
 }
 STATUS["npnf2-03-theodoret-jerome-gennadius-rufinus"] = ("usable with issues", "Only Theodoret is kept: the Ecclesiastical History by book and chapter, the Dialogues (Eranistes) by dialogue, and the Letters by number. Jerome, Gennadius and Rufinus are split and then dropped by the author filter (counts in data/excluded-authors.yaml). Prolegomena, the editors' tables and indexes are left out. Boundaries between the dropped Latin works are approximate; they affect only the dropped counts.")
+
+
+_ANF_TITLE = (r"^(The (First |Second |Third )?(Epistle|Martyrdom|Letter|Shepherd|Apology|Passion|Acts|Book|Treatise|"
+              r"Didache|Teaching|Constitutions|Oration|Address|Banquet|Dialogue|Discourse|Divine|Writings|Fragments|"
+              r"Encyclical|Recognitions|Homilies|Pastor|Vision|Testament|Instructions|Octavius|Life|Symposium)\b.*"
+              r"|Fragments .*|Justin.s .*|Dialogue of .*|Against Heresies: Book [IVX]+|The Writings .*"
+              r"|Ante-Nicene .*|On the .*|Of the .*|Concerning .*|A Treatise .*|Oration .*|Address .*|Exhortation .*"
+              r"|Treatise .*|Clement.s .*|Origen.s .*|Commentary .*)$")
+
+
+def _anf(short, start, authors, **extra):
+    prof = {
+        "short": short, "style": "pdf", "author": authors[0][1], "author_short": authors[0][2],
+        "author_ranges": authors, "auto_rules": False, "implicit_first_section": "auto",
+        "skip_markers": [r"^Introductory Notes?\b", r"^Elucidations?\.?$", r"^Introductory Notice\b"],
+        "resume_on_unit": True, "start_line": start, "works": [], "anchors": [],
+        "dynamic_works": {"title_re": _ANF_TITLE, "mode": "chaptitle"},
+        "end_re": [r"^Indexes?$"],
+    }
+    prof.update(extra)
+    return prof
+
+
+PROFILES["anf-01-apostolic-fathers-justin-irenaeus"] = _anf(
+    "anf-01", 2630,
+    [(0, "Clement of Rome", "Clement of Rome"), (3916, "Mathetes (Epistle to Diognetus)", "Mathetes"),
+     (4331, "Polycarp of Smyrna", "Polycarp"), (5057, "Ignatius of Antioch", "Ignatius"),
+     (9637, "Barnabas", "Barnabas"), (10543, "Papias of Hierapolis", "Papias"),
+     (10774, "Justin Martyr", "Justin Martyr"), (21300, "Irenaeus of Lyons", "Irenaeus")])
+S=None
+
+PROFILES["anf-02-second-century-fathers"] = {
+    "short": "anf-02", "style": "pdf", "author": "Clement of Alexandria", "author_short": "Clement of Alexandria",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 1179,
+    "skip_markers": [r"^Elucidations?\.?$"], "resume_on_unit": True,
+    "works": [
+        ("herm", "The Pastor of Hermas", "pastor-of-hermas", "Section", "generic"),
+        ("tat", "Address to the Greeks", "address-to-the-greeks", "Section", "generic"),
+        ("theo", "To Autolycus", "to-autolycus", "Section", "generic"),
+        ("ath", "A Plea for the Christians", "plea-for-the-christians", "Section", "generic"),
+        ("res", "On the Resurrection of the Dead", "resurrection-of-the-dead", "Section", "generic"),
+        ("exh", "Exhortation to the Heathen", "exhortation-to-the-heathen", "Section", "generic"),
+        ("ped", "The Instructor", "the-instructor", "Section", "generic"),
+        ("str", "The Stromata", "the-stromata", "Section", "generic"),
+        ("rich", "Who is the Rich Man that shall be Saved?", "rich-man", "Section", "generic"),
+    ],
+    "author_overrides": {
+        "herm": ("Hermas", "Hermas"), "tat": ("Tatian", "Tatian"), "theo": ("Theophilus of Antioch", "Theophilus"),
+        "ath": ("Athenagoras", "Athenagoras"), "res": ("Athenagoras", "Athenagoras")},
+    "anchors": [
+        ("work", 1450, "Book First", "herm"),
+        ("skip", 4239, "Elucidations.", None),
+        ("work", 4499, "Address of Tatian", "tat"),
+        ("skip", 5637, "Fragments.", None),
+        ("work", 5796, "Book I.", "theo"),
+        ("skip", 8177, "Introductory Note", None),
+        ("work", 8308, "A Plea For the Christians", "ath"),
+        ("work", 9656, "The Treatise of Athenagoras", "res"),
+        ("skip", 10616, "Clement of Alexandria", None),
+        ("work", 10887, "Exhortation to the Heathen", "exh"),
+        ("work", 13424, "Book I", "ped"),
+        ("work", 19425, "Book I", "str"),
+        ("skip", 37587, "Fragments of Clemens", None),
+        ("work", 38588, "Who is the Rich Man", "rich"),
+        ("skip", 39491, "Elucidations", None),
+    ],
+}
+STATUS["anf-02-second-century-fathers"] = ("usable with issues", "Hermas, Tatian, Theophilus, Athenagoras (Plea and Resurrection) and Clement of Alexandria (Exhortation, Instructor, Stromata, Rich Man). In this scan the chapter headings survive only as running page footers, so most works cite by paragraph within the book, not by chapter; the Instructor and Stromata cite Book and paragraph. Introductory notes, elucidations, fragments and indexes are left out.")
+STATUS["anf-01-apostolic-fathers-justin-irenaeus"] = ("good", "Clement of Rome, Mathetes, Polycarp, Ignatius (long recension and spurious epistles), Barnabas, Papias, Justin Martyr and Irenaeus, cited by chapter. Works were found by title line; the Smyrna Encyclical on Polycarp's martyrdom sits under Polycarp. Irenaeus is Greek but survives mostly in Latin; kept, flagged for the owner. Introductory notes, elucidations and indexes are left out.")
+
+
+PROFILES["anf-04-third-century-fathers-origen"] = {
+    "short": "anf-04", "style": "pdf", "author": "Origen", "author_short": "Origen",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 2512,
+    "skip_markers": [r"^Preface of Rufinus", r"^Prologue of Rufinus", r"^Elucidations?\.?$"], "resume_on_unit": True,
+    "prefix_kinds": ("book",), "prefix_apply": ("chapter",),
+    "works": [
+        ("tert", "Tertullian, Part Fourth", "tertullian", "Chapter", "chaptitle"),
+        ("mf", "Octavius", "octavius", "Section", "generic"),
+        ("com", "Instructions of Commodianus", "commodianus", "Section", "generic"),
+        ("dp", "De Principiis", "de-principiis", "Chapter", "chaptitle"),
+        ("af", "Letter of Africanus to Origen", "africanus-to-origen", "Section", "generic"),
+        ("oaf", "Letter to Africanus", "letter-to-africanus", "Section", "generic"),
+        ("ogr", "Letter to Gregory", "letter-to-gregory", "Section", "generic"),
+        ("cel", "Against Celsus", "against-celsus", "Chapter", "generic"),
+    ],
+    "author_overrides": {"tert": ("Tertullian", "Tertullian"), "mf": ("Minucius Felix", "Minucius Felix"),
+                         "com": ("Commodian", "Commodian"), "af": ("Julius Africanus", "Africanus")},
+    "anchors": [
+        ("work", 2521, "On the Pallium", "tert"),
+        ("skip", 13934, "Minucius Felix.", None),
+        ("work", 14048, "The Octavius of Minucius Felix", "mf"),
+        ("skip", 15814, "Commodianus.", None),
+        ("work", 15823, "Instructions of Commodianus", "com"),
+        ("skip", 17232, "Origen.", None),
+        ("work", 18179, "Book I.", "dp"),
+        ("work", 27306, "A Letter to Origen from Africanus", "af"),
+        ("work", 27352, "A Letter from Origen to Africanus", "oaf"),
+        ("work", 27812, "A Letter from Origen to Gregory", "ogr"),
+        ("skip", 27896, "Elucidation.", None),
+        ("work", 27912, "Book I.", "cel"),
+        ("skip", 47327, "Indexes", None),
+    ],
+}
+STATUS["anf-04-third-century-fathers-origen"] = ("usable with issues", "Only Origen and Julius Africanus are kept (De Principiis, which survives chiefly in Rufinus's Latin and is kept as Origen's Greek author work, the letters to and from Africanus and Gregory, and Against Celsus). Tertullian, Minucius Felix and Commodian are split and dropped by the author filter. The Rufinus preface, notes, elucidations and indexes are left out. The Greek fragments in De Principiis (Jerome's translations) stay under Origen. The dropped Tertullian count is approximate (editor's elucidations break the run).")
+
+
+PROFILES["anf-05-hippolytus-cyprian-caius-novatian"] = {
+    "short": "anf-05", "style": "pdf", "author": "Hippolytus of Rome", "author_short": "Hippolytus",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 2437,
+    "skip_markers": [r"^Elucidations?\.?$"], "resume_on_unit": True,
+    "prefix_kinds": ("book",), "prefix_apply": ("chapter",),
+    "works": [
+        ("ref", "Refutation of All Heresies", "refutation-of-all-heresies", "Chapter", "chaptitle"),
+        ("ext", "Extant Works and Fragments", "extant-works", "Section", "generic"),
+        ("app", "Appendix to the Works of Hippolytus", "appendix-works", "Section", "generic"),
+        ("pon", "Life and Passion of Cyprian", "life-of-cyprian", "Section", "generic"),
+        ("cyp", "Epistles and Treatises of Cyprian", "cyprian", "Section", "generic"),
+        ("cai", "Fragments of Caius", "caius-fragments", "Section", "generic"),
+        ("nov", "Works of Novatian", "novatian", "Section", "generic"),
+        ("anon", "Appendix: councils and anonymous treatises", "cyprianic-appendix", "Section", "generic"),
+    ],
+    "author_overrides": {
+        "pon": ("Pontius the Deacon", "Pontius"), "cyp": ("Cyprian", "Cyprian"), "cai": ("Caius of Rome", "Caius"),
+        "nov": ("Novatian", "Novatian"),
+        "anon": ("Anonymous Latin appendix (Cyprianic controversy)", "Anonymous (Latin)")},
+    "anchors": [
+        ("work", 2440, "Book I.", "ref"),
+        ("skip", 12004, "Elucidations.", None),
+        ("work", 12450, "Part I.", "ext"),
+        ("work", 17778, "Appendix to the Works", "app"),
+        ("skip", 19054, "Elucidations.", None),
+        ("work", 19301, "The Life and Passion", "pon"),
+        ("work", 19814, "The Epistles of Cyprian", "cyp"),
+        ("skip", 41384, "Caius.", None),
+        ("work", 41472, "Fragments of Caius", "cai"),
+        ("skip", 41658, "Elucidations.", None),
+        ("work", 41776, "Novatian composed many works", "nov"),
+        ("work", 44436, "Appendix.", "anon"),
+        ("skip", 45731, "Indexes", None),
+    ],
+}
+STATUS["anf-05-hippolytus-cyprian-caius-novatian"] = ("usable with issues", "Hippolytus (Refutation of All Heresies by book and chapter, the extant exegetical and dogmatic works, and the appendix of works attributed to him) and the Caius fragments, including the Muratorian canon text, are kept. Cyprian, Novatian, Pontius' Life of Cyprian and the anonymous Latin appendix are split and dropped. The editors' notes and elucidations are left out. The appendix to Hippolytus holds writings only attributed to him; kept under his name for the owner to review.")
+
+
+PROFILES["anf-06-gregory-thaumaturgus-dionysius-africanus-methodius"] = {
+    "short": "anf-06", "style": "pdf", "author": "Gregory Thaumaturgus", "author_short": "Gregory Thaumaturgus",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 2344,
+    "skip_markers": [], "prefix_kinds": ("book",), "prefix_apply": ("chapter",),
+    "works": [('decl', 'Declaration of Faith', 'declaration-of-faith', 'Section', 'generic'), ('meta', 'Metaphrase of Ecclesiastes', 'metaphrase-of-ecclesiastes', 'Section', 'generic'), ('canon', 'Canonical Epistle', 'canonical-epistle', 'Section', 'generic'), ('pan', 'Oration and Panegyric to Origen', 'oration-and-panegyric-to-origen', 'Section', 'generic'), ('sect', 'Sectional Confession of Faith', 'sectional-confession-of-faith', 'Section', 'generic'), ('trin', 'On the Trinity', 'on-the-trinity', 'Section', 'generic'), ('twelve', 'Twelve Topics on the Faith', 'twelve-topics-on-the-faith', 'Section', 'generic'), ('soul', 'On the Soul', 'on-the-soul', 'Section', 'generic'), ('hom', 'Four Homilies', 'four-homilies', 'Section', 'generic'), ('saints', 'On All the Saints', 'on-all-the-saints', 'Section', 'generic'), ('matt', 'On the Gospel According to Matthew', 'on-the-gospel-according-to-matthew', 'Section', 'generic'), ('dion', 'Writings of Dionysius of Alexandria', 'writings-of-dionysius-of-alexandria', 'Section', 'generic'), ('dion2', 'Exegetical Fragments of Dionysius', 'exegetical-fragments-of-dionysius', 'Section', 'generic'), ('afr', 'Writings of Julius Africanus', 'writings-of-julius-africanus', 'Section', 'generic'), ('ana', 'Anatolius and Minor Writers', 'anatolius-and-minor-writers', 'Section', 'generic'), ('arch', 'Acts of the Disputation with Manes (Archelaus)', 'acts-of-the-disputation-with-manes-archelaus', 'Section', 'generic'), ('alex', 'Alexander of Lycopolis, Against the Manichaeans', 'alexander-of-lycopolis-against-the-manichaeans', 'Section', 'generic'), ('peter', 'Peter of Alexandria', 'peter-of-alexandria', 'Section', 'generic'), ('alexa', 'Alexander of Alexandria', 'alexander-of-alexandria', 'Section', 'generic'), ('meth', 'Banquet of the Ten Virgins', 'methodius-banquet-of-the-ten-virgins', 'Section', 'generic'), ('free', 'Concerning Free-Will', 'methodius-concerning-free-will', 'Section', 'generic'), ('res2', 'Second Discourse on the Resurrection', 'methodius-resurrection', 'Section', 'generic'), ('oraSA', 'Oration Concerning Simeon and Anna', 'methodius-simeon-anna', 'Section', 'generic'), ('frag', 'Fragments', 'methodius-fragments', 'Section', 'generic'), ('frag2', 'Fragments on the Cross and Passion', 'methodius-cross-fragments', 'Section', 'generic'), ('arn', 'Seven Books Against the Heathen', 'seven-books-against-the-heathen', 'Section', 'generic')],
+    "author_overrides": {'decl': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'meta': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'canon': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'pan': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'sect': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'trin': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'twelve': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'soul': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'hom': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'saints': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'matt': ('Gregory Thaumaturgus', 'Gregory Thaumaturgus'), 'dion': ('Dionysius of Alexandria', 'Dionysius of Alexandria'), 'dion2': ('Dionysius of Alexandria', 'Dionysius of Alexandria'), 'afr': ('Julius Africanus', 'Africanus'), 'ana': ('Anatolius and minor writers', 'Anatolius and others'), 'arch': ('Archelaus', 'Archelaus'), 'alex': ('Alexander of Lycopolis', 'Alexander of Lycopolis'), 'peter': ('Peter of Alexandria', 'Peter of Alexandria'), 'alexa': ('Alexander of Alexandria', 'Alexander of Alexandria'), 'meth': ('Methodius of Olympus', 'Methodius'), 'free': ('Methodius of Olympus', 'Methodius'), 'frag': ('Methodius of Olympus', 'Methodius'), 'frag2': ('Methodius of Olympus', 'Methodius'), 'res2': ('Methodius of Olympus', 'Methodius'), 'oraSA': ('Methodius of Olympus', 'Methodius'), 'arn': ('Arnobius', 'Arnobius')},
+    "anchors": [('work', 2565, 'A Declaration of Faith', 'decl'), ('skip', 2593, 'Elucidation.', None), ('work', 2622, 'A Metaphrase', 'meta'), ('work', 3218, 'Canonical Epistle', 'canon'), ('skip', 3392, 'Elucidations.', None), ('work', 3424, 'The Oration and Panegyric', 'pan'), ('skip', 4633, 'Elucidations.', None), ('work', 4673, 'A Sectional Confession', 'sect'), ('skip', 5186, 'Elucidations.', None), ('work', 5212, 'On the Trinity', 'trin'), ('skip', 5297, 'Elucidation.', None), ('work', 5313, 'Twelve Topics', 'twelve'), ('skip', 5552, 'Elucidations.', None), ('work', 5579, 'On the Subject of the Soul', 'soul'), ('skip', 5776, 'Elucidations.', None), ('work', 5805, 'Four Homilies', 'hom'), ('skip', 6696, 'Elucidations.', None), ('work', 6709, 'On All the Saints', 'saints'), ('skip', 6790, 'Elucidations.', None), ('work', 6810, 'On the Gospel According to Matthew', 'matt'), ('work', 6833, 'Dionysius.', 'dion'), ('skip', 8868, 'Elucidations.', None), ('work', 8884, 'Exegetical Fragments', 'dion2'), ('work', 9566, 'Julius Africanus.', 'afr'), ('skip', 10666, 'Elucidations.', None), ('work', 10714, 'Anatolius and Minor', 'ana'), ('skip', 12434, 'Elucidations.', None), ('work', 12465, 'Introductory Notice', 'arch'), ('skip', 16250, 'Elucidations.', None), ('work', 16327, 'Alexander.', 'alex'), ('work', 17289, 'Peter.', 'peter'), ('work', 19177, 'Alexander.', 'alexa'), ('skip', 20124, 'Elucidations.', None), ('work', 20193, 'Methodius.', 'meth'), ('skip', 23546, 'Elucidations.', None), ('work', 23593, 'Concerning Free-Will', 'free'), ('work', 24461, 'The Second Discourse on the Resurrection', 'res2'), ('work', 25033, 'Fragments.', 'frag'), ('work', 25327, 'Oration Concerning Simeon and Anna', 'oraSA'), ('skip', 26276, 'Elucidations.', None), ('work', 26292, 'Three Fragments', 'frag2'), ('skip', 26573, 'Arnobius.', None), ('work', 26915, 'The Seven Books of Arnobius', 'arn'), ('skip', 35637, 'Indexes', None)],
+}
+STATUS["anf-06-gregory-thaumaturgus-dionysius-africanus-methodius"] = ("usable with issues", "Gregory Thaumaturgus, Dionysius of Alexandria, Julius Africanus, Anatolius and the minor writers, Archelaus, Alexander of Lycopolis, Peter and Alexander of Alexandria, and Methodius are kept; Arnobius (Latin) is split and dropped. Works are cited by paragraph, with book or discourse numbers where the scan prints them. Editors' elucidations between works are cut, but the short introductory notices that open some of the later authors (Anatolius onward) are not stripped and may sit at the head of those blocks. The Anatolius block lumps several minor writers under one label. The Archelaus Acts survive chiefly in Latin; kept as a Greek or Syriac-origin work, flagged for the owner.")
+
+
+PROFILES["anf-07-apostolic-constitutions-didache"] = {
+    "short": "anf-07", "style": "pdf", "author": "Anonymous (Apostolic Constitutions)", "author_short": "Anonymous",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 1339,
+    "skip_markers": [], 
+    "works": [('lac', 'Lactantius (Divine Institutes, treatises, poems)', 'lactantius-divine-institutes-treatises-poems', 'Section', 'generic'), ('ven', 'Poem on Easter (Venantius Fortunatus)', 'poem-on-easter-venantius-fortunatus', 'Section', 'generic'), ('ast', 'Extant Writings of Asterius Urbanus', 'extant-writings-of-asterius-urbanus', 'Section', 'generic'), ('vic', 'Victorinus of Pettau (Creation, Commentary on the Apocalypse)', 'victorinus-of-pettau-creation-commentary-on-the-ap', 'Section', 'generic'), ('did', 'Teaching of the Twelve Apostles (Didache)', 'teaching-of-the-twelve-apostles-didache', 'Section', 'generic'), ('ac', 'Constitutions of the Holy Apostles', 'constitutions-of-the-holy-apostles', 'Section', 'generic'), ('clem2', 'Second Epistle of Clement (An Ancient Homily)', 'second-epistle-of-clement-an-ancient-homily', 'Section', 'generic'), ('lit', 'Early Liturgies (Clementine liturgy)', 'early-liturgies-clementine-liturgy', 'Section', 'generic')],
+    "author_overrides": {'lac': ('Lactantius', 'Lactantius'), 'ven': ('Venantius Fortunatus', 'Venantius'), 'ast': ('Asterius Urbanus', 'Asterius Urbanus'), 'vic': ('Victorinus of Pettau', 'Victorinus'), 'did': ('Anonymous (Didache)', 'Didache'), 'ac': ('Anonymous (Apostolic Constitutions)', 'Apostolic Constitutions'), 'clem2': ('Clement of Rome', 'Clement of Rome'), 'lit': ('Anonymous (Early Liturgies)', 'Early Liturgies')},
+    "anchors": [('work', 1339, 'Lactantius.', 'lac'), ('skip', 23300, 'General Note.', None), ('work', 23316, 'Venantius', 'ven'), ('work', 23448, 'Apollonius, and Rhodon.', 'ast'), ('skip', 23606, 'Elucidation.', None), ('work', 23633, 'VICTORINUS', 'vic'), ('skip', 24958, 'GENERAL NOTES BY THE AMERICAN EDITOR', None), ('skip', 25072, 'Dionysius.', None), ('work', 25488, 'Teaching', 'did'), ('skip', 25947, 'Elucidations.', None), ('skip', 25994, 'Introductory Notice', None), ('work', 26167, 'Book I.', 'ac'), ('skip', 33270, 'Elucidations.', None), ('work', 33375, 'AN ANCIENT HOMILY', 'clem2'), ('skip', 33924, 'The Nicene Creed.', None), ('skip', 33968, 'Early Liturgies.', None), ('work', 34177, 'Apostolical Constitutions.', 'lit'), ('skip', 36902, 'Indexes', None)],
+}
+STATUS["anf-07-apostolic-constitutions-didache"] = ("usable with issues", "Kept: the Didache, the Constitutions of the Holy Apostles (eight books), the Second Epistle of Clement, the early liturgies and the Asterius Urbanus fragments. Lactantius, Venantius Fortunatus and Victorinus of Pettau are split and dropped as Latin West writers. The Dionysius of Rome section is left out because its single Greek fragment is buried in editorial matter (the editor also prints the Latin Athanasian Creed there); the owner may want that fragment added by hand. Introductory notices of the Didache and the liturgies are not fully stripped, and the Asterius block starts at the editor's last note.")
+
+
+PROFILES["anf-09-origen-commentaries-and-recent-discoveries"] = {
+    "short": "anf-09", "style": "pdf", "author": "Origen", "author_short": "Origen",
+    "auto_rules": False, "implicit_first_section": "auto", "start_line": 12139,
+    "skip_markers": [], "unit_alias": {r"^Fragments of the Fourth Book": ("book", 4, "Book 4")}, "footer_units": r"^Book [IVXL]+\.?$", 
+    "works": [('ar1', 'Apology of Aristides (first version)', 'apology-of-aristides-first-version', 'Section', 'generic'), ('ar2', 'Apology of Aristides (second version)', 'apology-of-aristides-second-version', 'Section', 'generic'), ('scil', 'Passion of the Scillitan Martyrs', 'passion-of-the-scillitan-martyrs', 'Section', 'generic'), ('john', 'Commentary on the Gospel of John', 'commentary-on-the-gospel-of-john', 'Chapter', 'generic'), ('matt', 'Commentary on the Gospel of Matthew', 'commentary-on-the-gospel-of-matthew', 'Chapter', 'generic')],
+    "author_overrides": {'ar1': ('Aristides of Athens', 'Aristides'), 'ar2': ('Aristides of Athens', 'Aristides'), 'scil': ('Anonymous Latin (Scillitan Martyrs)', 'Scillitan Martyrs'), 'john': ('Origen', 'Origen'), 'matt': ('Origen', 'Origen')},
+    "anchors": [('skip', 12139, 'Introductory Notice to 1st Clement.', None), ('work', 14135, 'I.  I, O King in the providence', 'ar1'), ('work', 14472, 'The Apology of Aristides', 'ar2'), ('skip', 14989, 'The Apology of Aristides the Philosopher is finished.', None), ('work', 14995, 'The Passion of the Scillitan', 'scil'), ('skip', 15094, 'Origen', None), ('work', 15456, 'Book I.', 'john'), ('skip', 22685, 'Origen', None), ('work', 22794, 'Book X.', 'matt'), ('skip', 29200, 'Indexes', None)],
+}
+STATUS["anf-09-origen-commentaries-and-recent-discoveries"] = ("usable with issues", "Kept: Origen's Commentary on John and on Matthew (the books translated in this volume) and the Apology of Aristides in its two printed versions (labelled first and second; the volume prints the Syriac and Greek forms). Left out as not patristic writing by named Eastern fathers: the Diatessaron, Gospel of Peter, the apocalypses of Peter, Paul, the Virgin and Sedrach, the Testament of Abraham, the Acts of Xanthippe and Polyxena, the Narrative of Zosimus and the Syriac epistles of Clement. The Passion of the Scillitan Martyrs is Latin and is split and dropped. Matthew starts at Book X; the volume's earlier Matthew material is an introduction.")

@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+from bisect import bisect_right
 import sys
 
 from . import ROOT, utf8_stdout
@@ -93,6 +94,46 @@ def strip_pdf_furniture(lines):
             drop.add(j)
             drop.add(k)
     return [(i + 1, ln) for i, ln in enumerate(lines) if i not in drop]
+
+
+def add_footer_headings(lines, cleaned, markers, pattern):
+    """Some PDF dumps print a heading (Book VI.) only as the running footer of its page.
+
+    Where a footer title matching `pattern` first appears and no heading line with
+    the same start sits in the page body, insert it at the start of that page.
+    """
+    rx = re.compile(pattern)
+    inserts, last = [], None
+    prev = 0  # line number (1-based) of the previous page marker; 0 = file start
+    body_by_page = {}
+    for n, t in cleaned:
+        body_by_page.setdefault(bisect_right(markers, n), []).append(t.strip())
+    for pi, mk in enumerate(markers):
+        k = mk - 2
+        while k >= 0 and not lines[k].strip():
+            k -= 1
+        title = None
+        if k >= 0:
+            if BARE_NUM.match(lines[k].strip()):
+                pass
+            else:
+                j = k - 1
+                while j >= 0 and not lines[j].strip():
+                    j -= 1
+                if j >= 0 and BARE_NUM.match(lines[j].strip()) and len(lines[k].strip()) < 90:
+                    title = lines[k].strip()
+        if title and rx.match(title) and title != last:
+            body = body_by_page.get(pi, [])
+            if not any(b == title or (len(title) > 20 and b.startswith(title[:20])) for b in body):
+                inserts.append((prev, title))
+        if title and rx.match(title):
+            last = title
+        prev = mk
+    if not inserts:
+        return cleaned
+    out = list(cleaned) + inserts
+    out.sort(key=lambda x: (x[0], 0 if x in inserts else 1))
+    return out
 
 
 def is_title_like(s):
@@ -249,10 +290,27 @@ def segment(cleaned, profile, volume, markers=()):
     prefix = None
     soft = False  # a skip from a marker pattern ends at the next unit heading
     start_line = profile.get("start_line", 0)
+    dyn = profile.get("dynamic_works")
+    title_rx = re.compile(dyn["title_re"]) if dyn else None
+    last_title, seen_titles, cur_line = None, {}, [0]
+
+    def new_dynamic_work():
+        title = last_title or "Text"
+        seen_titles[title] = seen_titles.get(title, 0) + 1
+        if seen_titles[title] > 1:
+            title = "%s (text %d)" % (title, seen_titles[title])
+        w = {"key": title, "title": title, "slug": slugify(title)[:60], "unit_kind": "Chapter",
+             "mode": dyn.get("mode", "chaptitle"), "units": [], "start": cur_line[0]}
+        works.append(w)
+        return w
+
     for n, t in cleaned:
         s = t.strip()
         if n < start_line:
             continue
+        cur_line[0] = n
+        if title_rx and s and len(s) < 130 and title_rx.match(s):
+            last_title = s
         ev = events.get(n)
         if ev:
             if ev[0] == "skip":
@@ -263,7 +321,7 @@ def segment(cleaned, profile, volume, markers=()):
             info = work_info(profile, ev[1])
             cur_work = {"key": ev[1], "title": info[1], "slug": info[2],
                         "unit_kind": info[3] if len(info) > 3 else None,
-                        "mode": info[4] if len(info) > 4 else "generic", "units": []}
+                        "mode": info[4] if len(info) > 4 else "generic", "units": [], "start": n}
             works.append(cur_work)
             cur_unit, skipping, intro_skip, prefix = None, False, False, None
             if n in consumed:
@@ -287,6 +345,11 @@ def segment(cleaned, profile, volume, markers=()):
                             "mode": info[4] if len(info) > 4 else "generic", "units": []}
                 works.append(cur_work)
                 cur_unit, skipping, intro_skip = None, False, False
+        if dyn and cur_work is None and s and not RULE.match(s):
+            u0 = unit_from_line(s, dyn.get("mode", "chaptitle"), "Chapter")
+            if u0 and u0.number == 1 and u0.kind not in profile.get("prefix_kinds", ()):
+                cur_work = new_dynamic_work()
+                cur_unit, skipping, prefix = None, False, None
         if skipping or cur_work is None:
             continue
         if re.match(r"^translated (with introduction,? and notes )?by$", s) and cur_unit is not None:
@@ -336,6 +399,11 @@ def segment(cleaned, profile, volume, markers=()):
             if unit and prefix and unit.kind in profile.get("prefix_apply", ("section",)):
                 unit.label = "%s, %s" % (prefix[0], unit.label)
                 unit.slug = "%s-%s" % (prefix[1], unit.slug)
+        if unit and dyn and unit.number == 1 and unit.kind not in profile.get("prefix_kinds", ()) \
+                and cur_work["units"] and (cur_unit is None or (cur_unit.number or 0) > 1):
+            # numbering starts over: the next text of the volume begins here
+            cur_work = new_dynamic_work()
+            prefix = None
         if unit:
             cur_unit = unit
             cur_work["units"].append(unit)
@@ -551,6 +619,8 @@ def split_volume(source_dir, slug):
     markers = [i + 1 for i, ln in enumerate(lines) if MARKER.match(ln.strip())]
     if profile["style"] == "pdf":
         cleaned = strip_pdf_furniture(lines)
+        if profile.get("footer_units"):
+            cleaned = add_footer_headings(lines, cleaned, markers, profile["footer_units"])
     else:
         cleaned = [(i + 1, ln) for i, ln in enumerate(lines)]
     works = segment(cleaned, profile, slug, markers)
@@ -558,6 +628,9 @@ def split_volume(source_dir, slug):
     seen_ids = set()
     for w in works:
         author, author_short = profile["author"], profile["author_short"]
+        for first_line, a_name, a_short in profile.get("author_ranges", []):
+            if w.get("start", 0) >= first_line:
+                author, author_short = a_name, a_short
         ov = profile.get("author_overrides", {}).get(w["key"])
         if ov:
             author, author_short = ov
