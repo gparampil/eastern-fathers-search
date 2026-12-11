@@ -11,6 +11,6 @@ ACCESS_AUD = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "efs"
-# Placeholder: replace with the real id printed by `wrangler d1 create efs` (README, step 3).
-database_id = "LOCAL-ONLY-REPLACE-ON-SETUP"
+# The efs D1 database (Cloudflare region APAC).
+database_id = "5ca5590b-0cd0-4f07-ae33-1b01f7818566"
 migrations_dir = "migrations"

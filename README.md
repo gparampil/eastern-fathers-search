@@ -141,14 +141,14 @@ npm run dev                        # wrangler pages dev site --port 8811; run `p
 node --test                        # JavaScript unit tests, no dependencies
 ```
 
-`wrangler.toml` carries a placeholder `database_id` (`LOCAL-ONLY-REPLACE-ON-SETUP`) that works for local development only. `/admin` answers 503 locally because the Access variables are empty.
+`wrangler.toml` carries the `database_id` of the real `efs` D1 database. `/admin` answers 503 locally because the Access variables are empty.
 
 ## One-time Cloudflare setup (owner)
 
-Nothing here has been done yet; the repository is local only.
+Steps 1 to 3 are done; the repository is private until launch.
 
 1. Create the empty GitHub repository `gparampil/eastern-fathers-search` and push this one to it.
-2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing `LOCAL-ONLY-REPLACE-ON-SETUP`. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has a real id.
+2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing the existing value. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has the real id.
 3. Apply the schema to the real database: `npx wrangler d1 migrations apply efs --remote`.
 4. Cloudflare dashboard, Workers & Pages, Create application, Pages, Connect to Git. Pick the repository. Project name `eastern-fathers-search`. Production branch `main`. Build command `python run_all.py verify`, output directory `site`. Under Environment variables add `PYTHON_VERSION` = `3.12`. Save and Deploy.
 5. Check the binding. Because `wrangler.toml` has `pages_build_output_dir`, Cloudflare reads bindings and variables from that file. In the project, Settings, Bindings, `DB` should appear, pointing at `efs`.
