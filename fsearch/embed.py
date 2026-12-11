@@ -9,7 +9,7 @@ folder). This script never runs in verify or CI. Vectors go to data-private/embe
 Resumable: a text whose id and key are already in the file is skipped. A changed template,
 model or dimension count changes the key, so stale vectors are re-embedded, not reused.
 
-  python -m fsearch.embed run [--url http://127.0.0.1:8812] [--limit N]
+  python -m fsearch.embed run [--url http://127.0.0.1:8812] [--limit N] [--dims 128] [--chunk-max-chars 2000] [--dry-run]
   python -m fsearch.embed export-ndjson --out FILE     passages only, for `wrangler vectorize insert`
   python -m fsearch.embed upload                       export, then `wrangler vectorize insert` (insert only: ids that
                                                        already exist are not overwritten; use upsert to change vectors)
@@ -24,7 +24,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import ROOT, utf8_stdout
-from .embedding import CONFIG, batches_by_tokens, doc_text, model_slug, query_text, text_key, topic_query_text
+from .chunk import build_chunks
+from .embedding import CONFIG, batches_by_tokens, doc_text, est_tokens, model_slug, query_text, study_config, text_key, topic_query_text
 from .miniyaml import parse_records
 from .tag import load_passages, load_vocab
 
@@ -55,7 +56,12 @@ def read_store(path):
 
 
 def wanted(passages, topics, gold, cfg=None):
-    """List of (kind, id, prefixed text) in a fixed order: topics, gold, then passages."""
+    """List of (kind, id, prefixed text) in a fixed order: topics, gold, then passages.
+    A study config with chunk_max_chars embeds merged chunks (kind "chunk") instead of passages and leaves
+    the query vectors to the unchunked store of the same size (queries do not depend on chunking)."""
+    cfg = cfg or CONFIG
+    if cfg.get("chunk_max_chars"):
+        return [("chunk", c["id"], doc_text(c, cfg)) for c in build_chunks(passages, cfg["chunk_max_chars"])]
     out = [("topic", t["id"], topic_query_text(t, cfg)) for t in topics]
     out += [("gold", g["id"], query_text(g["query"], cfg)) for g in gold]
     out += [("passage", p["id"], doc_text(p, cfg)) for p in passages]
@@ -95,7 +101,7 @@ def embed_batch(url, texts, cfg, usage):
     return vecs
 
 
-def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1):
+def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry_run=False):
     cfg = cfg or CONFIG
     topics = load_vocab()
     with open(os.path.join(ROOT, "evals", "gold.yaml"), encoding="utf-8") as fh:
@@ -108,6 +114,10 @@ def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1):
     path = store_path(out_dir, cfg)
     have = read_store(path)
     todo = [(k, i, t) for k, i, t in items if have.get((k, i), {}).get("key") != text_key(t, cfg)]
+    if dry_run:
+        toks = sum(est_tokens(t, cfg) for _, _, t in todo)
+        print("dry run: %d texts to embed, about %d tokens, about %.1f neurons" % (len(todo), toks, toks * NEURONS_PER_MTOKEN / 1e6))
+        return {"tokens": 0, "calls": 0, "estimated_tokens": toks}
     print("%d texts wanted, %d already embedded, %d to do" % (len(items), len(items) - len(todo), len(todo)))
     usage = {"tokens": 0, "calls": 0}
     if os.path.exists(path) and os.path.getsize(path):
@@ -190,12 +200,16 @@ def main(argv=None):
     r.add_argument("--passages", default=os.path.join(ROOT, "data", "passages"))
     r.add_argument("--limit", type=int)
     r.add_argument("--workers", type=int, default=4)
+    r.add_argument("--dims", type=int, help="free-tier study: embed at this size (128, 256, 512, 768); cached in its own file")
+    r.add_argument("--chunk-max-chars", type=int, help="free-tier study: embed merged chunks of up to this many characters")
+    r.add_argument("--dry-run", action="store_true", help="count texts and estimate neurons, call nothing")
     e = sub.add_parser("export-ndjson")
     e.add_argument("--out", required=True)
     sub.add_parser("upload")
     args = ap.parse_args(argv)
     if args.cmd == "run":
-        run(args.url, args.passages, args.limit, workers=args.workers)
+        cfg = study_config(args.dims or CONFIG["dimensions"], args.chunk_max_chars) if (args.dims or args.chunk_max_chars) else None
+        run(args.url, args.passages, args.limit, cfg=cfg, workers=args.workers, dry_run=args.dry_run)
     elif args.cmd == "upload":
         return upload()
     else:

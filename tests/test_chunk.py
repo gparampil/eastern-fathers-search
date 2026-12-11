@@ -1,0 +1,41 @@
+import unittest
+
+from fsearch.chunk import build_chunks, JOIN
+from fsearch.embedding import model_slug, study_config, CONFIG
+
+
+def P(n, text, author="A", work="W", unit="U1"):
+    return {"id": "%s:%s:%s:p%d" % (author, work, unit, n), "author": author, "author_short": author, "work": work,
+            "unit": unit, "unit_title": None, "text": text}
+
+
+class Chunk(unittest.TestCase):
+    def test_merges_in_order_under_the_cap_and_keeps_ids(self):
+        ps = [P(i, "x" * 900) for i in range(1, 6)]
+        cs = build_chunks(ps, 2000)  # 900+2+900 = 1802 fits, a third would be 2704
+        self.assertEqual([c["passage_ids"] for c in cs], [[p["id"] for p in ps[0:2]], [p["id"] for p in ps[2:4]], [ps[4]["id"]]])
+        self.assertEqual(cs[0]["text"], ("x" * 900) + JOIN + ("x" * 900))
+        self.assertEqual(cs[0]["id"], ps[0]["id"] + "+1")
+        self.assertEqual(cs[2]["id"], ps[4]["id"])
+        self.assertTrue(all(len(c["text"]) <= 2000 for c in cs))
+
+    def test_never_across_unit_work_or_author(self):
+        ps = [P(1, "a"), P(2, "b", unit="U2"), P(3, "c", unit="U2", work="W2"), P(4, "d", unit="U2", work="W2", author="B"), P(5, "e", unit="U2", work="W2", author="B")]
+        cs = build_chunks(ps, 2000)
+        self.assertEqual([len(c["passage_ids"]) for c in cs], [1, 1, 1, 2])
+
+    def test_long_passage_stands_alone_and_every_passage_appears_once(self):
+        ps = [P(1, "a" * 100), P(2, "b" * 2400), P(3, "c" * 100)]
+        cs = build_chunks(ps, 2000)
+        self.assertEqual([c["passage_ids"] for c in cs], [[ps[0]["id"]], [ps[1]["id"]], [ps[2]["id"]]])
+        self.assertEqual([i for c in cs for i in c["passage_ids"]], [p["id"] for p in ps])
+
+    def test_cache_names_keep_production_and_study_apart(self):
+        self.assertEqual(model_slug(CONFIG), "embeddinggemma-2-768")
+        self.assertEqual(model_slug(study_config(128)), "embeddinggemma-2-128")
+        self.assertEqual(model_slug(study_config(128, 2000)), "embeddinggemma-2-128-chunk2000")
+        self.assertEqual(CONFIG["dimensions"], 768)  # the study never mutates the production config
+
+
+if __name__ == "__main__":
+    unittest.main()

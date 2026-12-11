@@ -18,7 +18,11 @@ export default {
     if (!Array.isArray(texts) || !texts.length || !texts.every((t) => typeof t === "string" && t.length)) {
       return json(400, { error: "texts must be a non-empty array of non-empty strings" });
     }
-    const dimensions = cfg.dimensions; // a caller cannot ask for another size: vectors are cached under this one
+    // Production size by default. The free-tier study may ask for a smaller Matryoshka size (see fsearch/embed.py --dims);
+    // anything else is refused so a typo cannot silently cache vectors of the wrong size.
+    const ALLOWED = [128, 256, 512, 768];
+    const dimensions = body.dimensions === undefined ? cfg.dimensions : body.dimensions;
+    if (!ALLOWED.includes(dimensions)) { return json(400, { error: "dimensions must be one of " + ALLOWED.join(", ") }); }
     try {
       const res = await env.AI.run(MODEL, { input: texts, dimensions });
       const data = (res && res.data) || [];

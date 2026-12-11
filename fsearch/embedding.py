@@ -81,5 +81,18 @@ def batches_by_tokens(texts, budget=None, cfg=None, max_items=64):
 
 
 def model_slug(cfg=None):
+    """Cache file stem: model, dimensions and, for a study config, the chunk size. Production gives embeddinggemma-2-768."""
     cfg = cfg or CONFIG
-    return "%s-%d" % (cfg["model"].split("/")[-1], cfg["dimensions"])
+    slug = "%s-%d" % (cfg["model"].split("/")[-1], cfg["dimensions"])
+    if cfg.get("chunk_max_chars"):
+        slug += "-chunk%d" % cfg["chunk_max_chars"]
+    return slug
+
+
+def study_config(dimensions, chunk_max_chars=None):
+    """A copy of the production config with another size and optional chunking. embedding.json stays the production truth."""
+    cfg = dict(CONFIG)
+    cfg["dimensions"] = int(dimensions)
+    if chunk_max_chars:
+        cfg["chunk_max_chars"] = int(chunk_max_chars)
+    return cfg

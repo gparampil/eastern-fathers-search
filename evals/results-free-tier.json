@@ -1,0 +1,295 @@
+{
+  "note": "n=10 queries from evals/gold.yaml, a seed set chosen by one reader who is not a domain expert and not reviewed by a domain reader. Recall@10, macro average. Too small to separate close methods; read the direction, not the decimals. The tag rule and floor were fixed before these numbers were seen.",
+  "n_queries": 10,
+  "k": 10,
+  "macro_recall_at_10": {
+    "768": {
+      "semantic": 0.32,
+      "hybrid": 0.3033
+    },
+    "128": {
+      "semantic": 0.235,
+      "hybrid": 0.2833
+    },
+    "128+chunks": {
+      "semantic": 0.3,
+      "hybrid": 0.2833,
+      "hybrid_untruncated": 0.2667,
+      "avg_passages_in_semantic_list": 138.5
+    },
+    "128+chunks (oracle order)": {
+      "semantic": 0.3,
+      "hybrid": 0.2833,
+      "hybrid_untruncated": 0.2667,
+      "avg_passages_in_semantic_list": 138.5
+    },
+    "keyword only": {
+      "semantic": null,
+      "hybrid": 0.2467
+    }
+  },
+  "resources": {
+    "pilot_passages": 3554,
+    "pilot_chunks": 2429,
+    "chunks_per_passage": 0.6835,
+    "avg_passages_per_chunk": 1.463,
+    "chunk_max_chars": 2000,
+    "by_config": {
+      "768": {
+        "dims": 768,
+        "pilot_vectors": 3554,
+        "pilot_stored_dims": 2729472,
+        "pilot_queried_dims_month": 25769472,
+        "full_vectors": 40000,
+        "full_stored_dims": 30720000,
+        "full_queried_dims_month": 53760000,
+        "full_stored_pct_of_free": 614.4,
+        "full_queried_pct_of_free": 179.2,
+        "pilot_stored_pct_of_free": 54.6,
+        "pilot_queried_pct_of_free": 85.9
+      },
+      "128": {
+        "dims": 128,
+        "pilot_vectors": 3554,
+        "pilot_stored_dims": 454912,
+        "pilot_queried_dims_month": 4294912,
+        "full_vectors": 40000,
+        "full_stored_dims": 5120000,
+        "full_queried_dims_month": 8960000,
+        "full_stored_pct_of_free": 102.4,
+        "full_queried_pct_of_free": 29.9,
+        "pilot_stored_pct_of_free": 9.1,
+        "pilot_queried_pct_of_free": 14.3
+      },
+      "128+chunks": {
+        "dims": 128,
+        "pilot_vectors": 2429,
+        "pilot_stored_dims": 310912,
+        "pilot_queried_dims_month": 4150912,
+        "full_vectors": 27338,
+        "full_stored_dims": 3499264,
+        "full_queried_dims_month": 7339264,
+        "full_stored_pct_of_free": 70.0,
+        "full_queried_pct_of_free": 24.5,
+        "pilot_stored_pct_of_free": 6.2,
+        "pilot_queried_pct_of_free": 13.8
+      }
+    },
+    "assumptions": {
+      "full_corpus_passages": 40000,
+      "searches_per_day": 1000,
+      "days_per_month": 30,
+      "free_stored_dims": 5000000,
+      "free_queried_dims_per_month": 30000000,
+      "queried_dims_formula": "(queries + stored vectors) * dimensions, Cloudflare Vectorize pricing page"
+    }
+  },
+  "tags": {
+    "committed_768_tags": 1689,
+    "by_config": {
+      "768 (recomputed)": {
+        "floor": 0.6912,
+        "tags_on_units": 1689,
+        "passage_topic_pairs": 1689,
+        "passages_tagged": 1100,
+        "topics_with_tags": 66,
+        "overlap_with_committed_768": 1689,
+        "share_of_committed_kept": 1.0,
+        "share_of_new_in_committed": 1.0,
+        "jaccard": 1.0
+      },
+      "128": {
+        "floor": 0.8058,
+        "tags_on_units": 1291,
+        "passage_topic_pairs": 1291,
+        "passages_tagged": 830,
+        "topics_with_tags": 65,
+        "overlap_with_committed_768": 624,
+        "share_of_committed_kept": 0.369,
+        "share_of_new_in_committed": 0.483,
+        "jaccard": 0.265
+      },
+      "128+chunks": {
+        "floor": 0.8089,
+        "tags_on_units": 1035,
+        "passage_topic_pairs": 1619,
+        "passages_tagged": 1008,
+        "topics_with_tags": 65,
+        "overlap_with_committed_768": 548,
+        "share_of_committed_kept": 0.324,
+        "share_of_new_in_committed": 0.338,
+        "jaccard": 0.199
+      }
+    }
+  },
+  "per_query": {
+    "768": {
+      "q01": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q02": {
+        "semantic": 0.8,
+        "hybrid": 0.8
+      },
+      "q03": {
+        "semantic": 0.333,
+        "hybrid": 0.333
+      },
+      "q04": {
+        "semantic": 0.0,
+        "hybrid": 0.333
+      },
+      "q05": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q06": {
+        "semantic": 0.2,
+        "hybrid": 0.2
+      },
+      "q07": {
+        "semantic": 0.5,
+        "hybrid": 0.0
+      },
+      "q08": {
+        "semantic": 0.0,
+        "hybrid": 0.0
+      },
+      "q09": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q10": {
+        "semantic": 0.167,
+        "hybrid": 0.167
+      }
+    },
+    "128": {
+      "q01": {
+        "semantic": 0.2,
+        "hybrid": 0.2
+      },
+      "q02": {
+        "semantic": 0.6,
+        "hybrid": 0.8
+      },
+      "q03": {
+        "semantic": 0.333,
+        "hybrid": 0.333
+      },
+      "q04": {
+        "semantic": 0.0,
+        "hybrid": 0.333
+      },
+      "q05": {
+        "semantic": 0.2,
+        "hybrid": 0.4
+      },
+      "q06": {
+        "semantic": 0.0,
+        "hybrid": 0.2
+      },
+      "q07": {
+        "semantic": 0.25,
+        "hybrid": 0.0
+      },
+      "q08": {
+        "semantic": 0.2,
+        "hybrid": 0.0
+      },
+      "q09": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q10": {
+        "semantic": 0.167,
+        "hybrid": 0.167
+      }
+    },
+    "128+chunks": {
+      "q01": {
+        "semantic": 0.2,
+        "hybrid": 0.2
+      },
+      "q02": {
+        "semantic": 0.6,
+        "hybrid": 0.8
+      },
+      "q03": {
+        "semantic": 0.333,
+        "hybrid": 0.333
+      },
+      "q04": {
+        "semantic": 0.0,
+        "hybrid": 0.333
+      },
+      "q05": {
+        "semantic": 0.2,
+        "hybrid": 0.4
+      },
+      "q06": {
+        "semantic": 0.4,
+        "hybrid": 0.2
+      },
+      "q07": {
+        "semantic": 0.5,
+        "hybrid": 0.0
+      },
+      "q08": {
+        "semantic": 0.2,
+        "hybrid": 0.0
+      },
+      "q09": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q10": {
+        "semantic": 0.167,
+        "hybrid": 0.167
+      }
+    },
+    "128+chunks (oracle order)": {
+      "q01": {
+        "semantic": 0.2,
+        "hybrid": 0.2
+      },
+      "q02": {
+        "semantic": 0.6,
+        "hybrid": 0.8
+      },
+      "q03": {
+        "semantic": 0.333,
+        "hybrid": 0.333
+      },
+      "q04": {
+        "semantic": 0.0,
+        "hybrid": 0.333
+      },
+      "q05": {
+        "semantic": 0.2,
+        "hybrid": 0.4
+      },
+      "q06": {
+        "semantic": 0.4,
+        "hybrid": 0.2
+      },
+      "q07": {
+        "semantic": 0.5,
+        "hybrid": 0.0
+      },
+      "q08": {
+        "semantic": 0.2,
+        "hybrid": 0.0
+      },
+      "q09": {
+        "semantic": 0.4,
+        "hybrid": 0.4
+      },
+      "q10": {
+        "semantic": 0.167,
+        "hybrid": 0.167
+      }
+    }
+  }
+}
