@@ -4,11 +4,12 @@
 // site/_headers applies to static files (that file does not cover responses built by code).
 import { onRequest as eventHandler } from "../functions/api/event.js";
 import { onRequest as requestHandler } from "../functions/api/request.js";
+import { onRequest as semanticHandler } from "../functions/api/semantic.js";
 import { onRequest as adminMiddleware } from "../functions/admin/_middleware.js";
 import { onRequest as statsHandler } from "../functions/admin/api/stats.js";
 import { onRequest as requestStatusHandler } from "../functions/admin/api/request-status.js";
 
-const API = { "/api/event": eventHandler, "/api/request": requestHandler };
+const API = { "/api/event": eventHandler, "/api/request": requestHandler, "/api/semantic": semanticHandler };
 const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status": requestStatusHandler };
 
 // Mirror of site/_headers: "/*" block for every response, "/admin/*" block for the admin area.

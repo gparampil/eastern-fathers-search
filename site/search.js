@@ -48,8 +48,9 @@
   }
   function count(arr, x) { var c = 0; for (var i = 0; i < arr.length; i++) { if (arr[i] === x) { c++; } } return c; }
 
-  function search(query, topic, authorIdx) {
-    var terms = unique(tokenize(query)), allowed = null, i;
+  /* Passages allowed by the topic filter (union of keyword and semantic tags) and the author filter, or null for no filter. */
+  function allowedSet(topic, authorIdx) {
+    var allowed = null, i;
     if (topic) {
       allowed = Object.create(null);
       (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).forEach(function (n) { allowed[n] = true; });
@@ -60,6 +61,50 @@
       if (allowed) { Object.keys(allowed).forEach(function (k) { if (!byAuthor[k]) { delete allowed[k]; } }); }
       else { allowed = byAuthor; }
     }
+    return allowed;
+  }
+
+  /* Reciprocal Rank Fusion, same as fsearch/fuse.py: score = sum of 1/(k + rank), rank from 1,
+     ties by passage number. Rankings are arrays of passage numbers. */
+  var RRF_K = 60, SEMANTIC_TIMEOUT_MS = 2500;
+  function rrf(rankings, k) {
+    k = k || RRF_K;
+    var score = Object.create(null), items = [];
+    rankings.forEach(function (r) {
+      r.forEach(function (item, i) {
+        if (score[item] === undefined) { score[item] = 0; items.push(item); }
+        score[item] += 1 / (k + i + 1);
+      });
+    });
+    return items.sort(function (a, b) { return (score[b] - score[a]) || (a - b); });
+  }
+  /* Fuse the keyword ranking and the semantic ranking, then apply the filters. Keyword hits the fusion
+     dropped (the filtered keyword search can fall back to OR when the unfiltered one did not) are kept at the end. */
+  function combine(kwShown, kwAll, sem, allowed) {
+    var fused = rrf([kwAll, sem]).filter(function (n) { return !allowed || allowed[n]; });
+    var seen = Object.create(null);
+    fused.forEach(function (n) { seen[n] = true; });
+    kwShown.forEach(function (n) { if (!seen[n]) { fused.push(n); } });
+    return fused;
+  }
+  /* Ask /api/semantic. Resolves to an array of passage ids, or null on any failure (network, 4xx/5xx incl. 429, timeout, bad body). */
+  function fetchSemantic(q, fetchFn, timeoutMs) {
+    return new Promise(function (resolve) {
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctl) { ctl.abort(); } resolve(null); }, timeoutMs);
+      function finish(v) { clearTimeout(timer); resolve(v); }
+      try {
+        fetchFn("/api/semantic?q=" + encodeURIComponent(q), ctl ? { signal: ctl.signal } : {})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (b) { finish(b && Array.isArray(b.ids) ? b.ids : null); })
+          .catch(function () { finish(null); });
+      } catch (e) { finish(null); }
+    });
+  }
+
+  function search(query, topic, authorIdx) {
+    var terms = unique(tokenize(query)), i;
+    var allowed = allowedSet(topic, authorIdx);
     if (!terms.length) {
       if (!topic) { return { ids: [], mode: "none", terms: terms } }
       var ordered = (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).filter(function (n) { return !allowed || allowed[n]; });
@@ -177,17 +222,45 @@
     box.appendChild(p);
   }
 
-  function render(state) {
+  /* How a result was found. In topic-only mode there is no word match to report. */
+  function matchLabel(mode, useSem, words, meaning) {
+    if (mode === "topic") { return useSem && meaning ? "related in meaning" : ""; }
+    return words && meaning ? "matched words and meaning" : meaning ? "related in meaning" : "matched words";
+  }
+  /* Where the topic tag on a passage came from: keyword cues, meaning (embedding), or both. */
+  var tagSets = Object.create(null);
+  function tagSource(topic, n) {
+    if (!tagSets[topic]) {
+      var k = Object.create(null), m = Object.create(null);
+      (idx.topic_keyword && idx.topic_keyword[topic] || []).forEach(function (x) { k[x] = true; });
+      (idx.topic_semantic && idx.topic_semantic[topic] || []).forEach(function (x) { m[x] = true; });
+      tagSets[topic] = { k: k, m: m };
+    }
+    var t = tagSets[topic];
+    return t.k[n] && t.m[n] ? "topic tag: keywords and meaning" : t.m[n] ? "topic tag: by meaning" : t.k[n] ? "topic tag: keywords" : "";
+  }
+
+  /* sem: passage numbers from /api/semantic (best first), or null when not available. Returns the keyword result count. */
+  function render(state, sem) {
     var box = els.results;
     while (box.firstChild) { box.removeChild(box.firstChild); }
     var authorIdx = state.author === "" ? null : idx.authors.indexOf(state.author);
     if (authorIdx === -1) { authorIdx = null; }
     var res = search(state.q, state.topic, authorIdx);
-    if (res.mode === "none") {
+    var kwCount = res.mode === "none" ? -1 : res.ids.length;
+    var useSem = !!(sem && sem.length && state.q);
+    if (res.mode === "none" && !useSem) {
       box.appendChild(el("p", null, "Type a word or phrase, or pick a topic on the left."));
       return -1;
     }
-    var total = res.ids.length, ids = res.ids.slice(0, MAX_RESULTS);
+    var shownIds = res.mode === "none" ? [] : res.ids, byWords = Object.create(null), byMeaning = Object.create(null);
+    if (res.mode !== "topic") { shownIds.forEach(function (n) { byWords[n] = true; }); }
+    if (useSem) {
+      sem.forEach(function (n) { byMeaning[n] = true; });
+      var kwAll = res.mode === "none" ? [] : search(state.q, "", null).ids;
+      shownIds = combine(shownIds, kwAll, sem, allowedSet(state.topic, authorIdx));
+    }
+    var total = shownIds.length, ids = shownIds.slice(0, MAX_RESULTS);
     var status = el("p", "meta", total + (total === 1 ? " passage" : " passages") + (total > MAX_RESULTS ? " (showing the first " + MAX_RESULTS + ")" : ""));
     box.appendChild(status);
     if (state.topic) {
@@ -204,6 +277,9 @@
     if (res.mode === "or" && total > 0) {
       box.appendChild(el("p", "notice", "No passage contains every word, so these are passages containing some of them, best matches first."));
     }
+    if (useSem) {
+      box.appendChild(el("p", "notice", "Results combine passages that contain your words with passages related in meaning. Each result says which."));
+    }
     var groups = Object.create(null);
     ids.forEach(function (n) { (groups[store.author[n]] = groups[store.author[n]] || []).push(n); });
     Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (ai) {
@@ -216,6 +292,8 @@
         list.slice(0, upto).forEach(function (n) {
           var h = el("div", "hit"), body = snippet(n, res.terms), expanded = false;
           h.appendChild(el("div", "cite", store.citation[n]));
+          var how = matchLabel(res.mode, useSem, byWords[n], byMeaning[n]), tagSrc = state.topic ? tagSource(state.topic, n) : "";
+          if (how || tagSrc) { h.appendChild(el("div", "match", [how, tagSrc].filter(Boolean).join(" \u00b7 "))); }
           h.appendChild(body);
           var tg = el("button", "more", "Read the full passage");
           tg.type = "button";
@@ -253,8 +331,16 @@
     if (!total) {
       if (state.q) { zeroResult(box, state.q); }
       else { box.appendChild(el("p", null, "No passages found. Try a simpler word, or browse a topic.")); }
+    } else if (state.q && useSem && !kwCount) {
+      var rq = el("p", "meta", "No passage contains these words. "), qb = el("button", "request-btn", "Request a topic");
+      qb.type = "button";
+      var qst = el("span", "request-status");
+      qst.setAttribute("role", "status");
+      qb.addEventListener("click", function () { sendRequest(state.q, qst, null, "zero-result"); });
+      rq.appendChild(qb); rq.appendChild(document.createTextNode(" ")); rq.appendChild(qst);
+      box.insertBefore(rq, status.nextSibling);
     }
-    return total;
+    return kwCount;
   }
 
   function readState() {
@@ -280,12 +366,44 @@
     return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
   }
   var lastTracked = "", idleTimer = null;
+  var semCache = Object.create(null), semFailedAt = Object.create(null), semPending = Object.create(null), runSeq = 0, idIndex = null;
+  function canAskSemantic(q) {
+    return q.length >= 2 && q.length <= 200 && !(EFS && EFS.isSensitive && EFS.isSensitive(q));
+  }
+  /* Passage numbers for a query from /api/semantic, cached per query for the visit. Null on any failure;
+     a failed query is not retried for 30 seconds. Keyword results never wait for this. */
+  function semanticFor(q) {
+    if (semCache[q]) { return Promise.resolve(semCache[q]); }
+    if (!canAskSemantic(q) || (semFailedAt[q] && Date.now() - semFailedAt[q] < 30000)) { return Promise.resolve(null); }
+    if (semPending[q]) { return semPending[q]; }  /* a filter click while the call is in flight reuses it */
+    semPending[q] = fetchSemantic(q, function (u, o) { return fetch(u, o); }, SEMANTIC_TIMEOUT_MS).then(function (ids) {
+      delete semPending[q];
+      if (!ids) { semFailedAt[q] = Date.now(); return null; }
+      if (!idIndex) { idIndex = Object.create(null); store.id.forEach(function (id, n) { idIndex[id] = n; }); }
+      var nums = [];
+      ids.forEach(function (id) { if (Object.prototype.hasOwnProperty.call(idIndex, id)) { nums.push(idIndex[id]); } });
+      semCache[q] = nums;
+      return nums;
+    });
+    return semPending[q];
+  }
+  /* Draw keyword results now; when the semantic answer arrives (and nothing newer has run), draw the fused list. */
+  function paint() {
+    var s = current(), seq = ++runSeq, total = render(s, semCache[s.q] || null);
+    drawTopics();
+    if (s.q && !semCache[s.q]) {
+      semanticFor(s.q).then(function (nums) {
+        if (seq !== runSeq || !nums || !nums.length) { return; }
+        render(s, nums);  // the state captured when this search ran, not whatever is in the box now
+      });
+    }
+    return total;
+  }
   function run(opts) {
     opts = opts || {};
     var s = current();
     writeState(s, !!opts.push);
-    var total = render(s);
-    drawTopics();
+    var total = paint();
     if (opts.track && s.q && total >= 0) {
       var key = s.q + "|" + s.topic + "|" + s.author;
       var q = EFS ? EFS.analyticsText(s.q, EFS.MAX_QUERY) : "";
@@ -359,10 +477,9 @@
         window.addEventListener("popstate", function () {
           clearTimeout(idleTimer);
           applyState(readState());
-          render(current()); drawTopics();
+          paint();
         });
-        drawTopics();
-        render(current());
+        paint();
         if (current().q) { lastTracked = current().q + "|" + current().topic + "|" + current().author; }
       })
       .catch(function () {
@@ -370,5 +487,5 @@
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
-  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
+  if (typeof module !== "undefined") { module.exports = { fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
 })();

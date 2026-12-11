@@ -39,18 +39,24 @@ class Index:
     def passage_id(self, n):
         return self.store["id"][n]
 
-    def search(self, query, topic=None, author=None, limit=None):
+    def topic_list(self, topic, source="union"):
+        """Passage numbers filed under a topic. source: "union" (what the site uses),
+        "keyword" (keyword tags only, the v1 baseline) or "semantic"."""
+        key = {"union": "topic_passages", "keyword": "topic_keyword", "semantic": "topic_semantic"}[source]
+        return self.idx.get(key, self.idx["topic_passages"]).get(topic, [])
+
+    def search(self, query, topic=None, author=None, limit=None, topic_source="union"):
         terms = list(dict.fromkeys(tokenize(query)))
         allowed = None
         if topic:
-            allowed = set(self.idx["topic_passages"].get(topic, []))
+            allowed = set(self.topic_list(topic, topic_source))
         if author is not None:
             a = self.idx["authors"].index(author)
             by_author = {n for n, x in enumerate(self.store["author"]) if x == a}
             allowed = by_author if allowed is None else allowed & by_author
         if not terms:
             if topic:
-                ranked = [n for n in self.idx["topic_passages"].get(topic, [])
+                ranked = [n for n in self.topic_list(topic, topic_source)
                           if allowed is None or n in allowed]
                 return ranked[:limit] if limit else ranked
             return []

@@ -1,0 +1,16 @@
+{
+  "model": "@cf/google/embeddinggemma-2",
+  "dimensions": 768,
+  "top_n": 40,
+  "percentile": 0.99,
+  "percentile_method": "nearest-rank",
+  "floor": 0.691233,
+  "pairs": 241672,
+  "tags": 1689,
+  "topics_with_tags": 66,
+  "topics": 68,
+  "passages_with_tags": 1100,
+  "passages": 3554,
+  "median_score": 0.601,
+  "max_score": 0.7978
+}

@@ -2,11 +2,11 @@
 
 Live site: https://eastern-fathers-search.gparampil.workers.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
 
-A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Search runs in the browser with no server and no AI at query time; a small first-party Cloudflare backend only records usage and topic requests.
+A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Keyword search runs in the browser; a meaning-based search (Cloudflare Workers AI embeddings and Vectorize) is combined with it, and nothing is generated at query time. A small first-party Cloudflare backend also records usage and topic requests.
 
 ## The problem
 
-Laity, study groups, clergy and seminary students want to know what the Eastern Fathers said about a topic: repentance, fasting, the priesthood, baptism. The texts exist, but they are long public-domain volumes of several hundred pages each. Web search sends people to blogs, commentary and summaries, not to the passage itself, so they cannot cite it. Keyword search also misses a passage that discusses a topic in other words: Aphrahat on "pastors" is about the priestly office and never uses the word "priest".
+Laity, study groups, clergy and seminary students want to know what the Eastern Fathers said about a topic: repentance, fasting, the priesthood, baptism. The texts exist, but they are long public-domain volumes of several hundred pages each. Web search sends people to blogs, commentary and summaries, not to the passage itself, so they cannot cite it. Keyword search also misses a passage that discusses a topic in other words: Aphrahat on "pastors" is about the priestly office and never uses the word "priest". Searching by meaning is aimed at that gap.
 
 ## Users and jobs to be done
 
@@ -37,21 +37,24 @@ These are targets for v1.1, not measured results. The only number measured so fa
 
 ## The core design decision
 
-AI is used at build time, offline. At query time the product is deterministic: an inverted index and a topic table, searched in the visitor's browser.
+AI is used to rank and file real passages, never to write. Two places:
 
-- Cost: zero per query.
-- Safety: nothing for a visitor's query to hijack, because no model reads it.
-- Testability: the same query always returns the same list, so recall is measurable and regressions fail CI.
-- Trust: every tag a model proposes is checked against a fixed vocabulary and a reviewed sample before it ships.
+- Build time, offline: embeddings of every passage and topic file passages under topics by meaning (`data/tags/semantic.jsonl`, committed). `verify` and CI read those committed tags and never call the network.
+- Query time: the visitor's search text is embedded by Workers AI and compared with the passage vectors in Vectorize, which returns the ids of the nearest passages. The browser fuses that list with the keyword ranking. No text is generated, so there is nothing to hallucinate and every result is a real passage with its citation.
 
-The cost of this choice is that search cannot understand a paraphrase. Semantic search is on the roadmap, behind a server, once the evaluation set can show whether it helps.
+What stays deterministic: the keyword index, the keyword tags, and the whole evaluation of the v1 modes. If the semantic call fails, is slow or is rate limited, the browser keeps the keyword results.
+
+- Cost: keyword search is free. Each semantic search is one embedding of a short text (a few dozen tokens, 154 neurons per million tokens) and one Vectorize query, well inside the free allocation at pilot traffic, and the endpoint has its own rate limit.
+- Safety: a visitor's text goes to an embedding model, which returns numbers, not instructions; no model output is shown. Text with an @ sign, long numbers, a phone number or a web address is never sent.
+- Testability: keyword results are deterministic and regressions fail CI. Semantic results depend on a hosted model and an approximate index, so they are evaluated offline against brute-force cosine and spot-checked against the live index (see Evaluation).
+- Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (top 40 per topic above one global floor) was fixed before it was evaluated. Each tag on the site says whether it came from keywords, meaning, or both.
 
 ## What version 1 contains
 
 - Rights gate that decides which source volumes may be built, with a hard block on private material.
 - Three pilot volumes: Chrysostom (On the Priesthood, Homilies on the Statues and others), Basil (On the Holy Spirit, Hexaemeron, Letters), Ephrem and Aphrahat (Nisibene, Nativity and Epiphany hymns, Select Demonstrations). 3,554 passages.
-- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic.
-- A static site: keyword search, topic filter, author filter, and one page per topic with passages side by side by author.
+- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files passages by meaning (embeddings, top 40 passages per topic above one global floor): 1,689 tags on 1,100 passages, in `data/tags/semantic.jsonl`. Topic pages and the topic filter use both, and each tag says which one it came from.
+- A static site: keyword search combined with search by meaning (`/api/semantic`, falling back to keywords alone), topic filter, author filter, and one page per topic with passages side by side by author.
 - A seed evaluation set of 10 queries.
 
 ### Evaluation, seed set
@@ -64,7 +67,18 @@ Ten queries, expected passages chosen by reading, not by running the search. Rec
 | Topic filter, top 10 by tag evidence | 0.29 |
 | Topic filter, any rank (is the passage tagged at all) | 0.56 |
 
-These are low on purpose: the gold set includes passages that discuss a topic without its keyword ("humbleness of mind" for humility, "put on a body" for incarnation). The gap between 0.25 and 0.56 is the case for better tagging in v1.1. The gold set is a seed set, to be reviewed by a domain reader.
+The meaning-based modes were added afterwards and are kept apart, in `evals/results-semantic.json`. Same ten queries, recall@10, macro average:
+
+| Method | Recall@10 |
+|---|---|
+| Semantic search alone (brute-force cosine, top 10) | 0.32 |
+| Hybrid, keyword and semantic fused with RRF, top 10 | 0.30 |
+| Union topic filter (keyword and semantic tags), top 10 | 0.29 |
+| Union topic filter, any rank (is the passage tagged at all) | 0.69 |
+
+Read these as direction, not as a result: n = 10, the set is unreviewed by a domain reader, and one query can move a macro average by up to 0.1. What the numbers do say: meaning-based tagging raises topic coverage from 0.56 to 0.69 without losing any of the keyword tags; semantic search alone is a little above keyword search (0.32 against 0.25) and fusing it with keywords did not beat it on this set. The union topic filter at top 10 is unchanged at 0.29 because keyword-tagged passages are listed first. The tag rule was fixed before any of these were computed. Semantic and hybrid need the git-ignored vectors, so they are skipped in CI.
+
+The first three rows above are low on purpose: the gold set includes passages that discuss a topic without its keyword ("humbleness of mind" for humility, "put on a body" for incarnation). The gap between 0.25 and 0.56 is the case for better tagging in v1.1. The gold set is a seed set, to be reviewed by a domain reader.
 
 ## Run it
 
@@ -83,6 +97,18 @@ python -m fsearch.tag estimate --source /path/to/folder    # token count for the
 python -m fsearch.tag llm                                   # writes request files only; calls no API
 ```
 
+To refresh the meaning-based pieces (owner's machine, spends a little Workers AI allowance; `verify` never does this):
+
+```
+cd tools/embedder && npx wrangler dev --port 8812      # helper Worker; leave it running, stop it afterwards
+python -m fsearch.embed run                            # embeds passages, topics, gold queries into data-private/ (git-ignored, resumable)
+python -m fsearch.semantic tag                         # writes data/tags/semantic.jsonl and semantic.meta.json
+python -m fsearch.embed upload                         # first load of the Vectorize index efs-passages (insert; use `wrangler vectorize upsert` to change vectors)
+python evals/run.py --write-semantic                   # offline semantic and hybrid evals into evals/results-semantic.json
+```
+
+The Vectorize index is created once with `npx wrangler vectorize create efs-passages --dimensions=768 --metric=cosine`.
+
 How it works is in [docs/architecture.md](docs/architecture.md).
 
 ## Live site and hosting
@@ -97,6 +123,8 @@ How it is served (all declared in `wrangler.toml`):
 | Static assets | the `site/` folder, binding `ASSETS`; `site/_headers` still applies to static files, `site/.assetsignore` lists files not to upload |
 | Worker runs first for | `/api/*`, `/admin`, `/admin/*`; everything else is served straight from assets |
 | D1 binding | `DB` (database `efs`) |
+| Workers AI binding | `AI` (embeds the visitor's query; model and dimensions in `embedding.json`) |
+| Vectorize binding | `VECTORIZE` (index `efs-passages`, 768 dimensions, cosine; passage vectors only) |
 | Build (Workers Builds) | build command `python run_all.py verify`, deploy command `npx wrangler deploy` |
 
 The Worker puts the same security headers as `site/_headers` on its own responses, because `_headers` does not cover responses built by code.
@@ -123,6 +151,7 @@ Endpoints:
 |---|---|---|
 | `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 429 |
 | `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}` |
+| `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the 100 passages nearest in meaning, `{ids, scores}`; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 3 s). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
 | `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request |
@@ -138,7 +167,12 @@ Needs Node 20 or newer. Everything installs into the project (`node_modules`).
 ```
 npm install                        # wrangler, the only dependency
 npm run db:migrate:local           # creates the local D1 database under .wrangler/ (git-ignored)
-npm run dev                        # wrangler dev --port 8811; run `python run_all.py verify` first so site/data exists
+npm run dev -- --name efs-local    # wrangler dev --port 8811; run `python run_all.py verify` first so site/data exists.
+                                   # AI and Vectorize have no local simulation: /api/semantic calls Cloudflare's real services with your
+                                   # `wrangler login` and uses a little free allocation; D1 stays local. The --name matters: the
+                                   # remote-bindings proxy for a worker called eastern-fathers-search is behind Access and is refused.
+                                   # Through the proxy a search takes 2 to 5 seconds, so the 2.5 s browser timeout often falls back
+                                   # to keywords locally; production has no proxy hop, but latency there has not been measured.
 node --test                        # JavaScript unit tests, no dependencies
 ```
 
@@ -156,7 +190,7 @@ Steps 1 to 3 are done; the repository is private until launch.
 6. Zero Trust dashboard (one.dash.cloudflare.com), Access, Applications, Add an application, Self-hosted. Application name `efs admin`. Add the hostname `eastern-fathers-search.gparampil.workers.dev`: the whole site while testing, then path `admin*` only after launch (also add a second destination with path `admin/*` if the form asks for it). Add a policy: Action Allow, Include, Emails, your own address. Save. Preview URLs, if you enable them, are separate hostnames and need their own application, or leave them off.
 7. Open the new application, Overview, and copy the Application Audience (AUD) Tag. Your team domain is shown under Zero Trust, Settings, Custom Pages, or is the `<team>.cloudflareaccess.com` hostname on the login page.
 8. (Done for this deployment.) Put both in `wrangler.toml` under `[vars]`: `ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"` and `ACCESS_AUD = "<the AUD tag>"`. Commit and push; Workers Builds redeploys (or run `npx wrangler deploy`). Visit https://eastern-fathers-search.gparampil.workers.dev/admin/, sign in, and the dashboard loads. (Neither value is a secret; the AUD tag appears in every token.)
-9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `workers.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request`, Method equals POST. Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
+9. Optional, recommended: dashboard, your domain's Security, WAF, Rate limiting rules (a `workers.dev` site has no zone of its own; on a custom domain use this): Create rule. If incoming requests match: URI Path equals `/api/event` or `/api/request` (Method POST), and a second rule for `/api/semantic` (Method GET, 30 per 1 minute, since each call spends a little Workers AI allowance). Counting characteristic: IP. Requests: 20 per 1 minute (use 5 per 10 minutes for a separate rule on `/api/request`). Action: Block, duration 10 minutes. Without a custom domain the in-isolate guard is the only limit.
 10. Optional page views: dashboard, Analytics & Logs, Web Analytics, Add a site, enter the hostname, choose the JS snippet option, and copy the `token` value. Put it in `site/config.js` as `cfBeaconToken`, commit and push. Leave it empty to load nothing.
 
 Database size is small: at a few thousand searches a day D1's free tier is ample. To see the raw rows: `npx wrangler d1 execute efs --remote --command "select * from requests order by id desc limit 20"`.
@@ -165,9 +199,10 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 
 | Version | Scope |
 |---|---|
-| v1 (this) | Keyword and topic search over three public-domain volumes. Rule-based tags. |
-| v1.1 | Tag the full public-domain corpus with a model, offline, after a cost estimate from `fsearch.tag estimate`. Tags validated against the vocabulary and sampled by a domain reader before they ship. |
-| v2 | Semantic search and cited answers, behind a small server with a spend cap. A verbatim-quote verifier checks that every quoted sentence appears in the cited passage, and drops the answer if not. |
+| v1 | Keyword and topic search over three public-domain volumes. Rule-based tags. |
+| v1 pilot, meaning-based (this) | Search by meaning (Workers AI embeddings, Vectorize) fused with keyword search, and semantic topic tags, over the three pilot volumes, evaluated on the seed set. |
+| v1.1 | The full public-domain corpus: embed, tag and index it, after a cost estimate from `fsearch.tag estimate`. Tags validated against the vocabulary and sampled by a domain reader before they ship. |
+| v2 | Cited answers, behind a small server with a spend cap. A verbatim-quote verifier checks that every quoted sentence appears in the cited passage, and drops the answer if not. |
 | Later | Church documents, only with written permission from the copyright holder. |
 
 ## Known limits of v1
@@ -183,7 +218,7 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 ## Layout
 
 ```
-fsearch/        rights, split, tag, index, search, redact, build_pages (Python standard library only)
+fsearch/        rights, split, tag, index, search, redact, build_pages, fuse, embedding (standard library only); embed and semantic (build time; numpy used if present)
 topics.yaml     controlled vocabulary
 data/           manifest.json (public), passages/ (committed pilot data), tags/
 site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css, _headers, admin/ (data, topic pages, sitemap.xml and robots.txt are generated)
@@ -191,7 +226,9 @@ src/worker.js   Worker entry: routes /api and /admin to the handlers, everything
 functions/      request handlers (Pages-style onRequest modules, called by the Worker): api/ (public), admin/ (Access-protected), _lib/ (redact, validate, rate limit, Access JWT)
 migrations/     D1 schema
 tests/js/       node --test unit tests for the Functions
-evals/          gold.yaml, run.py, baseline.json
+evals/          gold.yaml, run.py, baseline.json (v1 modes), results-semantic.json (semantic modes, written locally)
+embedding.json  model, dimensions, prefix templates and index name, read by Python and by the Worker
+tools/embedder/ build-time helper Worker (local only, never deployed) that forwards texts to Workers AI
 docs/           architecture.md
 tests/          unittest suite
 ```

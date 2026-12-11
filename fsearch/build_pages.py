@@ -8,6 +8,7 @@ import sys
 from . import NAME, ROOT, SITE_URL, utf8_stdout
 
 PER_AUTHOR = 8
+SOURCE_LABEL = {"k": "topic tag: keywords", "s": "topic tag: by meaning", "ks": "topic tag: keywords and meaning"}
 EXCERPT = 700
 
 
@@ -52,7 +53,8 @@ def page(name, topic, columns, count):
            "<h1>%s</h1>" % esc(topic["name"]),
            '<p class="tagline">%s</p>' % esc(topic["definition"]),
            '<p class="hint">%d tagged passages in total. Showing up to %d per author, strongest tag evidence first. '
-           'Tags come from an offline rule-based pass and are a starting point, not a verdict. '
+           'Each passage says how it was tagged: by keyword cues, by meaning (a model compared the passage with the topic), or both. '
+           'Tags are a starting point, not a verdict. '
            '<a href="../?topic=%s">Search within this topic</a>.</p></header><main>'
            % (count, PER_AUTHOR, esc(topic["id"])),
            '<div class="cols">']
@@ -60,10 +62,10 @@ def page(name, topic, columns, count):
         out.append('<section class="col"><h2>%s</h2>' % esc(author))
         if not items:
             out.append('<p class="meta">No tagged passages in the current corpus.</p>')
-        for cite, text in items:
+        for cite, text, src in items:
             ex = text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " ..."
-            out.append('<div class="hit"><div class="cite">%s</div><p class="snippet">%s</p></div>'
-                       % (esc(cite), esc(ex)))
+            out.append('<div class="hit"><div class="cite">%s</div><div class="match">%s</div><p class="snippet">%s</p></div>'
+                       % (esc(cite), esc(SOURCE_LABEL[src]), esc(ex)))
         out.append("</section>")
     out.append('</div></main><footer><p>Public-domain translations. A finding aid, not a doctrinal authority. '
                '<a href="../privacy">Privacy</a></p></footer>'
@@ -80,11 +82,14 @@ def build(data_dir, out_dir):
     written = 0
     for topic in idx["topics"]:
         ids = idx["topic_passages"].get(topic["id"], [])
+        kw = set(idx.get("topic_keyword", {}).get(topic["id"], ids))
+        sem = set(idx.get("topic_semantic", {}).get(topic["id"], []))
         if not ids:
             continue
         columns = []
         for ai, author in enumerate(idx["authors"]):
-            items = [(store["citation"][n], store["text"][n]) for n in ids if store["author"][n] == ai]
+            items = [(store["citation"][n], store["text"][n], ("k" if n in kw else "") + ("s" if n in sem else ""))
+                     for n in ids if store["author"][n] == ai]
             columns.append((author, items[:PER_AUTHOR]))
         with open(os.path.join(out_dir, topic["id"] + ".html"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(page(idx["name"], topic, columns, len(ids)))

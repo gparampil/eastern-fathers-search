@@ -1,0 +1,12 @@
+{
+  "model": "@cf/google/embeddinggemma-2",
+  "dimensions": 768,
+  "index": "efs-passages",
+  "doc_template": "title: {title} | text: {text}",
+  "query_template": "task: search result | query: {query}",
+  "topic_query_text": "{name}: {definition}",
+  "max_query_chars": 200,
+  "min_query_chars": 2,
+  "tokens_per_call": 6000,
+  "chars_per_token": 3.5
+}

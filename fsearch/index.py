@@ -46,7 +46,23 @@ def load_tags(path):
     return tags
 
 
-def build(passages, tags, topics):
+def load_semantic(path):
+    """data/tags/semantic.jsonl -> {passage id: [(topic id, cosine)]}; a missing file means none."""
+    out = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    row = json.loads(line)
+                    out.setdefault(row["id"], []).append((row["topic"], row["score"]))
+    return out
+
+
+def build(passages, tags, topics, semantic=None):
+    """tags: keyword tags {id: [[topic, count]]}; semantic: {id: [(topic, cosine)]}.
+    Each topic list is the union: keyword-tagged passages first (strongest cue evidence, then book
+    order), then semantic-only passages by cosine. topic_keyword is the keyword-only list (old order)
+    and topic_semantic the semantic one, so the source of every tag is known: keyword, semantic or both."""
     authors = sorted({p["author"] for p in passages})
     a_idx = {a: i for i, a in enumerate(authors)}
     postings = {}
@@ -54,16 +70,26 @@ def build(passages, tags, topics):
         for term in set(tokenize(p["text"])):
             postings.setdefault(term, []).append(n)
     by_topic = {t["id"]: [] for t in topics}
+    sem_topic = {t["id"]: [] for t in topics}
     pos = {p["id"]: n for n, p in enumerate(passages)}
     for pid, tl in tags.items():
         if pid not in pos:
             continue
         for tid, score in tl:
             by_topic[tid].append((score, pos[pid]))
-    topic_lists = {}
+    for pid, tl in (semantic or {}).items():
+        if pid not in pos:
+            continue
+        for tid, score in tl:
+            sem_topic[tid].append((score, pos[pid]))
+    topic_keyword, topic_semantic, topic_lists = {}, {}, {}
     for tid, pairs in by_topic.items():
         pairs.sort(key=lambda x: (-x[0], x[1]))  # strongest evidence first, then book order
-        topic_lists[tid] = [n for _, n in pairs]
+        topic_keyword[tid] = [n for _, n in pairs]
+        spairs = sorted(sem_topic[tid], key=lambda x: (-x[0], x[1]))
+        topic_semantic[tid] = [n for _, n in spairs]
+        have = set(topic_keyword[tid])
+        topic_lists[tid] = topic_keyword[tid] + [n for _, n in spairs if n not in have]
     index = {
         "name": NAME,
         "version": 1,
@@ -78,6 +104,8 @@ def build(passages, tags, topics):
         "topics": [{"id": t["id"], "name": t["name"], "definition": t["definition"],
                     "count": len(topic_lists[t["id"]])} for t in topics],
         "topic_passages": topic_lists,
+        "topic_keyword": topic_keyword,
+        "topic_semantic": topic_semantic,
         "terms": {term: delta(ids) for term, ids in sorted(postings.items())},
         "parity": {"stems": [[w, stem(fold(w))] for w in PARITY_WORDS],
                    "tokens": [[t, tokenize(t)] for t in PARITY_TEXTS]},
@@ -97,12 +125,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--passages", default=os.path.join(ROOT, "data", "passages"))
     ap.add_argument("--tags", default=os.path.join(ROOT, "data", "tags", "keyword.jsonl"))
+    ap.add_argument("--semantic", default=os.path.join(ROOT, "data", "tags", "semantic.jsonl"))
     ap.add_argument("--topics", default=os.path.join(ROOT, "topics.yaml"))
     ap.add_argument("--out", default=os.path.join(ROOT, "site", "data"))
     args = ap.parse_args(argv)
     passages = load_passages(args.passages)
     topics = load_vocab(args.topics)
-    index, store = build(passages, load_tags(args.tags), topics)
+    index, store = build(passages, load_tags(args.tags), topics, load_semantic(args.semantic))
     os.makedirs(args.out, exist_ok=True)
     for name, obj in (("index.json", index), ("passages.json", store)):
         path = os.path.join(args.out, name)

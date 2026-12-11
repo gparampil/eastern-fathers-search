@@ -31,6 +31,8 @@
     <li>No user agent, device or browser details, no accounts, no identifier of any kind, no advertising.</li>
   </ul>
   <p>To slow down automated abuse, the server briefly holds a one-way hash of your address in memory. It changes every day, is never written to storage, and cannot be turned back into an address.</p>
+  <h2>Search by meaning</h2>
+  <p>Besides matching your words, a search also looks for passages related in meaning. For that, the text you search for is sent to Cloudflare Workers AI, which turns it into a list of numbers (an embedding) used to find the nearest passages. Cloudflare's model service does not store that text (zero data retention), and this site does not store the embedding. A search that contains an @ sign, a run of six or more digits, a phone number or a web address is not sent. The passages themselves are kept as embeddings in Cloudflare Vectorize; that index holds passage vectors only, never searches. Nothing is generated: the model only ranks real passages. If this service fails or is slow, search quietly falls back to matching words only.</p>
   <h2>Where it is kept</h2>
   <p>In this site's own database on Cloudflare, which also hosts the site. Nothing is sent to any other analytics service. Only the site owner can read the records, through a login-protected page.</p>
   <p>If the owner has switched on Cloudflare Web Analytics, page views are counted by Cloudflare without cookies. It is off unless a token is set in the site's configuration; while it is off, no script from Cloudflare is loaded.</p>

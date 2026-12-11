@@ -1,0 +1,9 @@
+# Build-time helper, never deployed. Run it locally: `npx wrangler dev --port 8812` from this folder.
+# It exposes POST /embed on localhost and forwards texts to Workers AI (the AI binding always
+# reaches Cloudflare's real service, using the existing `wrangler login`; no API token is used).
+name = "efs-embedder-local"
+main = "worker.js"
+compatibility_date = "2026-12-11"
+
+[ai]
+binding = "AI"

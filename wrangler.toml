@@ -22,3 +22,17 @@ database_name = "efs"
 # The efs D1 database (Cloudflare region APAC).
 database_id = "5ca5590b-0cd0-4f07-ae33-1b01f7818566"
 migrations_dir = "migrations"
+
+# Meaning-based search at query time: the AI binding embeds the visitor's query (Workers AI, zero data
+# retention) and Vectorize returns the nearest passage ids. Settings (model, dimensions, index) are in
+# embedding.json. Neither can be simulated locally: in `wrangler dev` both call Cloudflare's real services
+# (AI always does; Vectorize because of remote = true), so local searches use a little of the free allocation.
+# Run local dev as `wrangler dev --name efs-local`: the remote-bindings proxy for a worker named
+# eastern-fathers-search sits behind the Cloudflare Access application and is refused.
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "efs-passages"
+remote = true
