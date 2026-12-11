@@ -163,13 +163,16 @@ def category_of(reason):
 PUBLIC_FIELDS = ("slug", "title", "author", "publisher", "year", "license")
 
 
-def write_manifest(items, out_dir, mode, bundled=()):
+def write_manifest(items, out_dir, mode, bundled=(), live=None):
+    """live: slugs shown on the site. None means every bundled volume is live
+    (the old behaviour); otherwise only the listed slugs carry live=true."""
     os.makedirs(out_dir, exist_ok=True)
     included = []
     for it in items:
         if it["included"]:
             row = {k: it.get(k) for k in PUBLIC_FIELDS}
             row["bundled"] = it["slug"] in bundled  # passages committed in data/passages
+            row["live"] = row["bundled"] if live is None else it["slug"] in live
             included.append(row)
     excluded = [it for it in items if not it["included"]]
     by_reason = {}
@@ -183,6 +186,13 @@ def write_manifest(items, out_dir, mode, bundled=()):
         "excluded_by_reason": by_reason,
         "included": included,
     }
+    old = os.path.join(out_dir, "manifest.json")
+    if os.path.exists(old):
+        # the exclusion summary is written by fsearch.split; keep it across gate runs
+        with open(old, encoding="utf-8") as fh:
+            prev = json.load(fh).get("excluded_authors")
+        if prev is not None:
+            manifest["excluded_authors"] = prev
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, ensure_ascii=False, indent=2)
     return manifest, excluded
@@ -197,8 +207,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     items = scan(args.source, args.mode)
     out = os.path.join(args.root, "data" if args.mode == "public" else "data-private")
-    from .profiles import PROFILES
-    manifest, excluded = write_manifest(items, out, args.mode, set(PROFILES))
+    from .profiles import LIVE, PROFILES
+    manifest, excluded = write_manifest(items, out, args.mode, set(PROFILES), LIVE)
     # the excluded list never goes into the public tree
     priv = os.path.join(args.root, "data-private")
     os.makedirs(priv, exist_ok=True)

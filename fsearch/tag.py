@@ -16,6 +16,7 @@ Usage
   python -m fsearch.tag estimate --source DIR [--passages DIR]
 """
 import argparse
+import collections
 import glob
 import json
 import math
@@ -48,9 +49,23 @@ def load_vocab(path=None):
     return topics
 
 
-def load_passages(passages_dir):
+def staged_sources(manifest_path):
+    """Slugs the manifest marks live=false (split and tagged, not yet on the site)."""
+    if not manifest_path or not os.path.exists(manifest_path):
+        return set()
+    with open(manifest_path, encoding="utf-8") as fh:
+        m = json.load(fh)
+    return {i["slug"] for i in m.get("included", []) if i.get("live") is False}
+
+
+def load_passages(passages_dir, live_manifest=None):
+    """All passages under passages_dir. With live_manifest, volumes the manifest
+    marks live=false are left out (they are staged, not on the site)."""
     out = []
+    skip = staged_sources(live_manifest)
     for path in sorted(glob.glob(os.path.join(passages_dir, "*.jsonl"))):
+        if os.path.basename(path)[:-6] in skip:
+            continue
         with open(path, encoding="utf-8") as fh:
             out.extend(json.loads(line) for line in fh if line.strip())
     return out
@@ -71,11 +86,14 @@ def compile_cues(topics):
     return compiled
 
 
-def count_cue(tokens, seq):
+def count_cue(tokens, seq, counts=None):
     n, hits = len(seq), 0
+    if counts is None:
+        counts = collections.Counter(tokens)
     if n == 1:
-        w = seq[0]
-        return sum(1 for x in tokens if x == w)
+        return counts.get(seq[0], 0)
+    if any(w not in counts for w in seq):  # a phrase cannot occur unless every word does
+        return 0
     for i in range(len(tokens) - n + 1):
         if tuple(tokens[i:i + n]) == seq:
             hits += 1
@@ -84,10 +102,11 @@ def count_cue(tokens, seq):
 
 def tag_passage(tokens, compiled):
     scored = []
+    counts = collections.Counter(tokens)
     for tid, seqs in compiled.items():
         total, distinct = 0, 0
         for seq in seqs:
-            c = count_cue(tokens, seq)
+            c = count_cue(tokens, seq, counts)
             if c:
                 total += c
                 distinct += 1

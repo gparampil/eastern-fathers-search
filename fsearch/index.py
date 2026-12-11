@@ -128,8 +128,10 @@ def main(argv=None):
     ap.add_argument("--semantic", default=os.path.join(ROOT, "data", "tags", "semantic.jsonl"))
     ap.add_argument("--topics", default=os.path.join(ROOT, "topics.yaml"))
     ap.add_argument("--out", default=os.path.join(ROOT, "site", "data"))
+    ap.add_argument("--manifest", default=os.path.join(ROOT, "data", "manifest.json"),
+                    help="volumes with live=false are staged and kept out of the site index")
     args = ap.parse_args(argv)
-    passages = load_passages(args.passages)
+    passages = load_passages(args.passages, args.manifest)
     topics = load_vocab(args.topics)
     index, store = build(passages, load_tags(args.tags), topics, load_semantic(args.semantic))
     os.makedirs(args.out, exist_ok=True)

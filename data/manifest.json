@@ -18,7 +18,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-02-second-century-fathers",
@@ -27,7 +28,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-04-third-century-fathers-origen",
@@ -36,7 +38,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-05-hippolytus-cyprian-caius-novatian",
@@ -45,7 +48,8 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1886,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-06-gregory-thaumaturgus-dionysius-africanus-methodius",
@@ -54,7 +58,8 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1886,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-07-apostolic-constitutions-didache",
@@ -63,7 +68,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "anf-09-origen-commentaries-and-recent-discoveries",
@@ -72,7 +78,8 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1897,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "cyril-alexandria-commentary-john-vol1-pusey",
@@ -81,7 +88,8 @@
       "publisher": "Library of the Fathers 43 (Oxford: Parker)",
       "year": 1874,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "cyril-alexandria-commentary-john-vol2-pusey",
@@ -90,7 +98,8 @@
       "publisher": "Library of the Fathers 48 (London: Walter Smith)",
       "year": 1885,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol1",
@@ -99,7 +108,8 @@
       "publisher": "Oxford University Press",
       "year": 1859,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol2",
@@ -108,7 +118,8 @@
       "publisher": "Oxford University Press",
       "year": 1859,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "eusebius-proof-of-the-gospel-ferrar-vol1",
@@ -117,7 +128,8 @@
       "publisher": "",
       "year": 1920,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "eusebius-proof-of-the-gospel-ferrar-vol2",
@@ -126,7 +138,8 @@
       "publisher": "",
       "year": 1920,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "isaac-of-nineveh-mystic-treatises-wensinck",
@@ -135,7 +148,8 @@
       "publisher": "Koninklijke Akademie van Wetenschappen, Amsterdam",
       "year": 1923,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "john-of-damascus-orthodox-faith",
@@ -144,7 +158,8 @@
       "publisher": "Public-domain OCR text",
       "year": null,
       "license": "public-domain",
-      "bundled": false
+      "bundled": false,
+      "live": false
     },
     {
       "slug": "narsai-liturgical-homilies-connolly",
@@ -153,7 +168,8 @@
       "publisher": "Cambridge University Press (Texts and Studies 8.1)",
       "year": 1909,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf1-09-chrysostom-priesthood",
@@ -162,7 +178,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1889,
       "license": "public-domain",
-      "bundled": true
+      "bundled": true,
+      "live": true
     },
     {
       "slug": "npnf1-10-chrysostom-matthew",
@@ -171,7 +188,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1888,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf1-11-chrysostom-acts-romans",
@@ -180,7 +198,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1889,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf1-12-chrysostom-corinthians",
@@ -189,7 +208,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1889,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf1-13-chrysostom-galatians-philemon",
@@ -198,7 +218,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1889,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf1-14-chrysostom-john-hebrews",
@@ -207,7 +228,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1889,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-01-eusebius-church-history",
@@ -216,7 +238,8 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1890,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-03-theodoret-jerome-gennadius-rufinus",
@@ -225,7 +248,8 @@
       "publisher": "CCEL (Christian Literature Publishing Co.)",
       "year": 1892,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-04-athanasius",
@@ -234,7 +258,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1892,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-05-gregory-nyssa",
@@ -243,7 +268,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1893,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-07-cyril-gregory-nazianzen",
@@ -252,7 +278,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1894,
       "license": "public-domain",
-      "bundled": false
+      "bundled": true,
+      "live": false
     },
     {
       "slug": "npnf2-08-basil",
@@ -261,7 +288,8 @@
       "publisher": "Christian Classics Ethereal Library (CCEL), Grand Rapids, MI (PDF rendering)",
       "year": 1894,
       "license": "public-domain",
-      "bundled": true
+      "bundled": true,
+      "live": true
     },
     {
       "slug": "npnf2-13-ephrem-aphrahat",
@@ -270,7 +298,138 @@
       "publisher": "Christian Literature Publishing Co.",
       "year": 1898,
       "license": "public-domain",
-      "bundled": true
+      "bundled": true,
+      "live": true
+    }
+  ],
+  "excluded_authors": [
+    {
+      "author": "Anonymous Latin (Scillitan Martyrs)",
+      "reason": "Latin West (owner decision 2026-12-11): Latin martyr acts from Carthage (ANF 9)",
+      "volumes": [
+        "anf-09-origen-commentaries-and-recent-discoveries"
+      ],
+      "passages_dropped": 9
+    },
+    {
+      "author": "Anonymous Latin appendix (Cyprianic controversy)",
+      "reason": "Latin West (owner decision 2026-12-11): Roman and Carthaginian council records, an anonymous treatise against Novatian and an anonymous treatise on re-baptism, all Latin (ANF 5 appendix)",
+      "volumes": [
+        "anf-05-hippolytus-cyprian-caius-novatian"
+      ],
+      "passages_dropped": 65
+    },
+    {
+      "author": "Arnobius",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-06-gregory-thaumaturgus-dionysius-africanus-methodius"
+      ],
+      "passages_dropped": 408
+    },
+    {
+      "author": "Commodian",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-04-third-century-fathers-origen"
+      ],
+      "passages_dropped": 80
+    },
+    {
+      "author": "Constantine the Great",
+      "reason": "Latin West (owner decision 2026-12-11): Oration to the Assembly of the Saints, written in Latin and translated into Greek by Eusebius's court translators",
+      "volumes": [
+        "npnf2-01-eusebius-church-history"
+      ],
+      "passages_dropped": 64
+    },
+    {
+      "author": "Cyprian",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-05-hippolytus-cyprian-caius-novatian"
+      ],
+      "passages_dropped": 525
+    },
+    {
+      "author": "Gennadius",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 103
+    },
+    {
+      "author": "Jerome",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 460
+    },
+    {
+      "author": "Lactantius",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-07-apostolic-constitutions-didache"
+      ],
+      "passages_dropped": 1001
+    },
+    {
+      "author": "Minucius Felix",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-04-third-century-fathers-origen"
+      ],
+      "passages_dropped": 79
+    },
+    {
+      "author": "Novatian",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-05-hippolytus-cyprian-caius-novatian"
+      ],
+      "passages_dropped": 103
+    },
+    {
+      "author": "Pontius the Deacon",
+      "reason": "Latin West (owner decision 2026-12-11): Life and Passion of Cyprian, written in Latin (ANF 5)",
+      "volumes": [
+        "anf-05-hippolytus-cyprian-caius-novatian"
+      ],
+      "passages_dropped": 25
+    },
+    {
+      "author": "Rufinus",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "npnf2-03-theodoret-jerome-gennadius-rufinus"
+      ],
+      "passages_dropped": 237
+    },
+    {
+      "author": "Tertullian",
+      "reason": "Latin West (owner decision 2026-12-11)",
+      "volumes": [
+        "anf-04-third-century-fathers-origen"
+      ],
+      "passages_dropped": 315
+    },
+    {
+      "author": "Venantius Fortunatus",
+      "reason": "Latin West (owner decision 2026-12-11): Latin poet, Poem on Easter (ANF 7)",
+      "volumes": [
+        "anf-07-apostolic-constitutions-didache"
+      ],
+      "passages_dropped": 5
+    },
+    {
+      "author": "Victorinus of Pettau",
+      "reason": "Latin West (owner decision 2026-12-11): Latin commentator, Creation of the World and Commentary on the Apocalypse (ANF 7)",
+      "volumes": [
+        "anf-07-apostolic-constitutions-didache"
+      ],
+      "passages_dropped": 96
     }
   ]
 }
