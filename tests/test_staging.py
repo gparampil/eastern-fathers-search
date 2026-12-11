@@ -57,6 +57,15 @@ class Exclusions(unittest.TestCase):
         for r in recs:
             self.assertIn("Latin West", r["reason"] if r["author"] in EXCLUDED_AUTHORS else "Latin West")
 
+    def test_kept_authors_are_still_present(self):
+        seen = set()
+        for path in glob.glob("data/passages/anf-*.jsonl"):
+            with open(path, encoding="utf-8") as fh:
+                for line in fh:
+                    seen.add(json.loads(line)["author"])
+        for name in ("Hippolytus of Rome", "Clement of Rome", "Caius of Rome", "Origen", "Irenaeus of Lyons"):
+            self.assertIn(name, seen)
+
     def test_drop_excluded_counts(self):
         recs = [{"author": "Tertullian"}, {"author": "Origen"}, {"author": "Tertullian"}]
         kept, dropped = split.drop_excluded(recs)
@@ -121,6 +130,29 @@ class Rules(unittest.TestCase):
                              self.profile(anchors=[("work", 1, "Homily I.", "w")], sequential=False,
                                           end_re=[r"^INDEX OF SUBJECTS"]))
         self.assertEqual(len(works[0]["units"]), 1)
+
+    def test_dynamic_works_start_where_numbering_restarts(self):
+        prof = self.profile(sequential=False, works=[], dynamic_works={"title_re": r"^The Epistle .*$", "mode": "chaptitle"})
+        lines = ["The Epistle of A", "Chapter I.—One", "alpha", "Chapter II.—Two", "beta",
+                 "The Epistle of B", "Chapter I.—One again", "gamma"]
+        works = self.segment(lines, prof)
+        self.assertEqual([w["title"] for w in works], ["The Epistle of A", "The Epistle of B"])
+        self.assertEqual([len(w["units"]) for w in works], [2, 1])
+
+    def test_chaptitle_units_and_book_prefix(self):
+        prof = self.profile(sequential=False, prefix_kinds=("book",), prefix_apply=("chapter",),
+                            works=[("w", "Work", "w", "Chapter", "chaptitle")],
+                            anchors=[("work", 1, "Book I.", "w")])
+        works = self.segment(["Book I.", "Chapter I.—Start", "text", "Book II.", "Chapter I.—Again", "more"], prof)
+        self.assertEqual([u.label for u in works[0]["units"]], ["Book 1, Chapter 1", "Book 2, Chapter 1"])
+
+    def test_footer_heading_is_recovered_once_per_book(self):
+        lines = ["body one", "10", "Book VI.", "--- Page 2 ---", "body two", "11", "Book VI.", "--- Page 3 ---", "body three"]
+        markers = [i + 1 for i, ln in enumerate(lines) if ln.startswith("--- Page")]
+        cleaned = split.strip_pdf_furniture(lines)
+        out = split.add_footer_headings(lines, cleaned, markers, r"^Book [IVXL]+\.?$")
+        self.assertEqual([t for _, t in out if t == "Book VI."], ["Book VI."])
+        self.assertEqual(out[0][1], "Book VI.")
 
     def test_bracket_sections_become_numbered(self):
         d = make_source({"v": (None, "Homily I.\n" + "word " * 80 + "\n[2.] Second part " + "w " * 140 + "\n")})
