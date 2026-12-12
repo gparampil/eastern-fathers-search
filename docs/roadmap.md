@@ -44,6 +44,6 @@ Free limits to check before each package: Workers AI 10k neurons a day; Vectoriz
 Review record: `docs/security-and-legal.md`. Done: strict security headers (CSP, framing, HSTS), JSON-only POSTs, timestamps to the hour, 12-month automatic deletion (daily cron), privacy page rewrite, legal footer, non-US rights note.
 
 1. **Contact route.** Done 2026-12-12: George P, gparampil@hotmail.com, on the privacy page, footer and Sources page.
-2. **GitHub issue fallback.** When a request fails, the visitor is offered a pre-filled GitHub issue, which only works once the repo is public.
-3. **Translator dates.** The NPNF2-13 translators J. T. Sarsfield Stopford and A. Edward Johnston have unconfirmed death dates. The volume was published in 1898, so this is a low risk.
+2. **GitHub issue fallback.** Done 2026-12-12: the repo is public, so the pre-filled issue link works (GitHub asks visitors to sign in).
+3. **Translator dates.** Resolved 2026-12-12: Stopford and Johnston translated for the 1898 NPNF2-13 volume. To be in copyright under life-plus-70 they would have had to die in 1956 or later, decades after working as adult scholars. The texts are public domain in the US regardless, and the copyright contact handles any claim.
 4. **Rate limits.** These are per-isolate only (there is no WAF on workers.dev). On the free plan, abuse can only exhaust the daily allowance; it cannot create a bill.
