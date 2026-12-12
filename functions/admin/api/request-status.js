@@ -1,6 +1,6 @@
 // POST /admin/api/request-status {id, status}: triage a request.
 import { requireAccess, sameOrigin } from "../../_lib/access.js";
-import { readJsonCapped, validateStatusChange } from "../../_lib/validate.js";
+import { readJsonCapped, isJsonRequest, validateStatusChange } from "../../_lib/validate.js";
 
 const json = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -10,6 +10,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== "POST") { return new Response("method not allowed", { status: 405, headers: { allow: "POST" } }); }
   if (!sameOrigin(request)) { return json(403, { ok: false, error: "cross-origin" }); }
   if (!env.DB) { return json(503, { ok: false, error: "database not configured" }); }
+  if (!isJsonRequest(request)) { return json(415, { ok: false, error: "content-type must be application/json" }); }
   const body = await readJsonCapped(request);
   if (body.tooLarge) { return json(413, { ok: false, error: "too large" }); }
   if (body.invalid) { return json(400, { ok: false, error: "invalid json" }); }

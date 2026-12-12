@@ -12,9 +12,16 @@ const PASSAGE_ID = /^[A-Za-z0-9._:\-]{1,120}$/;
 const FILTER_VALUE = /^[a-z0-9][a-z0-9\-_]{0,59}$/i;
 const PAGE = /^\/[A-Za-z0-9._\/\-]{0,59}$/;
 
-/** UTC ISO timestamp cut to the minute, e.g. 2026-12-11T09:41Z. */
-export function minuteStamp(now = new Date()) {
-  return now.toISOString().slice(0, 16) + "Z";
+/** UTC ISO timestamp cut to the hour, e.g. 2026-12-11T09:00Z. Coarse on purpose: with city and query
+ *  stored, a minute-level time could single out one visitor in a small town. */
+export function hourStamp(now = new Date()) {
+  return now.toISOString().slice(0, 13) + ":00Z";
+}
+
+/** True when the request declares a JSON body: content-type application/json, any case, parameters allowed. */
+export function isJsonRequest(request) {
+  const ct = request.headers.get("content-type") || "";
+  return /^application\/json\s*(;|$)/i.test(ct.trim());
 }
 
 const GEO_MAX = 64;
@@ -36,7 +43,7 @@ function isPlainObject(o) { return o !== null && typeof o === "object" && !Array
 export function validateEvent(o, now = new Date()) {
   if (!isPlainObject(o)) { return { ok: false, error: "body must be an object" }; }
   if (typeof o.kind !== "string" || !KINDS.includes(o.kind)) { return { ok: false, error: "bad kind" }; }
-  const row = { ts: minuteStamp(now), kind: o.kind, q: null, results: null, zero: null,
+  const row = { ts: hourStamp(now), kind: o.kind, q: null, results: null, zero: null,
                 passage_id: null, filter_type: null, filter_value: null, page: null };
   if (typeof o.page === "string" && PAGE.test(o.page)) { row.page = o.page; }
   if (o.kind === "search") {
@@ -65,7 +72,7 @@ export function validateRequest(o, now = new Date()) {
   if (typeof o.source !== "string" || !SOURCES.includes(o.source)) { return { ok: false, error: "bad source" }; }
   const text = analyticsText(o.text, MAX_REQUEST);
   if (!text) { return { ok: false, error: "empty text" }; }
-  return { ok: true, row: { ts: minuteStamp(now), text, source: o.source, status: "new" } };
+  return { ok: true, row: { ts: hourStamp(now), text, source: o.source, status: "new" } };
 }
 
 export function validateStatusChange(o) {

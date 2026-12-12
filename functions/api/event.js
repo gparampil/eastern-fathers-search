@@ -1,5 +1,5 @@
 // POST /api/event: one analytics event from the browser. No identifier is stored.
-import { validateEvent, readJsonCapped, geoFromRequest } from "../_lib/validate.js";
+import { validateEvent, readJsonCapped, isJsonRequest, geoFromRequest } from "../_lib/validate.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
 const limiter = makeLimiter({ capacity: 40, refillPerSec: 0.5 });
@@ -8,6 +8,7 @@ const json = (status, obj) => new Response(JSON.stringify(obj), { status, header
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") { return new Response("method not allowed", { status: 405, headers: { allow: "POST" } }); }
   if (!limiter.take(await visitorKey(request))) { return new Response("slow down", { status: 429 }); }
+  if (!isJsonRequest(request)) { return json(415, { ok: false, error: "content-type must be application/json" }); }
   const body = await readJsonCapped(request);
   if (body.tooLarge) { return new Response(null, { status: 204 }); } // ignored on purpose
   if (body.invalid) { return json(400, { ok: false, error: "invalid json" }); }

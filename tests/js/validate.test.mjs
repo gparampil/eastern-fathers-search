@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateEvent, validateRequest, validateStatusChange, minuteStamp, readJsonCapped } from "../../functions/_lib/validate.js";
+import { validateEvent, validateRequest, validateStatusChange, hourStamp, readJsonCapped } from "../../functions/_lib/validate.js";
 import { makeLimiter } from "../../functions/_lib/ratelimit.js";
 
 const NOW = new Date("2026-12-11T09:41:37.123Z");
 
-test("minute stamp", () => { assert.equal(minuteStamp(NOW), "2026-12-11T09:41Z"); });
+test("hour stamp", () => { assert.equal(hourStamp(NOW), "2026-12-11T09:00Z"); });
 
 test("search event: normalised, capped, zero derived", () => {
   const v = validateEvent({ kind: "search", q: "  Fasting  ", results: 0, page: "/index.html" }, NOW);
   assert.ok(v.ok);
-  assert.deepEqual(v.row, { ts: "2026-12-11T09:41Z", kind: "search", q: "fasting", results: 0, zero: 1,
+  assert.deepEqual(v.row, { ts: "2026-12-11T09:00Z", kind: "search", q: "fasting", results: 0, zero: 1,
     passage_id: null, filter_type: null, filter_value: null, page: "/index.html" });
   assert.equal(validateEvent({ kind: "search", q: "x".repeat(300), results: 4 }, NOW).row.q.length, 80);
   assert.equal(validateEvent({ kind: "search", q: "a", results: 4 }, NOW).row.zero, 0);
