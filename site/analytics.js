@@ -1,7 +1,7 @@
 /* First-party analytics and the privacy filter. Mirrors fsearch/redact.py and
    functions/_lib/redact.js (tests run all three). Events go to this site's own
-   /api/event and requests to /api/request; no third-party script is loaded, except the
-   optional Cloudflare Web Analytics beacon when cfBeaconToken is set in config.js. */
+   /api/event and requests to /api/request; no third-party script is loaded. An optional Cloudflare Web
+   Analytics beacon exists but is off (cfBeaconToken is empty in config.js) and is blocked by the CSP. */
 (function () {
   "use strict";
   var MAX_QUERY = 80, MAX_REQUEST = 120, REDACTED = "[redacted]";
@@ -20,7 +20,10 @@
   var cfg = (typeof window !== "undefined" && window.EFS_CONFIG) || {};
   var token = typeof cfg.cfBeaconToken === "string" ? cfg.cfBeaconToken.trim() : "";
 
-  /* Optional page views through Cloudflare Web Analytics (cookieless). Off while the token is empty. */
+  /* Optional page views through Cloudflare Web Analytics (cookieless). Off while the token is empty.
+     Do not enable it without first (1) allowing https://static.cloudflareinsights.com in script-src and
+     https://cloudflareinsights.com in connect-src of the CSP (src/worker.js SITE_CSP and site/_headers) and
+     (2) updating the "About & privacy" page, which says no third-party analytics are enabled. */
   function loadBeacon() {
     if (!token || !/^[a-f0-9]{16,64}$/i.test(token) || typeof document === "undefined") { return; }
     var s = document.createElement("script");

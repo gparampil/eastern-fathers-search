@@ -16,8 +16,6 @@ const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status
 // Responses the Worker builds itself (JSON, plain text) get a CSP that allows nothing; admin HTML and scripts served
 // from ASSETS get the site policy.
 export const SITE_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
-// The admin page carries one inline <style> block (site/admin/index.html), so admin pages also allow inline styles until it moves into a file.
-export const ADMIN_CSP = SITE_CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 const BASE_HEADERS = {
   "x-content-type-options": "nosniff",
@@ -65,7 +63,7 @@ export async function route(request, env, ctx) {
     const res = await adminMiddleware(context(request, env, ctx, next));
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     const builtByCode = ct.startsWith("application/json") || ct.startsWith("text/plain") || !ct;
-    return withHeaders(res, { ...SECURITY_HEADERS, ...(builtByCode ? {} : { "content-security-policy": ADMIN_CSP }), ...ADMIN_HEADERS });
+    return withHeaders(res, { ...SECURITY_HEADERS, ...(builtByCode ? {} : { "content-security-policy": SITE_CSP }), ...ADMIN_HEADERS });
   }
 
   return env.ASSETS.fetch(request);

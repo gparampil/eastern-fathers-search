@@ -276,3 +276,8 @@ body[data-view="results"] [data-home] { display: none !important; }
 .in-table { font: var(--t-sm)/1.45 var(--sans); }
 .admin-grid .status-note { font-size: var(--t-xs); color: var(--muted); margin-left: var(--s2); }
 .theme-btn svg { width: 22px; height: 22px; }
+
+/* Utility classes that replace inline styles (the CSP forbids style attributes) */
+.spacer { height: var(--s6); }
+#latin-note { margin-top: var(--s4); max-width: var(--measure); }
+.latin-h { margin-top: var(--s5); }

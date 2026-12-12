@@ -1,7 +1,7 @@
 // Authenticated admin requests through the Worker: content-type check and CSP per response kind.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { route, SITE_CSP, ADMIN_CSP, API_CSP } from "../../src/worker.js";
+import { route, SITE_CSP, API_CSP } from "../../src/worker.js";
 import { resetCertCache } from "../../functions/_lib/access.js";
 
 const DOMAIN = "team.cloudflareaccess.com", AUD = "aud-tag-1";
@@ -37,14 +37,13 @@ test("admin request-status: 415 for a wrong content-type, 200 for JSON with a ch
   assert.equal(updates.length, 1);
 });
 
-test("admin HTML and scripts get the admin site CSP; admin JSON gets the strict one", async () => {
+test("admin HTML and scripts get the site CSP; admin JSON gets the strict one", async () => {
   const html = await call(await authed("/admin/"));
-  assert.equal(html.headers.get("content-security-policy"), ADMIN_CSP);
+  assert.equal(html.headers.get("content-security-policy"), SITE_CSP);
   const js = await call(await authed("/admin/admin.js"));
-  assert.equal(js.headers.get("content-security-policy"), ADMIN_CSP);
+  assert.equal(js.headers.get("content-security-policy"), SITE_CSP);
   const j = await call(await authed("/admin/api/nope"));
   assert.equal(j.headers.get("content-security-policy"), API_CSP);
   assert.equal(html.headers.get("x-frame-options"), "DENY");
-  assert.ok(ADMIN_CSP.startsWith(SITE_CSP.split("style-src")[0]));
-  assert.ok(!ADMIN_CSP.includes("script-src 'self' 'unsafe"));
+  assert.ok(!SITE_CSP.includes("unsafe"));
 });

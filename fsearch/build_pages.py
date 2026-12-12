@@ -14,8 +14,6 @@ EXCERPT = 420        # characters of a passage shown before "Read full passage"
 SHORT = 240          # passages at most this long need no expand button
 MANIFEST = os.path.join(ROOT, "data", "manifest.json")
 EXCLUDED_AUTHORS = os.path.join(ROOT, "data", "excluded-authors.yaml")
-THEME_INIT = ("<script data-theme-init>try{var t=localStorage.getItem('efs-theme');"
-              "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>")
 NAV = (("Search", ""), ("Topics", "topics/"), ("Sources", "sources"), ("About &amp; privacy", "privacy"))
 # Translator or editor where NOTICE (or the approved mockup) records one; everything else shows a dash.
 TRANSLATORS = {
@@ -88,7 +86,7 @@ def head(name, title, desc, canonical, prefix, og_type="website", noindex=False)
            '<meta property="og:type" content="%s"><meta property="og:site_name" content="%s">' % (og_type, esc(name, quote=True)),
            '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
            '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(canonical, quote=True)),
-           THEME_INIT,
+           '<script src="%stheme-init.js"></script>' % prefix,
            '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body>' % (prefix, prefix)]
     return "".join(out)
 
@@ -289,11 +287,11 @@ def sources_page(name, idx, store, manifest, latin):
               "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are"),
            '<div class="table-wrap"><table class="sources-table"><caption>Searchable now</caption>%s<tbody>%s</tbody></table></div>'
            % (head_row, "".join(row(r, c, a, ok) for r, c, a in live)),
-           '<div style="height:var(--s6)"></div>',
+           '<div class="spacer"></div>',
            '<div class="table-wrap"><table class="sources-table"><caption>Coming soon</caption>%s<tbody>%s</tbody></table></div>'
            % (head_row, "".join(row(r, 0, [], later) for r in soon))]
     if latin_slugs & {r["slug"] for r in soon}:
-        out.append('<p class="small sans muted" id="latin-note" style="margin-top:var(--s4);max-width:var(--measure)">&dagger; This volume includes '
+        out.append('<p class="small sans muted" id="latin-note">&dagger; This volume includes '
                    'Latin West writers (listed below). Their passages are dropped when the volume is indexed, so only its Eastern authors '
                    'will be searchable. Translator and editor details are shown where NOTICE records them; the rest are still to be filled in.</p>')
     out.append('<h2>Excluded</h2><div class="measure"><p>%d candidate volumes failed the rights check. They are listed by reason only; '
@@ -314,7 +312,7 @@ def sources_page(name, idx, store, manifest, latin):
     out.append('<div class="table-wrap"><table><caption class="sr">Excluded volumes by reason</caption>'
                '<thead><tr><th scope="col">Reason</th><th scope="col" class="n">Volumes</th></tr></thead><tbody>%s</tbody></table></div>' % body)
     names = sorted({r["author"] for r in latin}, key=str.lower)
-    out.append('<div class="measure" id="latin"><h3 style="margin-top:var(--s5)">Latin West writers</h3>'
+    out.append('<div class="measure" id="latin"><h3 class="latin-h">Latin West writers</h3>'
                '<p>Writers of the Latin West are outside the scope of this site. That is an editorial choice made by the site&rsquo;s owner, '
                'not a rights ruling.%s</p>' % (" The writers left out are: %s." % esc("; ".join(names)) if names else ""))
     out.append('<p class="small sans muted">Know of a free translation we should check? Use the request box on the <a href="./">search page</a>.</p></div>')
