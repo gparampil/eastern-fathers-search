@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy | Eastern Fathers Search</title>
-<meta name="description" content="What Eastern Fathers Search counts, and what it does not.">
+<title>About &amp; privacy | Eastern Fathers Search</title>
+<meta name="description" content="What Eastern Fathers Search is, what it records when you use it, and what it does not.">
 <link rel="canonical" href="https://eastern-fathers-search.gparampil.workers.dev/privacy">
 <meta name="color-scheme" content="light dark">
 <script src="theme-init.js"></script>
@@ -20,39 +20,41 @@
 <main id="main">
 <div class="measure">
 <h1>About and privacy</h1>
-<p class="lede">Eastern Fathers Search is a finding aid for the Eastern Church Fathers in public-domain English translations. It keeps a small record of how it is used, so the author can see which topics people look for and which are missing. It does not record who you are.</p>
-<h2>What is stored</h2>
-  <ul>
-    <li>Search terms, after the filter below has been applied, and how many results each search returned.</li>
-    <li>Which passages are opened to read in full (the passage id).</li>
-    <li>Use of the topic and author filters.</li>
-    <li>The text typed into the request box, or the search term sent with the Request button, after the same filter.</li>
-    <li>The country, region and city that Cloudflare works out from your connection, saved with each search, opened passage, filter use and request. Your browser does not send them and you cannot change them from the page.</li>
-    <li>The time of each of these, to the minute, in UTC, and the page it happened on.</li>
-  </ul>
-  <p>A search term or request that contains an @ sign, a run of six or more digits, a phone number written with spaces or dashes, or a web address is not recorded; only the word "redacted" is stored in its place. The filter runs in your browser and again on the server.</p>
-  <p>With very little traffic, a city together with a search could narrow down who made it. If that worries you, do not search for anything that points to you personally.</p>
-  <h2>What is not stored</h2>
-  <ul>
-    <li>No IP addresses, and no coordinates, postal code, time zone or network details behind the country, region and city.</li>
-    <li>No cookies.</li>
-    <li>No user agent, device or browser details, no accounts, no identifier of any kind, no advertising.</li>
-  </ul>
-  <p>To slow down automated abuse, the server briefly holds a one-way hash of your address in memory. It changes every day, is never written to storage, and cannot be turned back into an address.</p>
-  <h2>Search by meaning</h2>
-  <p>Besides matching your words, a search also looks for passages related in meaning. For that, the text you search for is sent to Cloudflare Workers AI, which turns it into a list of numbers (an embedding) used to find the nearest passages. Cloudflare's model service does not store that text (zero data retention), and this site does not store the embedding. A search that contains an @ sign, a run of six or more digits, a phone number or a web address is not sent. The passages themselves are kept as embeddings in Cloudflare Vectorize; that index holds passage vectors only, never searches. Nothing is generated: the model only ranks real passages. If this service fails or is slow, search quietly falls back to matching words only.</p>
-  <h2>Where it is kept</h2>
-  <p>In this site's own database on Cloudflare, which also hosts the site. Nothing is sent to any other analytics service. Only the site owner can read the records, through a login-protected page.</p>
-  <p>If the owner has switched on Cloudflare Web Analytics, page views are counted by Cloudflare without cookies. It is off unless a token is set in the site's configuration; while it is off, no script from Cloudflare is loaded.</p>
-  <p>A request that cannot be sent (for example, if your browser or network blocks it) is not stored; the page then offers a pre-filled GitHub issue instead.</p>
-  <h2>Questions</h2>
-  <p>Open an issue at <a href="https://github.com/gparampil/eastern-fathers-search/issues">the project repository</a>.</p>
+<p class="lede">Eastern Fathers Search is a finding aid for the Eastern Church Fathers in public-domain English translations. It keeps a small record of how it is used, so the site&rsquo;s owner can see which topics people look for and which are missing. It does not record who you are.</p>
+<h2>About</h2>
+<p>This is a topical finding aid over public-domain translations of the Eastern Church Fathers. It is run privately by the site&rsquo;s owner and is not affiliated with any church body. See <a href="sources">Sources</a> for the volumes it draws on.</p>
+<h2>What we record when you search</h2>
+<ul>
+  <li>Your search text, lower-cased and cut to 80 characters. Anything that looks like an email address, a phone number, a long number or a web address is replaced by &ldquo;[redacted]&rdquo; in your browser before it is sent, and again on the server.</li>
+  <li>The number of results.</li>
+  <li>Which passages you open, and which filters you use.</li>
+  <li>The time, to the hour, in UTC.</li>
+  <li>Your approximate country, region and city, as worked out by Cloudflare from your connection. Your browser does not send these and you cannot change them from the page.</li>
+</ul>
+<p>Requests typed in the request box are stored the same way. If a request cannot be sent, the page offers a pre-filled GitHub issue instead; that goes to GitHub only if you choose to submit it.</p>
+<h2>What we do not record</h2>
+<ul>
+  <li>No IP address.</li>
+  <li>No cookies or local identifiers for visitors. The only local storage is your light or dark choice, kept in your browser and never sent to us.</li>
+  <li>No accounts, no advertising, no third-party trackers or analytics, and no fingerprinting.</li>
+</ul>
+<p>To slow down automated abuse, the server briefly holds a one-way hash of your address in memory. It changes every day, is never written to storage, and cannot be turned back into an address.</p>
+<h2>Meaning search</h2>
+<p>Besides matching your words, a search also looks for passages related in meaning. For that, your search text is sent to Cloudflare Workers AI, which turns it into numbers for matching. Cloudflare does not keep it or train on it (zero data retention), and no text is generated. A search that looks like it contains an email address, a phone number, a long number or a web address is not sent. If the service fails or is slow, search falls back to matching words only.</p>
+<h2>A caution</h2>
+<p>A city together with a search could point to a person in a small place. Please do not type names or personal details into the search or the request box.</p>
+<h2>Who handles the data</h2>
+<p>Cloudflare hosts the site, the database and the AI step, as a service provider. Records are stored in Cloudflare&rsquo;s D1 database (APAC region). Only the site&rsquo;s owner can read them, through admin pages that sit behind Cloudflare Access.</p>
+<h2>How long</h2>
+<p>Search records and finished requests are deleted automatically after 12 months.</p>
+<h2>Your rights</h2>
+<p>Because nothing ties a record to you, we usually cannot find &ldquo;your&rdquo; records. You can still ask about, or object to, the processing: use the request box on the <a href="./">search page</a> and start your note with &ldquo;Privacy:&rdquo;. This approach follows the principles of India&rsquo;s Digital Personal Data Protection Act 2023 and the EU and UK GDPR: data minimisation, purpose limitation and storage limitation.</p>
+<h2>Changes</h2>
+<p>Last updated 12 December 2026.</p>
 </div>
 </main>
-<footer class="site-foot"><div class="in">
-<p>Passages are from public-domain translations. This is a finding aid, not a doctrinal authority.<br>
-<a href="./">Search</a> &middot; <a href="sources">Sources</a></p>
-</div></footer>
+<footer class="site-foot"><div class="in"><p>Passages are from public-domain English translations (see Sources). Topic filing and meaning search are automated and can be wrong; this is a finding aid, not a doctrinal authority. Code and passage data: MIT licence. Copyright or privacy concern? Use the request box on the search page, starting your note with &ldquo;Copyright:&rdquo; or &ldquo;Privacy:&rdquo;; texts are removed promptly when a concern is upheld.</p>
+<p><a href="sources">Sources</a> &middot; <a href="privacy">About &amp; privacy</a></p></div></footer>
 <script src="config.js"></script>
 <script src="analytics.js"></script>
 </body>

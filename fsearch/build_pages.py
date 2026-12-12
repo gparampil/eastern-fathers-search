@@ -101,10 +101,20 @@ def header(name, prefix, current):
             '<nav aria-label="Main">%s</nav></div></header><main id="main">' % (prefix or "./", html.escape(name), links))
 
 
+FOOTER_NOTE = ("Passages are from public-domain English translations (see Sources). Topic filing and meaning search are automated "
+               "and can be wrong; this is a finding aid, not a doctrinal authority. Code and passage data: MIT licence. "
+               "Copyright or privacy concern? Use the request box on the search page, starting your note with "
+               "&ldquo;Copyright:&rdquo; or &ldquo;Privacy:&rdquo;; texts are removed promptly when a concern is upheld.")
+
+
+def footer_markup(prefix):
+    """The one footer, shared by every page. Hand-written pages copy it with their own prefix (a test keeps them equal)."""
+    return ('<footer class="site-foot"><div class="in"><p>%s</p>\n<p><a href="%ssources">Sources</a> &middot; '
+            '<a href="%sprivacy">About &amp; privacy</a></p></div></footer>' % (FOOTER_NOTE, prefix, prefix))
+
+
 def footer(prefix, scripts=""):
-    return ('</main><footer class="site-foot"><div class="in"><p>Passages are from public-domain translations. '
-            'This is a finding aid, not a doctrinal authority.<br><a href="%ssources">Sources</a> &middot; '
-            '<a href="%sprivacy">About &amp; privacy</a></p></div></footer>%s</body></html>' % (prefix, prefix, scripts))
+    return "</main>" + footer_markup(prefix) + scripts + "</body></html>"
 
 
 def excerpt_of(text):
@@ -281,7 +291,12 @@ def sources_page(name, idx, store, manifest, latin):
            'check against its own metadata and text. The split into passages, the citations and the topic tags are new work under the MIT licence. '
            'Editors&rsquo; introductions, prefaces and notes are not indexed; only the translators&rsquo; text is.</p>'
            '<p>Nothing is added because it would be useful. Modern translations, church publications under copyright and privately circulated '
-           'texts stay out until their holders give written permission.</p></div>',
+           'texts stay out until their holders give written permission.</p>'
+           '<h3>Outside the United States</h3>'
+           '<p>The live volumes were published 1889&ndash;1898. The 20th-century translators checked so far (W. J. Ferrar, d. 1945; '
+           'A. J. Wensinck, d. 1939; R. H. Connolly, d. 1948) died more than 70 years ago, so their work is also out of copyright under '
+           'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, tell us '
+           'and it will be removed.</p></div>',
            '<h2>Volumes</h2><p class="muted sans small">%d %s searchable now (%s passages). %d more %s cleared the rights check and %s queued.</p>'
            % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages), len(soon),
               "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are"),

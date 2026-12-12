@@ -87,6 +87,21 @@ class SiteFiles(unittest.TestCase):
             self.assertIsNone(re.search(r"""(?:src|href)=["']/(?!/)""", src), name)
             self.assertIsNone(re.search(r"""fetch\(["']/""", src), name)
 
+    def test_hand_written_pages_share_the_generated_footer(self):
+        import re
+        from fsearch.build_pages import footer_markup
+        for name, prefix in (("index.html", ""), ("privacy.html", ""), (os.path.join("admin", "index.html"), "../")):
+            with open(os.path.join(ROOT, "site", name), encoding="utf-8") as fh:
+                src = fh.read()
+            found = re.findall(r'<footer class="site-foot">.*?</footer>', src, flags=re.S)
+            self.assertEqual(found, [footer_markup(prefix)], name)
+
+    def test_privacy_page_is_dated_and_makes_no_stale_claims(self):
+        with open(os.path.join(ROOT, "site", "privacy.html"), encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("Last updated 12 December 2026", src)
+        self.assertNotIn("to the minute", src)
+
 
 if __name__ == "__main__":
     unittest.main()
