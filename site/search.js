@@ -1,12 +1,19 @@
-/* Browser search. Mirrors fsearch/textutil.py and fsearch/search.py: the
-   stopword list comes from data/index.json so there is one definition.
-   All page text is inserted with textContent / createTextNode, never as HTML strings. */
+/* Browser search: by meaning only. A query goes to /api/semantic (Workers AI + Vectorize), which returns passage
+   ids ranked by similarity. This file looks those ids up in data/passages.json, applies the author and topic
+   filters, and draws the cards. There is no word-matching engine here: the fold/stem/stopword code below only
+   decides which query words to highlight inside an excerpt. Stopwords, authors and topics come from
+   data/site.json (written by fsearch/index.py). All page text is inserted with textContent / createTextNode,
+   never as HTML strings. */
 (function () {
   "use strict";
-  var MAX_RESULTS = 200, PAGE_SIZE = 10, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
-  var idx = null, store = null, stop = null, postingsCache = Object.create(null);
+  var PAGE_SIZE = 10, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
+  var SEMANTIC_TIMEOUT_MS = 6000;
+  /* The server rejects queries outside these bounds (embedding.json, checked by a test). */
+  var MIN_QUERY_CHARS = 2, MAX_QUERY_CHARS = 200;
+  var idx = null, store = null, stop = null;
   var els = {};
 
+  /* ---- highlighting helpers (cosmetic: mark query words that literally appear in a passage) ---- */
   function fold(text) {
     text = text.replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/Æ/g, "ae");
     return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -33,60 +40,42 @@
     }
     return out;
   }
-  function postings(term) {
-    if (postingsCache[term]) { return postingsCache[term]; }
-    var d = Object.prototype.hasOwnProperty.call(idx.terms, term) ? idx.terms[term] : [];
-    var out = [], acc = 0;
-    for (var i = 0; i < d.length; i++) { acc += d[i]; out.push(acc); }
-    postingsCache[term] = out;
-    return out;
-  }
   function unique(a) {
     var seen = Object.create(null), out = [];
     a.forEach(function (x) { if (!seen[x]) { seen[x] = 1; out.push(x); } });
     return out;
   }
-  function count(arr, x) { var c = 0; for (var i = 0; i < arr.length; i++) { if (arr[i] === x) { c++; } } return c; }
 
-  /* Passages allowed by the topic filter (union of keyword and semantic tags) and the author filter, or null for no filter. */
-  function allowedSet(topic, authorIdx) {
-    var allowed = null, i;
-    if (topic) {
-      allowed = Object.create(null);
-      (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).forEach(function (n) { allowed[n] = true; });
-    }
-    if (authorIdx !== null) {
-      var byAuthor = Object.create(null);
-      for (i = 0; i < store.author.length; i++) { if (store.author[i] === authorIdx) { byAuthor[i] = true; } }
-      if (allowed) { Object.keys(allowed).forEach(function (k) { if (!byAuthor[k]) { delete allowed[k]; } }); }
-      else { allowed = byAuthor; }
-    }
-    return allowed;
+  /* ---- decisions (pure, tested) ---- */
+
+  /* Same rule as functions/api/semantic.js: collapse whitespace, then count code points (not UTF-16 units). */
+  function cleanQuery(q) { return String(q).replace(/[ \t\n\r\f\v ]+/g, " ").replace(/^ +| +$/g, ""); }
+  /* Why a query will not be sent: "short", "long", "sensitive" (email, long number, phone, web address), or null
+     when it can be sent. isSensitive is the shared redaction test (EFS.isSensitive). */
+  function queryProblem(q, isSensitive) {
+    var c = cleanQuery(q), n = Array.from(c).length;
+    if (n < MIN_QUERY_CHARS) { return "short"; }
+    if (n > MAX_QUERY_CHARS) { return "long"; }
+    if (isSensitive && isSensitive(c)) { return "sensitive"; }
+    return null;
+  }
+  var PROBLEM_TEXT = {
+    short: "Type a little more to search. A word or a short phrase is enough.",
+    long: "That is too long to search. Please keep it under " + MAX_QUERY_CHARS + " characters.",
+    sensitive: "That looks like an email address, a phone number, a long number or a web address, so it was not searched. Please search for a topic or a phrase instead."
+  };
+  /* What the page shows once the semantic answer is known: ids is the list of passage numbers, or null when the call
+     failed (network, timeout, 429, 503, a rejected query or a bad body). A failure is never an empty result. */
+  function resultState(ids) { return ids === null || ids === undefined ? "error" : ids.length ? "ok" : "empty"; }
+  var ERROR_TEXT = "Search is unavailable right now. Please try again in a moment.";
+  /* The line above the results. topicName is the selected topic's name or "". */
+  function countLine(total, q, topicName) {
+    var line = total + (total === 1 ? " passage" : " passages");
+    if (q) { line += " related to “" + (q.length > 80 ? q.slice(0, 80) + "…" : q) + "”"; }
+    if (topicName) { line += q ? " in " + topicName : " on " + topicName; }
+    return line;
   }
 
-  /* Reciprocal Rank Fusion, same as fsearch/fuse.py: score = sum of 1/(k + rank), rank from 1,
-     ties by passage number. Rankings are arrays of passage numbers. */
-  var RRF_K = 60, SEMANTIC_TIMEOUT_MS = 6000;
-  function rrf(rankings, k) {
-    k = k || RRF_K;
-    var score = Object.create(null), items = [];
-    rankings.forEach(function (r) {
-      r.forEach(function (item, i) {
-        if (score[item] === undefined) { score[item] = 0; items.push(item); }
-        score[item] += 1 / (k + i + 1);
-      });
-    });
-    return items.sort(function (a, b) { return (score[b] - score[a]) || (a - b); });
-  }
-  /* Fuse the keyword ranking and the semantic ranking, then apply the filters. Keyword hits the fusion
-     dropped (the filtered keyword search can fall back to OR when the unfiltered one did not) are kept at the end. */
-  function combine(kwShown, kwAll, sem, allowed) {
-    var fused = rrf([kwAll, sem]).filter(function (n) { return !allowed || allowed[n]; });
-    var seen = Object.create(null);
-    fused.forEach(function (n) { seen[n] = true; });
-    kwShown.forEach(function (n) { if (!seen[n]) { fused.push(n); } });
-    return fused;
-  }
   /* Ask /api/semantic. Resolves to an array of passage ids, or null on any failure (network, 4xx/5xx incl. 429, timeout, bad body). */
   function fetchSemantic(q, fetchFn, timeoutMs) {
     return new Promise(function (resolve) {
@@ -102,33 +91,20 @@
     });
   }
 
-  function search(query, topic, authorIdx) {
-    var terms = unique(tokenize(query)), i;
-    var allowed = allowedSet(topic, authorIdx);
-    if (!terms.length) {
-      if (!topic) { return { ids: [], mode: "none", terms: terms } }
-      var ordered = (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).filter(function (n) { return !allowed || allowed[n]; });
-      return { ids: ordered, mode: "topic", terms: terms };
+  /* Passages allowed by the topic filter (union of keyword and meaning tags) and the author filter, or null for none. */
+  function allowedSet(topic, authorIdx) {
+    var allowed = null, i;
+    if (topic) {
+      allowed = Object.create(null);
+      (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).forEach(function (n) { allowed[n] = true; });
     }
-    var sets = terms.map(function (t) { return postings(t); });
-    var hit = sets[0].filter(function (n) { return sets.every(function (s) { return s.indexOf(n) !== -1; }); });
-    var mode = "and";
-    if (!hit.length) {
-      mode = "or";
-      var u = Object.create(null);
-      sets.forEach(function (s) { s.forEach(function (n) { u[n] = true; }); });
-      hit = Object.keys(u).map(Number);
+    if (authorIdx !== null) {
+      var byAuthor = Object.create(null);
+      for (i = 0; i < store.author.length; i++) { if (store.author[i] === authorIdx) { byAuthor[i] = true; } }
+      if (allowed) { Object.keys(allowed).forEach(function (k) { if (!byAuthor[k]) { delete allowed[k]; } }); }
+      else { allowed = byAuthor; }
     }
-    if (allowed) { hit = hit.filter(function (n) { return allowed[n]; }); }
-    var scored = hit.map(function (n) {
-      var toks = tokenize(store.text[n]);
-      var counts = terms.map(function (t) { return count(toks, t); });
-      var distinct = counts.filter(function (c) { return c > 0; }).length;
-      var total = counts.reduce(function (a, b) { return a + b; }, 0);
-      return [mode === "or" ? -distinct : 0, -total, n];
-    });
-    scored.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
-    return { ids: scored.map(function (s) { return s[2]; }), mode: mode, terms: terms };
+    return allowed;
   }
 
   function el(tag, cls, text) {
@@ -204,7 +180,7 @@
   }
   var HOME_TOPICS = ["prayer", "fasting", "almsgiving", "repentance", "forgiveness", "baptism", "eucharist", "priesthood", "humility", "death", "resurrection", "scripture"];
 
-  /* Excerpt paragraph around the first matched word, matched words in <mark>. */
+  /* Excerpt paragraph around the first query word found in the passage (or the start), query words in <mark>. */
   function snippet(n, terms) {
     var text = store.text[n], termSet = Object.create(null), start = 0;
     terms.forEach(function (t) { termSet[t] = true; });
@@ -217,9 +193,9 @@
     }
     var w = excerptWindow(text, start, EXCERPT_BEFORE, EXCERPT_AFTER);
     var p = el("p", "excerpt");
-    if (w.head) { p.appendChild(document.createTextNode("\u2026 ")); }
+    if (w.head) { p.appendChild(document.createTextNode("… ")); }
     p.appendChild(highlight(text.slice(w.from, w.to), termSet));
-    if (w.tail) { p.appendChild(document.createTextNode(" \u2026")); }
+    if (w.tail) { p.appendChild(document.createTextNode(" …")); }
     return p;
   }
 
@@ -247,7 +223,7 @@
         status.textContent = "Thanks, request noted.";
         if (input) { input.value = ""; }
       } else {
-        status.appendChild(document.createTextNode("Couldn\u2019t send the request. "));
+        status.appendChild(document.createTextNode("Couldn’t send the request. "));
         var a = el("a", null, "Open a pre-filled request on GitHub");
         a.href = EFS ? EFS.issueLink(text) : "#";
         a.target = "_blank";
@@ -259,9 +235,9 @@
 
   function zeroResult(box, query) {
     var d = el("div", "state-box");
-    var shown = query.length > 60 ? query.slice(0, 60) + "\u2026" : query;
-    d.appendChild(el("h2", "No passages found for \u201c" + shown + "\u201d"));
-    d.appendChild(el("p", "No passage in the searchable volumes contains these words. The topic may be missing, or its sources may not be in yet."));
+    var shown = query.length > 60 ? query.slice(0, 60) + "…" : query;
+    d.appendChild(el("h2", null, "No passages found for “" + shown + "”"));
+    d.appendChild(el("p", null, "No passage in the searchable volumes seems related to this. The topic may be missing, or its sources may not be in yet."));
     var p = el("p"), b = el("button", "btn", "Request this topic");
     b.type = "button";
     var st = el("span", "request-status");
@@ -274,11 +250,27 @@
     if (els.zeroExtra) { els.zeroExtra.hidden = false; }
   }
 
-  /* How a result was found. In topic-only mode there is no word match to report. */
-  function matchLabel(mode, useSem, words, meaning) {
-    if (mode === "topic") { return useSem && meaning ? "related in meaning" : ""; }
-    return words && meaning ? "matched words and meaning" : meaning ? "related in meaning" : "matched words";
+  /* A plain explanation box (rejected query, or filters that leave nothing). */
+  function noteBox(box, text) {
+    var d = el("div", "state-box");
+    d.appendChild(el("p", null, text));
+    box.appendChild(d);
   }
+
+  /* The search service failed or timed out. Not a zero-result search: nothing is recorded. */
+  function errorBox(box, onRetry) {
+    var d = el("div", "state-box");
+    d.setAttribute("role", "alert");
+    d.appendChild(el("p", null, ERROR_TEXT));
+    var p = el("p"), b = el("button", "btn", "Retry");
+    b.type = "button";
+    b.setAttribute("data-key", "retry");
+    b.addEventListener("click", onRetry);
+    p.appendChild(b);
+    d.appendChild(p);
+    box.appendChild(d);
+  }
+
   /* Where the topic tag on a passage came from: keyword cues, meaning (embedding), or both. */
   var tagSets = Object.create(null);
   function tagSource(topic, n) {
@@ -292,11 +284,9 @@
     return t.k[n] && t.m[n] ? "topic tag: keywords and meaning" : t.m[n] ? "topic tag: by meaning" : t.k[n] ? "topic tag: keywords" : "";
   }
 
-  var BADGE_TEXT = { "matched words": "Matched words", "related in meaning": "Related in meaning", "matched words and meaning": "Words and meaning" };
-
-  /* One passage card. `how` is the matchLabel text, `tagSrc` the topic-tag source; both may be empty. */
-  function card(n, res, how, tagSrc) {
-    var art = el("article", "card"), body = snippet(n, res.terms), expanded = false, parts = citeParts(store.citation[n], store.work[n]);
+  /* One passage card. `terms` are the query words to highlight, `tagSrc` the topic-tag source (may be empty). */
+  function card(n, terms, tagSrc) {
+    var art = el("article", "card"), body = snippet(n, terms), expanded = false, parts = citeParts(store.citation[n], store.work[n]);
     var cite = el("p", "cite"), nameB = el("b", null, idx.authors[store.author[n]]);
     cite.appendChild(nameB);
     if (parts.work) { cite.appendChild(document.createTextNode(" ")); cite.appendChild(el("span", "sep", parts.work)); }
@@ -317,12 +307,12 @@
       var next;
       if (expanded) {
         var ts = Object.create(null);
-        res.terms.forEach(function (t) { ts[t] = true; });
+        terms.forEach(function (t) { ts[t] = true; });
         next = el("p", "fulltext");
         next.appendChild(highlight(store.text[n], ts));
         if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(store.id[n]); } }
       } else {
-        next = snippet(n, res.terms);
+        next = snippet(n, terms);
       }
       art.replaceChild(next, body);
       body = next;
@@ -340,68 +330,32 @@
       } else { flash("Could not copy"); }
     });
     actions.appendChild(cp);
-    if (how || tagSrc) {
+    if (tagSrc) {
       var badges = el("span", "badges");
-      if (how) { badges.appendChild(el("span", "badge", BADGE_TEXT[how] || how)); }
-      if (tagSrc) { badges.appendChild(el("span", "badge", tagSrc.charAt(0).toUpperCase() + tagSrc.slice(1))); }
+      badges.appendChild(el("span", "badge", tagSrc.charAt(0).toUpperCase() + tagSrc.slice(1)));
       actions.appendChild(badges);
     }
     art.appendChild(actions);
     return art;
   }
 
-  /* sem: passage numbers from /api/semantic (best first), or null when not available. Returns the keyword result count. */
-  function render(state, sem) {
+  function clearResults() {
     var box = els.results;
     while (box.firstChild) { box.removeChild(box.firstChild); }
     if (els.zeroExtra) { els.zeroExtra.hidden = true; }
     els.count.textContent = "";
-    var authorIdx = state.author === "" ? null : idx.authors.indexOf(state.author);
-    if (authorIdx === -1) { authorIdx = null; }
-    var res = search(state.q, state.topic, authorIdx);
-    var kwCount = res.mode === "none" ? -1 : res.ids.length;
-    var useSem = !!(sem && sem.length && state.q);
-    if (res.mode === "none" && !useSem) {
-      box.appendChild(el("p", "muted sans", "Keep typing, or pick a topic in Filters."));
-      return -1;
-    }
-    var shownIds = res.mode === "none" ? [] : res.ids, byWords = Object.create(null), byMeaning = Object.create(null);
-    if (res.mode !== "topic") { shownIds.forEach(function (n) { byWords[n] = true; }); }
-    if (useSem) {
-      sem.forEach(function (n) { byMeaning[n] = true; });
-      var kwAll = res.mode === "none" ? [] : search(state.q, "", null).ids;
-      shownIds = combine(shownIds, kwAll, sem, allowedSet(state.topic, authorIdx));
-    }
-    var total = shownIds.length, ids = shownIds.slice(0, MAX_RESULTS);
-    var info = state.topic ? idx.topics.filter(function (t) { return t.id === state.topic; })[0] : null;
-    var line = total + (total === 1 ? " passage" : " passages");
-    if (state.q) { line += " for “" + (state.q.length > 80 ? state.q.slice(0, 80) + "…" : state.q) + "”"; }
-    if (info) { line += state.q ? " in " + info.name : " on " + info.name; }
-    if (useSem && res.mode !== "topic" && total) {
-      var nWords = ids.filter(function (n) { return byWords[n]; }).length;
-      line += ": " + nWords + " by matched words, " + (ids.length - nWords) + " related in meaning";
-    }
-    line += total > MAX_RESULTS ? " (showing the first " + MAX_RESULTS + ")." : ".";
-    els.count.textContent = total ? line : "";
-    if (info) {
-      var note = el("p", "notice");
-      note.appendChild(document.createTextNode("Topic: " + info.name + ". " + info.definition + " "));
-      var a = el("a", null, "Side-by-side view");
-      a.href = "topics/" + encodeURIComponent(info.id);
-      note.appendChild(a);
-      box.appendChild(note);
-    }
-    if (res.mode === "or" && total > 0) {
-      box.appendChild(el("p", "notice", "No passage contains every word, so these are passages containing some of them, best matches first."));
-    }
+    return box;
+  }
+
+  /* Draw a list of passage numbers (already filtered) as cards with show-more paging. terms: words to highlight. */
+  function drawCards(box, ids, state, terms) {
     var cards = el("div", "cards"), shown = 0, more = el("p", "show-more"), moreBtn = el("button", "btn quiet", ""), moreNote = el("span", "muted sans small");
     moreBtn.type = "button";
     moreBtn.setAttribute("data-key", "showmore");
     more.appendChild(moreBtn); more.appendChild(moreNote);
     function draw(upto) {
       ids.slice(shown, upto).forEach(function (n) {
-        var how = matchLabel(res.mode, useSem, byWords[n], byMeaning[n]), tagSrc = state.topic ? tagSource(state.topic, n) : "";
-        cards.appendChild(card(n, res, how, tagSrc));
+        cards.appendChild(card(n, terms, state.topic ? tagSource(state.topic, n) : ""));
       });
       shown = Math.min(upto, ids.length);
       if (shown < ids.length) {
@@ -412,19 +366,57 @@
     }
     moreBtn.addEventListener("click", function () { draw(shown + PAGE_SIZE); });
     if (ids.length) { box.appendChild(cards); box.appendChild(more); draw(PAGE_SIZE); }
-    if (!total) {
-      if (state.q) { zeroResult(box, state.q); }
-      else { box.appendChild(el("p", "muted sans", "No passages found. Try a simpler word, or browse a topic.")); }
-    } else if (state.q && useSem && !kwCount) {
-      var rq = el("p", "notice", "No passage contains these words. "), qb = el("button", "linkbtn", "Request a topic");
-      qb.type = "button";
-      var qst = el("span", "request-status");
-      qst.setAttribute("role", "status");
-      qb.addEventListener("click", function () { sendRequest(state.q, qst, null, "zero-result"); });
-      rq.appendChild(qb); rq.appendChild(document.createTextNode(" ")); rq.appendChild(qst);
-      box.insertBefore(rq, box.firstChild);
+  }
+
+  function topicInfo(topic) { return topic ? idx.topics.filter(function (t) { return t.id === topic; })[0] || null : null; }
+  function topicNote(box, info) {
+    var note = el("p", "notice");
+    note.appendChild(document.createTextNode("Topic: " + info.name + ". " + info.definition + " "));
+    var a = el("a", null, "Side-by-side view");
+    a.href = "topics/" + encodeURIComponent(info.id);
+    note.appendChild(a);
+    box.appendChild(note);
+  }
+  function authorIndex(state) {
+    var i = state.author === "" ? null : idx.authors.indexOf(state.author);
+    return i === -1 ? null : i;
+  }
+
+  /* No query: a topic alone lists the passages filed under it (tag order, not a search); nothing selected shows a prompt.
+     Returns the number listed, or -1 for the prompt. */
+  function renderBrowse(state) {
+    var box = clearResults(), info = topicInfo(state.topic);
+    if (!info) {
+      box.appendChild(el("p", "muted sans", "Type a question or a phrase, or pick a topic in Filters."));
+      return -1;
     }
-    return kwCount;
+    var allowed = allowedSet(state.topic, authorIndex(state));
+    var ids = (Object.prototype.hasOwnProperty.call(idx.topic_passages, state.topic) ? idx.topic_passages[state.topic] : [])
+      .filter(function (n) { return !allowed || allowed[n]; });
+    els.count.textContent = ids.length ? countLine(ids.length, "", info.name) + "." : "";
+    topicNote(box, info);
+    if (ids.length) { drawCards(box, ids, state, []); }
+    else { box.appendChild(el("p", "muted sans", "No passages in this topic by that author. Try another author or topic.")); }
+    return ids.length;
+  }
+
+  /* Draw the semantic answer: nums are passage numbers best first (live volumes only), null on failure.
+     Returns { status: "ok" | "empty" | "error", total }. */
+  function renderSemantic(state, nums, onRetry) {
+    var box = clearResults();
+    if (resultState(nums) === "error") { errorBox(box, onRetry); return { status: "error", total: -1 }; }
+    var allowed = allowedSet(state.topic, authorIndex(state));
+    var ids = nums.filter(function (n) { return !allowed || allowed[n]; });
+    var info = topicInfo(state.topic);
+    if (info) { topicNote(box, info); }
+    if (!ids.length) {
+      if (nums.length) { noteBox(box, "None of the passages related to this search are in the author or topic you chose. Clear a filter to see them."); }
+      else { zeroResult(box, state.q); }
+      return { status: "empty", total: 0 };
+    }
+    els.count.textContent = countLine(ids.length, state.q, info ? info.name : "");
+    drawCards(box, ids, state, unique(tokenize(state.q)));
+    return { status: "ok", total: ids.length };
   }
 
   function readState() {
@@ -440,7 +432,7 @@
     var qs = p.toString();
     return location.pathname + (qs ? "?" + qs : "");
   }
-  /* Typing pauses and filter chips replace the entry; an explicit submit or filter click adds one. */
+  /* Idle settles replace the entry; an explicit submit or filter click adds one. */
   function writeState(s, push) {
     var url = stateUrl(s);
     if (url === location.pathname + location.search && !location.hash) { return; }
@@ -449,60 +441,26 @@
   function current() {
     return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
   }
-  var semCache = Object.create(null), semFailedAt = Object.create(null), semPending = Object.create(null), runSeq = 0, idIndex = null;
-  function canAskSemantic(q) {
-    return q.length >= 2 && q.length <= 200 && !(EFS && EFS.isSensitive && EFS.isSensitive(q));
-  }
-  /* Passage numbers for a query from /api/semantic, cached per query for the visit. Null on any failure;
-     a failed query is not retried for 30 seconds. Keyword results never wait for this. */
+
+  var semCache = Object.create(null), semPending = Object.create(null), runSeq = 0, idIndex = null;
+  /* Passage numbers for a query from /api/semantic, cached per query for the visit (successes only, so a failed
+     query is asked again on Retry or the next search). Null on any failure. A second call for the same query
+     while one is in flight (a filter click) reuses it. */
   function semanticFor(q) {
     if (semCache[q]) { return Promise.resolve(semCache[q]); }
-    if (!canAskSemantic(q) || (semFailedAt[q] && Date.now() - semFailedAt[q] < 30000)) { return Promise.resolve(null); }
-    if (semPending[q]) { return semPending[q]; }  /* a filter click while the call is in flight reuses it */
+    if (semPending[q]) { return semPending[q]; }
     semPending[q] = fetchSemantic(q, function (u, o) { return fetch(u, o); }, SEMANTIC_TIMEOUT_MS).then(function (ids) {
       delete semPending[q];
-      if (!ids) { semFailedAt[q] = Date.now(); return null; }
+      if (!ids) { return null; }
       if (!idIndex) { idIndex = Object.create(null); store.id.forEach(function (id, n) { idIndex[id] = n; }); }
-      var nums = [];
+      var nums = [];  /* only passages that exist in the live volumes; the server's order (best first) is kept */
       ids.forEach(function (id) { if (Object.prototype.hasOwnProperty.call(idIndex, id)) { nums.push(idIndex[id]); } });
       semCache[q] = nums;
       return nums;
     });
     return semPending[q];
   }
-  /* Painter: draw keyword results now; when the semantic answer arrives (and nothing newer has run), draw the
-     fused list in place. deps: current() -> state, render(state, sem) -> count, cached(q) -> sem or null,
-     semanticFor(q) -> Promise, pending(bool) shows or hides the "adding related passages" note,
-     keep(fn) runs fn (the late re-render) while keeping scroll position and focus, after() runs after each sync paint. */
-  function makePainter(deps) {
-    var seq = 0;
-    return function paint(opts) {
-      var s = deps.current(), mine = ++seq, total, withSemantic = !(opts && opts.semantic === false);
-      deps.pending(false);
-      total = deps.render(s, deps.cached(s.q) || null);
-      if (deps.after) { deps.after(); }
-      if (withSemantic && s.q && !deps.cached(s.q)) {
-        deps.pending(true);
-        deps.semanticFor(s.q).then(function (nums) {
-          if (mine !== seq) { return; }  /* a newer search owns the page and the note */
-          deps.pending(false);
-          if (!nums || !nums.length) { return; }
-          deps.keep(function () { deps.render(s, nums); });  /* the state captured when this search ran */
-        }, function () { if (mine === seq) { deps.pending(false); } });
-      }
-      return total;
-    };
-  }
-  /* Re-render without losing the page position or the focused control inside the results. */
-  function keepPosition(fn) {
-    var y = window.scrollY, a = document.activeElement, key = a && a.getAttribute && els.results.contains(a) ? a.getAttribute("data-key") : null;
-    fn();
-    if (key) {
-      var again = els.results.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
-      if (again) { again.focus({ preventScroll: true }); }
-    }
-    window.scrollTo(window.scrollX, y);
-  }
+
   function showPending(on) {
     var p = els.pending;
     if (!p) { return; }
@@ -511,46 +469,78 @@
     var spin = el("span", "spin"), line = el("div", "status-line");
     spin.setAttribute("aria-hidden", "true");
     line.appendChild(spin);
-    line.appendChild(el("span", null, "adding related passages\u2026"));
+    line.appendChild(el("span", null, "Finding passages…"));
     p.appendChild(line);
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < 3; i++) {
       var sk = el("div", "skeleton");
       sk.setAttribute("aria-hidden", "true");
       for (var j = 0; j < 4; j++) { sk.appendChild(document.createElement("i")); }
       p.appendChild(sk);
     }
   }
-  var paint = null, flow = null;
-  /* Decides when a search counts. Keyword results may repaint while typing (no semantic call, no event).
-     A search event and the /api/semantic call happen once per settled query: on Enter, on a filter click,
-     on page load with a query, or after the input has been idle `delay` ms, and only if the query/filters
-     differ from the last one recorded. deps: current(), write(state, push), paint(opts) -> count,
+
+  var flow = null;
+  /* Show the page for the current state. Resolves to { status, total }: "ok" or "empty" (a real answer, total is the
+     count after filters), "error" (the service failed: not a search result), "rejected" (the query was not sent),
+     "browse" or "prompt" (no query), or "stale" (a newer run took over; nothing was drawn). */
+  function run() {
+    var s = current(), mine = ++runSeq, problem;
+    showPending(false);
+    drawTopics();
+    setView(s);
+    if (!s.q) { return Promise.resolve({ status: renderBrowse(s) < 0 ? "prompt" : "browse", total: 0 }); }
+    problem = queryProblem(s.q, EFS && EFS.isSensitive);
+    if (problem) {
+      noteBox(clearResults(), PROBLEM_TEXT[problem]);
+      return Promise.resolve({ status: "rejected", total: -1 });
+    }
+    function retry() { if (flow) { flow.retry(); } }
+    if (semCache[s.q]) { return Promise.resolve(renderSemantic(s, semCache[s.q], retry)); }
+    clearResults();
+    showPending(true);
+    return semanticFor(s.q).then(function (nums) {
+      if (mine !== runSeq) { return { status: "stale", total: -1 }; }
+      showPending(false);
+      return renderSemantic(s, nums, retry);
+    });
+  }
+
+  /* Decides when a search counts. Typing sends nothing. A search (the /api/semantic call and one analytics event)
+     happens once per settled query: on Enter, on a filter click, on page load with a query, or after the input has
+     been idle `delay` ms (3+ characters). The event is sent only when the answer arrives, is current, and is a real
+     result (ok or empty), never for an error, a rejected query or a stale answer, and not twice for the same
+     query and filters. deps: current(), write(state, push), run() -> Promise<{status, total}>,
      track(q, total), recordable(q) -> bool, setTimer/clearTimer (injectable for tests), delay. */
   function makeSearchFlow(deps) {
-    var last = "", timer = null, delay = deps.delay || 1500;
+    var last = "", timer = null, seq = 0, delay = deps.delay || 1500;
     var setT = deps.setTimer || function (f, ms) { return setTimeout(f, ms); };
     var clearT = deps.clearTimer || function (t) { clearTimeout(t); };
     function cancel() { if (timer !== null) { clearT(timer); timer = null; } }
     function settle(push) {
-      var s = deps.current();
+      var s = deps.current(), mine = ++seq;
       deps.write(s, !!push);
-      var total = deps.paint({ semantic: true });
-      if (s.q && total >= 0 && deps.recordable(s.q)) {
-        var key = s.q + "|" + s.topic + "|" + s.author;
-        if (key !== last) { last = key; deps.track(s.q, total); }
-      }
+      return deps.run().then(function (out) {
+        if (mine !== seq || !out || (out.status !== "ok" && out.status !== "empty")) { return out; }
+        if (s.q && deps.recordable(s.q)) {
+          var key = s.q + "|" + s.topic + "|" + s.author;
+          if (key !== last) { last = key; deps.track(s.q, out.total); }
+        }
+        return out;
+      });
     }
     return {
       input: function () {
         cancel();
         var s = deps.current();
-        deps.paint({ semantic: false });
+        if (!s.q) { settle(false); return; }  /* cleared box: back to the prompt or topic list, no API call */
         if (s.q.length >= 3) { timer = setT(function () { timer = null; settle(false); }, delay); }
       },
-      submit: function () { cancel(); settle(true); },
-      filter: function () { cancel(); settle(true); },
-      load: function () { cancel(); settle(false); },
-      restore: function () { cancel(); deps.paint({ semantic: true }); },
+      submit: function () { cancel(); return settle(true); },
+      filter: function () { cancel(); return settle(true); },
+      load: function () { cancel(); return settle(false); },
+      retry: function () { cancel(); return settle(false); },
+      /* back/forward: redraw without recording a search */
+      restore: function () { cancel(); ++seq; return deps.run(); },
       cancel: cancel
     };
   }
@@ -602,7 +592,7 @@
     document.body.setAttribute("data-view", s.q || s.topic ? "results" : "home");
   }
 
-  /* Fill the home page from the loaded index: the topic grid, the all-topics link and the sources note. */
+  /* Fill the home page from the loaded data: the topic grid, the all-topics link and the sources note. */
   function drawHome() {
     var grid = document.getElementById("topic-grid"), shown = homeTopics(idx.topics, HOME_TOPICS, 12);
     shown.forEach(function (t) {
@@ -614,7 +604,7 @@
       grid.appendChild(li);
     });
     var linked = idx.topics.filter(function (t) { return t.count; }).length;
-    document.getElementById("all-topics").textContent = "All " + linked + " topics \u2192";
+    document.getElementById("all-topics").textContent = "All " + linked + " topics →";
     var vols = volumeCount(store.id), note = document.getElementById("source-note");
     while (note.firstChild) { note.removeChild(note.firstChild); }
     note.appendChild(document.createTextNode("Searches " + vols + (vols === 1 ? " volume" : " volumes") + " of public-domain translations (" +
@@ -639,15 +629,12 @@
     els.pending = el("div", "sem-pending");
     els.pending.setAttribute("role", "status");
     els.results.parentNode.insertBefore(els.pending, els.results.nextSibling);
-    paint = makePainter({ current: current, render: render, cached: function (q) { return semCache[q]; }, semanticFor: semanticFor,
-                          pending: showPending, keep: keepPosition,
-                          after: function () { drawTopics(); setView(current()); } });
     flow = makeSearchFlow({
-      current: current, write: writeState, paint: function (o) { return paint(o); },
+      current: current, write: writeState, run: run,
       recordable: function (q) { return !!(EFS && EFS.analyticsText(q, EFS.MAX_QUERY)); },
       track: function (q, total) { EFS.trackSearch(q, total); }
     });
-    Promise.all([fetch("data/index.json").then(function (r) { return r.json(); }),
+    Promise.all([fetch("data/site.json").then(function (r) { return r.json(); }),
                  fetch("data/passages.json").then(function (r) { return r.json(); })])
       .then(function (both) {
         idx = both[0]; store = both[1];
@@ -691,9 +678,17 @@
       })
       .catch(function () {
         document.body.setAttribute("data-view", "results");
-        els.results.textContent = "Could not load the search index. Serve this folder over HTTP (python -m http.server -d site).";
+        els.results.textContent = "Could not load the passage data. Serve this folder over HTTP (python -m http.server -d site).";
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
-  if (typeof module !== "undefined") { module.exports = { makePainter: makePainter, makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, rrf: rrf, combine: combine, fetchSemantic: fetchSemantic, matchLabel: matchLabel, excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, volumeCount: volumeCount, joinNames: joinNames, homeTopics: homeTopics, searchWith: function (i, st, q, t, a) { idx = i; store = st; stop = Object.create(null); i.stopwords.forEach(function (w) { stop[w] = true; }); postingsCache = Object.create(null); return search(q, t, a).ids; }, tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); } } }
+  if (typeof module !== "undefined") {
+    module.exports = {
+      makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
+      queryProblem: queryProblem, resultState: resultState, countLine: countLine, cleanQuery: cleanQuery,
+      QUERY_LIMITS: { min: MIN_QUERY_CHARS, max: MAX_QUERY_CHARS }, PROBLEM_TEXT: PROBLEM_TEXT, ERROR_TEXT: ERROR_TEXT,
+      excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, volumeCount: volumeCount, joinNames: joinNames, homeTopics: homeTopics,
+      tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); }
+    };
+  }
 })();

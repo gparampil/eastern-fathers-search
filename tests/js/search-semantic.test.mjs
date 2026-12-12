@@ -2,21 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { rrf, combine, fetchSemantic, matchLabel } = require("../../site/search.js");
-
-test("rrf: ranks from 1, k=60, ties by passage number", () => {
-  assert.deepEqual(rrf([[5, 3, 9], [3, 5]]), [3, 5, 9]); // 3: 1/62+1/61, 5: 1/61+1/62 equal, tie -> 3 first
-  assert.deepEqual(rrf([[7], [4]]), [4, 7]); // equal scores, lower number first
-  assert.deepEqual(rrf([[1, 2, 3]]), [1, 2, 3]);
-  assert.deepEqual(rrf([[], []]), []);
-});
-
-test("combine: fuses then filters, and keeps keyword hits the fusion dropped", () => {
-  const allowed = { 1: true, 2: true, 8: true };
-  assert.deepEqual(combine([1, 2], [1, 2, 3], [8, 2, 4], allowed), [2, 1, 8]);
-  assert.deepEqual(combine([1, 2, 6], [1, 2], [], { 1: true, 2: true, 6: true }), [1, 2, 6]);
-  assert.deepEqual(combine([], [], [4, 5], null), [4, 5]);
-});
+const { fetchSemantic } = require("../../site/search.js");
 
 test("fetchSemantic: returns ids on success", async () => {
   const f = async (u) => { assert.match(u, /^\/api\/semantic\?q=how%20to%20pray$/); return new Response(JSON.stringify({ ids: ["a", "b"], scores: [1, 0.5] }), { status: 200 }); };
@@ -44,101 +30,61 @@ test("fetchSemantic: gives up after the timeout and aborts the request", async (
   assert.ok(aborted);
 });
 
-test("match labels are honest about how a result was found", () => {
-  assert.equal(matchLabel("and", false, true, false), "matched words");
-  assert.equal(matchLabel("and", true, false, true), "related in meaning");
-  assert.equal(matchLabel("or", true, true, true), "matched words and meaning");
-  assert.equal(matchLabel("topic", false, false, false), "");
-  assert.equal(matchLabel("topic", true, false, true), "related in meaning");
-});
+// ---- the decisions the page makes ----
+const { queryProblem, resultState, countLine, QUERY_LIMITS, ERROR_TEXT, PROBLEM_TEXT, makeSearchFlow } = require("../../site/search.js");
+const { isSensitive } = require("../../site/analytics.js");
+import fs from "node:fs";
 
-// ---- painter: keyword list first, related passages merged in when they arrive ----
-const { makePainter } = require("../../site/search.js");
-
-function harness(opts = {}) {
-  const log = [];
-  const cache = {};
-  const waiting = [];
-  let state = { q: "fasting", topic: "", author: "" };
-  const deps = {
-    current: () => state,
-    render: (s, sem) => { log.push(["render", s.q, sem ? sem.slice() : null]); return 3; },
-    cached: (q) => cache[q],
-    semanticFor: (q) => new Promise((resolve, reject) => { waiting.push({ q, resolve: (v) => { if (v) { cache[q] = v; } resolve(v); }, reject }); }),
-    pending: (on) => log.push(["pending", on]),
-    keep: (fn) => { log.push(["keep"]); fn(); }
-  };
-  return { log, waiting, deps, painter: makePainter(deps), setState: (s) => { state = s; }, cache };
-}
-const tick = () => new Promise((r) => setTimeout(r, 0));
-
-test("painter: keyword results render at once, the note shows, and a late response is merged in place", async () => {
-  const h = harness();
-  const total = h.painter();
-  assert.equal(total, 3);
-  assert.deepEqual(h.log, [["pending", false], ["render", "fasting", null], ["pending", true]]);
-  h.waiting[0].resolve([4, 5]);
-  await tick();
-  assert.deepEqual(h.log.slice(3), [["pending", false], ["keep"], ["render", "fasting", [4, 5]]]);
-});
-
-test("painter: a stale response is discarded when the user has searched again", async () => {
-  const h = harness();
-  h.painter();
-  h.setState({ q: "baptism", topic: "", author: "" });
-  h.painter();
-  h.waiting[0].resolve([1, 2]); // answer for "fasting" arrives after the new search began
-  await tick();
-  assert.ok(!h.log.some((e) => e[0] === "render" && e[2] && e[1] === "fasting"), "no fused render for the old query");
-  assert.deepEqual(h.log.filter((e) => e[0] === "pending").slice(-1), [["pending", true]], "note still on for the new search");
-  h.waiting[1].resolve([9]);
-  await tick();
-  assert.deepEqual(h.log.slice(-1), [["render", "baptism", [9]]]);
-});
-
-test("painter: a new search that needs no semantic call clears the note and ignores the old answer", async () => {
-  const h = harness();
-  h.painter();
-  h.cache["prayer"] = [7];
-  h.setState({ q: "prayer", topic: "", author: "" });
-  h.painter();
-  assert.deepEqual(h.log.slice(-2), [["pending", false], ["render", "prayer", [7]]]);
-  const before = h.log.length;
-  h.waiting[0].resolve([1]);
-  await tick();
-  assert.equal(h.log.length, before);
-});
-
-test("painter: failure or empty answer keeps the keyword list and clears the note", async () => {
-  for (const settle of [(w) => w.resolve(null), (w) => w.resolve([]), (w) => w.reject(new Error("x"))]) {
-    const h = harness();
-    h.painter();
-    settle(h.waiting[0]);
-    await tick();
-    assert.equal(h.log.filter((e) => e[0] === "render").length, 1, "only the keyword render happened");
-    assert.deepEqual(h.log.slice(-1), [["pending", false]]);
+test("queryProblem: too short, too long (counted in code points) and sensitive queries are not sent", () => {
+  assert.equal(queryProblem("a", isSensitive), "short");
+  assert.equal(queryProblem("   a  ", isSensitive), "short", "whitespace is trimmed like the server does");
+  assert.equal(queryProblem("", isSensitive), "short");
+  assert.equal(queryProblem("ab", isSensitive), null);
+  assert.equal(queryProblem("x".repeat(200), isSensitive), null);
+  assert.equal(queryProblem("x".repeat(201), isSensitive), "long");
+  assert.equal(queryProblem("\u{1F600}".repeat(200), isSensitive), null, "200 emoji are 200 characters, though 400 UTF-16 units");
+  for (const q of ["write to me@example.com", "call +91 98765 43210", "order 123456789", "see https://example.org/x", "www.example.com", "visit example.com"]) {
+    assert.equal(queryProblem(q, isSensitive), "sensitive", q);
   }
+  for (const q of ["forgiving enemies", "the soul after death", "1 Timothy 3:2", "Psalm 51"]) {
+    assert.equal(queryProblem(q, isSensitive), null, q);
+  }
+  assert.ok(PROBLEM_TEXT.short && PROBLEM_TEXT.long && PROBLEM_TEXT.sensitive);
 });
 
-test("painter: an empty query asks for nothing", () => {
-  const h = harness();
-  h.setState({ q: "", topic: "baptism", author: "" });
-  h.painter();
-  assert.equal(h.waiting.length, 0);
-  assert.deepEqual(h.log, [["pending", false], ["render", "", null]]);
+test("client query bounds equal the server's (embedding.json)", () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL("../../embedding.json", import.meta.url), "utf8"));
+  assert.equal(QUERY_LIMITS.min, cfg.min_query_chars);
+  assert.equal(QUERY_LIMITS.max, cfg.max_query_chars);
 });
 
-// ---- when a search counts: once per settled query, not per keystroke ----
-const { makeSearchFlow } = require("../../site/search.js");
+test("resultState: a failed call is an error, never an empty result", () => {
+  assert.equal(resultState(null), "error");
+  assert.equal(resultState(undefined), "error");
+  assert.equal(resultState([]), "empty");
+  assert.equal(resultState([4, 9]), "ok");
+  assert.match(ERROR_TEXT, /^Search is unavailable right now\. Please try again in a moment\.$/);
+});
 
+test("countLine: N passages related to the query, with a topic when one is chosen", () => {
+  assert.equal(countLine(12, "forgiving enemies", ""), "12 passages related to \u201cforgiving enemies\u201d");
+  assert.equal(countLine(1, "fasting", ""), "1 passage related to \u201cfasting\u201d");
+  assert.equal(countLine(3, "fasting", "Repentance"), "3 passages related to \u201cfasting\u201d in Repentance");
+  assert.equal(countLine(7, "", "Baptism"), "7 passages on Baptism");
+  assert.equal(countLine(2, "x".repeat(90), ""), "2 passages related to \u201c" + "x".repeat(80) + "\u2026\u201d");
+  for (const n of [0, 1, 5]) { assert.doesNotMatch(countLine(n, "q", ""), /matched words|related in meaning/); }
+});
+
+// ---- when a search counts: once per settled query and answer, never for errors, rejections or stale answers ----
 function flowHarness() {
   const log = [];
   const timers = [];
+  const answers = [];
   let state = { q: "", topic: "", author: "" };
   const flow = makeSearchFlow({
     current: () => state,
     write: () => {},
-    paint: (o) => { log.push(["paint", state.q, o.semantic]); return 4; },
+    run: () => new Promise((resolve) => { log.push(["run", state.q]); answers.push(resolve); }),
     recordable: () => true,
     track: (q, n) => log.push(["event", q, n]),
     setTimer: (f, ms) => { const t = { f, ms, live: true }; timers.push(t); return t; },
@@ -148,74 +94,102 @@ function flowHarness() {
   const type = (q) => { state = { ...state, q }; flow.input(); };
   const fire = () => { for (const t of timers) { if (t.live) { t.live = false; t.f(); } } };
   const events = () => log.filter((e) => e[0] === "event");
-  const semantic = () => log.filter((e) => e[0] === "paint" && e[2] === true);
-  return { flow, log, type, fire, events, semantic, timers, set: (s) => { state = { ...state, ...s }; } };
+  const runs = () => log.filter((e) => e[0] === "run");
+  const answer = async (out, i = answers.length - 1) => { answers[i](out); await new Promise((r) => setTimeout(r, 0)); };
+  return { flow, log, type, fire, events, runs, answer, timers, set: (s) => { state = { ...state, ...s }; } };
 }
+const OK = { status: "ok", total: 4 };
 
-test("flow: typing sends no event and makes no semantic call, though results repaint live", () => {
+test("flow: typing sends no event and makes no call; only the last idle timer is armed", () => {
   const h = flowHarness();
   ["inerrancy", "inerrancy of", "inerrancy of the bible"].forEach(h.type);
   assert.equal(h.events().length, 0);
-  assert.equal(h.semantic().length, 0);
-  assert.equal(h.log.filter((e) => e[0] === "paint").length, 3);
-  assert.equal(h.timers.filter((t) => t.live).length, 1, "only the last idle timer is armed");
+  assert.equal(h.runs().length, 0);
+  assert.equal(h.timers.filter((t) => t.live).length, 1);
   assert.equal(h.timers[0].ms, 1500);
 });
 
-test("flow: one event and one semantic call after the input settles, none repeated for the same query", () => {
+test("flow: one call after the input settles, the event follows the answer, not repeated for the same query", async () => {
   const h = flowHarness();
   ["inerrancy", "inerrancy of the bible"].forEach(h.type);
   h.fire();
+  assert.equal(h.runs().length, 1);
+  assert.equal(h.events().length, 0, "nothing is recorded before the answer arrives");
+  await h.answer(OK);
   assert.deepEqual(h.events(), [["event", "inerrancy of the bible", 4]]);
-  assert.equal(h.semantic().length, 1);
-  h.type("inerrancy of the bible"); h.fire();
+  h.type("inerrancy of the bible"); h.fire(); await h.answer(OK);
   assert.equal(h.events().length, 1, "same query is not recorded twice");
-  h.type("fasting"); h.fire();
-  assert.equal(h.events().length, 2);
+  h.type("fasting"); h.fire(); await h.answer({ status: "empty", total: 0 });
+  assert.deepEqual(h.events().slice(-1), [["event", "fasting", 0]], "a real zero-result search is recorded");
 });
 
-test("flow: Enter sends at once and the trailing idle timer adds no duplicate", () => {
+test("flow: Enter searches at once and the trailing idle timer adds no duplicate", async () => {
   const h = flowHarness();
   h.type("baptism");
   h.flow.submit();
+  await h.answer(OK);
   assert.equal(h.events().length, 1);
-  assert.equal(h.semantic().length, 1);
   assert.equal(h.timers.filter((t) => t.live).length, 0, "timer cancelled");
   h.fire();
-  assert.equal(h.events().length, 1);
-  assert.equal(h.semantic().length, 1);
+  assert.equal(h.runs().length, 1);
 });
 
-test("flow: short input arms no timer; a filter click and page load count a search", () => {
+test("flow: an error, a rejected query and a stale answer record nothing; Retry after an error is recorded", async () => {
+  const h = flowHarness();
+  h.set({ q: "fasting" });
+  h.flow.submit();
+  await h.answer({ status: "error", total: -1 });
+  assert.equal(h.events().length, 0, "an outage is not a zero-result search");
+  h.flow.retry();
+  assert.equal(h.runs().length, 2);
+  await h.answer(OK);
+  assert.deepEqual(h.events(), [["event", "fasting", 4]]);
+  h.set({ q: "me@example.com" });
+  h.flow.submit();
+  await h.answer({ status: "rejected", total: -1 });
+  assert.equal(h.events().length, 1);
+  h.set({ q: "prayer" });
+  h.flow.submit();               // first answer for "prayer" ...
+  h.set({ q: "baptism" });
+  h.flow.submit();               // ... is overtaken by a newer search
+  await h.answer(OK, 3);
+  await h.answer(OK, 4);
+  assert.deepEqual(h.events().map((e) => e[1]), ["fasting", "baptism"]);
+});
+
+test("flow: short input arms no timer; a filter click and page load count a search; no query, no event", async () => {
   const h = flowHarness();
   h.type("ab");
   assert.equal(h.timers.length, 0);
   h.set({ q: "fasting" });
   h.flow.load();
+  await h.answer(OK);
   assert.equal(h.events().length, 1);
   h.set({ topic: "repentance" });
   h.flow.filter();
+  await h.answer(OK);
   assert.equal(h.events().length, 2, "a changed filter is a new search");
   h.flow.filter();
+  await h.answer(OK);
   assert.equal(h.events().length, 2);
   h.set({ q: "", topic: "" });
   h.flow.filter();
-  assert.equal(h.events().length, 2, "no query, no search event");
+  await h.answer({ status: "prompt", total: 0 });
+  assert.equal(h.events().length, 2);
 });
 
-test("flow: back/forward repaints with semantic but sends no event", () => {
+test("flow: clearing the box redraws at once without waiting for the idle timer; back/forward records nothing", async () => {
   const h = flowHarness();
   h.set({ q: "prayer" });
+  h.flow.input();
+  h.set({ q: "" });
+  h.flow.input();
+  assert.equal(h.runs().length, 1);
+  assert.equal(h.timers.filter((t) => t.live).length, 0);
+  h.set({ q: "prayer" });
   h.flow.restore();
+  await h.answer(OK);
   assert.equal(h.events().length, 0);
-  assert.equal(h.semantic().length, 1);
-});
-
-test("painter: paint({semantic:false}) makes no semantic call and clears the note", () => {
-  const h = harness();
-  h.painter({ semantic: false });
-  assert.equal(h.waiting.length, 0);
-  assert.deepEqual(h.log, [["pending", false], ["render", "fasting", null]]);
 });
 
 const { excerptWindow, citeParts, copyText, volumeCount, joinNames, homeTopics } = require("../../site/search.js");

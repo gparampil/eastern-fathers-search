@@ -21,20 +21,6 @@ class Rrf(unittest.TestCase):
     def test_item_in_both_lists_beats_item_in_one(self):
         self.assertEqual(rrf([[1, 2], [3, 2]])[0], 2)
 
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_python_and_js_agree_on_random_rankings(self):
-        rnd = random.Random(7)
-        cases = []
-        for _ in range(60):
-            a = rnd.sample(range(300), rnd.randint(0, 80))
-            b = rnd.sample(range(300), rnd.randint(0, 100))
-            cases.append([a, b])
-        script = ("const m=require(process.argv[1]);const c=JSON.parse(process.argv[2]);"
-                  "console.log(JSON.stringify(c.map(r=>m.rrf(r))))")
-        out = subprocess.run(["node", "-e", script, os.path.join(ROOT, "site", "search.js"), json.dumps(cases)],
-                             capture_output=True, text=True, encoding="utf-8", check=True).stdout
-        self.assertEqual(json.loads(out), [rrf(c) for c in cases])
-
 
 class TagRule(unittest.TestCase):
     def test_nearest_rank(self):
