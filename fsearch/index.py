@@ -4,9 +4,12 @@ Files
   index.json     normalisation rules + stopwords, inverted index (delta-coded
                  passage numbers), topic -> passage numbers, authors, parity vectors
   passages.json  columnar passage store (id, author, work, citation, text)
+  site.json      what the browser needs besides passages.json: name, authors, topics, topic -> passage
+                 numbers and the stopword list (used only to pick words to highlight)
 
-The browser (site/search.js) and fsearch/search.py both read these files, so the
-rules live in one place.
+fsearch/search.py, the evals and the topic-page builder read index.json and passages.json. The browser
+(site/search.js) searches by meaning through /api/semantic and reads only site.json and passages.json,
+so index.json (the word index, about 0.9 MB) is kept out of the deployed assets by site/.assetsignore.
 """
 import argparse
 import json
@@ -33,6 +36,14 @@ def delta(sorted_ids):
         out.append(i - prev)
         prev = i
     return out
+
+
+SITE_KEYS = ("name", "authors", "stopwords", "topics", "topic_passages", "topic_keyword", "topic_semantic")
+
+
+def site_meta(index):
+    """The slice of index.json the browser reads: no inverted index, no parity vectors."""
+    return {k: index[k] for k in SITE_KEYS}
 
 
 def load_tags(path):
@@ -135,7 +146,7 @@ def main(argv=None):
     topics = load_vocab(args.topics)
     index, store = build(passages, load_tags(args.tags), topics, load_semantic(args.semantic))
     os.makedirs(args.out, exist_ok=True)
-    for name, obj in (("index.json", index), ("passages.json", store)):
+    for name, obj in (("index.json", index), ("passages.json", store), ("site.json", site_meta(index))):
         path = os.path.join(args.out, name)
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))

@@ -64,7 +64,7 @@ class Search(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class JsParity(unittest.TestCase):
-    """site/search.js must tokenise exactly like fsearch/textutil.py."""
+    """site/search.js (which now only uses its tokeniser to highlight query words) must still tokenise like fsearch/textutil.py."""
 
     def test_tokenize_matches_python(self):
         d = build_dir()
@@ -90,25 +90,22 @@ class JsParity(unittest.TestCase):
         self.assertEqual(json.loads(js_stems), [s for _, s in idx["parity"]["stems"]])
 
 
-@unittest.skipUnless(shutil.which("node") and os.path.exists(os.path.join(ROOT, "site", "data", "index.json")), "needs node and a built site")
-class RankingParity(unittest.TestCase):
-    """The evals measure fsearch.search; visitors use search.js. Ranked ids must match."""
+class SiteMeta(unittest.TestCase):
+    """The browser no longer searches by words, so it must not be sent the word index."""
 
-    def test_gold_queries_rank_identically(self):
-        from evals.run import load_gold
-        gold = load_gold(os.path.join(ROOT, "evals", "gold.yaml"))
-        queries = [(g["query"], g["topic"]) for g in gold] + [("baptism fasting", ""), ("the", ""), ("priest", "priesthood")]
-        ix = search_mod.Index(os.path.join(ROOT, "site", "data"))
-        script = (
-            "const m=require(process.argv[1]);const fs=require('fs');"
-            "const i=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const s=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));"
-            "const q=JSON.parse(process.argv[4]);console.log(JSON.stringify(q.map(x=>m.searchWith(i,s,x[0],x[1],null))));")
-        out = subprocess.run(["node", "-e", script, os.path.join(ROOT, "site", "search.js"),
-                              os.path.join(ROOT, "site", "data", "index.json"), os.path.join(ROOT, "site", "data", "passages.json"),
-                              json.dumps(queries)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
-        js = json.loads(out)
-        for (q, topic), got in zip(queries, js):
-            self.assertEqual(got, ix.search(q, topic=topic or None), q)
+    def test_site_json_has_what_the_page_needs_and_no_word_index(self):
+        idx, store = index_mod.build(PASSAGES, TAGS, TOPICS)
+        meta = index_mod.site_meta(idx)
+        self.assertEqual(sorted(meta), sorted(["name", "authors", "stopwords", "topics", "topic_passages", "topic_keyword", "topic_semantic"]))
+        self.assertNotIn("terms", meta)
+        self.assertNotIn("parity", meta)
+        self.assertEqual(meta["authors"], idx["authors"])  # passages.json stores author as an index into this list
+        self.assertLess(len(json.dumps(meta)), len(json.dumps(idx)))
+
+    def test_index_json_is_kept_out_of_the_deployed_assets(self):
+        with open(os.path.join(ROOT, "site", ".assetsignore"), encoding="utf-8") as fh:
+            lines = [ln.strip() for ln in fh]
+        self.assertIn("data/index.json", lines)
 
 
 class SiteSafety(unittest.TestCase):

@@ -1,3 +1,5 @@
 # Files in site/ that must not be published as static assets (gitignore format).
 # _headers and _redirects are read by Cloudflare and are not served.
 .DS_Store
+# The word index is for the evals and the topic-page build only. The browser searches by meaning (site.json + passages.json).
+data/index.json
