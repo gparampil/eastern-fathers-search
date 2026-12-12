@@ -3,23 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin | Eastern Fathers Search</title>
+<script data-theme-init>try{var t=localStorage.getItem('efs-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../style.css">
-<style>
-  table.stats { border-collapse: collapse; margin: 0 0 1.5rem; width: 100%; }
-  table.stats th, table.stats td { text-align: left; padding: 0.25rem 0.6rem; border-bottom: 1px solid #ccc; vertical-align: top; }
-  table.stats td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 0 2rem; }
-</style>
+<script src="../theme.js" defer></script>
 </head>
 <body>
-<header>
-  <p><a href="../">Eastern Fathers Search</a> / admin</p>
-  <h1>Admin</h1>
-  <p id="admin-status" role="status">Loading.</p>
-</header>
-<main id="admin-root"></main>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="in">
+<a class="brand" href="../">Eastern Fathers Search</a><button type="button" class="theme-btn" data-theme-btn></button>
+<nav aria-label="Main"><a href="../">Search</a><a href="../topics/">Topics</a><a href="../sources">Sources</a><a href="../privacy">About &amp; privacy</a></nav>
+</div></header>
+<main id="main">
+<h1>Admin</h1>
+<p id="admin-status" class="muted sans small" role="status">Loading.</p>
+<div id="admin-root"></div>
+</main>
+<footer class="site-foot"><div class="in">
+<p>Private dashboard. Location stops at country, region and city; no IP addresses or device details are stored.</p>
+</div></footer>
 <script src="admin.js"></script>
 </body>
 </html>
