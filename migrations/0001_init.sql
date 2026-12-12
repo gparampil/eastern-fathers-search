@@ -1,5 +1,5 @@
 -- First-party analytics and topic requests. No IP address, user agent, cookie or other identifier is stored.
--- ts is UTC ISO, cut to the minute (2026-12-11T09:41Z).
+-- ts is UTC ISO, cut to the hour (2026-12-11T09:00Z).
 CREATE TABLE events (
   id           INTEGER PRIMARY KEY,
   ts           TEXT NOT NULL,

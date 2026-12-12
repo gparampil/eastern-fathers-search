@@ -9,6 +9,10 @@ directory = "site"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/admin", "/admin/*"]
 
+# Daily retention job (03:17 UTC): deletes events and finished requests older than 12 months. Free plan allows cron triggers.
+[triggers]
+crons = ["17 3 * * *"]
+
 # Public Access settings (not secrets: the team domain is a hostname and the AUD tag appears in every token).
 # Team domain is a bare host; the code builds https://<host>/cdn-cgi/access/certs and checks iss == https://<host>.
 # If either value is empty or missing, /admin answers 503 "admin not configured" and never falls open.

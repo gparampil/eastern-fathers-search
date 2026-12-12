@@ -109,3 +109,72 @@ test("geo: nulls when request.cf is absent or empty, values capped at 64 charact
   assert.deepEqual(env.inserts[1].args.slice(-3).slice(0, 2), [null, null]);
   assert.equal(env.inserts[1].args.at(-1).length, 64);
 });
+
+// --- content-type, security headers, retention ---
+import worker, { cleanup, retentionCutoff, API_CSP } from "../../src/worker.js";
+
+const postType = (path, ct, ip) => new Request("https://site.test" + path, { method: "POST", body: JSON.stringify({ kind: "search", q: "x", results: 1, text: "t", source: "box" }), headers: { ...(ct ? { "content-type": ct } : {}), "cf-connecting-ip": ip } });
+
+test("POST endpoints answer 415 unless content-type is application/json", async () => {
+  let n = 0;
+  for (const p of ["/api/event", "/api/request"]) {
+    for (const ct of [null, "text/plain", "application/x-www-form-urlencoded", "application/jsonx", "multipart/form-data"]) {
+      const env = makeEnv();
+      const res = await call(postType(p, ct, "20.0.0." + (n++)), env);
+      assert.equal(res.status, 415, p + " " + ct);
+      assert.equal(env.inserts.length, 0);
+    }
+    for (const ct of ["application/json", "Application/JSON", "application/json; charset=utf-8"]) {
+      const res = await call(postType(p, ct, "21.0.0." + (n++)), makeEnv());
+      assert.ok(res.status === 204 || res.status === 201, p + " " + ct + " " + res.status);
+    }
+  }
+});
+
+test("Worker responses carry the full security header set", async () => {
+  const expected = {
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-frame-options": "DENY",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "permissions-policy": "geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()",
+    "cross-origin-opener-policy": "same-origin"
+  };
+  const responses = [await call(new Request("https://site.test/api/nope")), await call(new Request("https://site.test/admin/api/stats"))];
+  for (const res of responses) {
+    for (const [k, v] of Object.entries(expected)) { assert.equal(res.headers.get(k), v, k); }
+    assert.equal(res.headers.get("content-security-policy"), API_CSP);
+  }
+});
+
+test("retentionCutoff is 365 days back, cut to the hour, comparable with stored ts", () => {
+  const c = retentionCutoff(new Date("2026-12-12T03:17:45Z"));
+  assert.equal(c, "2025-12-12T03:00Z");
+  assert.equal(c.length, "2026-12-11T09:00Z".length);
+  assert.ok("2025-12-12T02:00Z" < c && "2025-12-12T03:00Z" >= c && "2026-01-01T00:00Z" > c);
+});
+
+function fakeDb(changes = 3) {
+  const calls = [];
+  return { calls, prepare: (sql) => ({ bind: (...args) => ({ run: async () => { calls.push({ sql, args }); return { meta: { changes } }; } }) }) };
+}
+
+test("cleanup deletes old events and finished requests only", async () => {
+  const DB = fakeDb();
+  const r = await cleanup({ DB }, new Date("2026-12-12T03:17:00Z"));
+  assert.equal(DB.calls.length, 2);
+  assert.match(DB.calls[0].sql, /^DELETE FROM events WHERE ts < \?$/);
+  assert.match(DB.calls[1].sql, /^DELETE FROM requests WHERE status IN \('done', 'declined'\) AND ts < \?$/);
+  assert.ok(!/new|planned/.test(DB.calls[1].sql));
+  assert.deepEqual(DB.calls.map((c) => c.args), [["2025-12-12T03:00Z"], ["2025-12-12T03:00Z"]]);
+  assert.deepEqual(r, { cutoff: "2025-12-12T03:00Z", events: 3, requests: 3 });
+});
+
+test("scheduled handler runs the cleanup via waitUntil; no DB is a quiet skip", async () => {
+  const DB = fakeDb(0);
+  const waits = [];
+  await worker.scheduled({}, { DB }, { waitUntil: (p) => waits.push(p) });
+  assert.equal(waits.length, 1);
+  assert.equal(DB.calls.length, 2);
+  assert.deepEqual(await cleanup({}), { skipped: true });
+});

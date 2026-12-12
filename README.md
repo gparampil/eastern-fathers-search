@@ -139,7 +139,7 @@ What is recorded (see also `site/privacy.html`):
 
 - `events`: a search (normalised, redacted term, result count, zero-result flag), an opened passage (id), a filter use (topic or author), each with the page path. Searches are sent on Enter or after 1.5 seconds idle on three or more characters, never per keystroke.
 - `requests`: the text from the "Missing a topic or a source?" box (`box`) or the one-click Request button on a zero-result search (`zero-result`), plus a triage status (`new`, `planned`, `done`, `declined`). At most five per page load. The page says "Thanks, request noted." only after a 2xx answer; otherwise "Couldn't send the request." and a pre-filled GitHub issue link (`.github/ISSUE_TEMPLATE/topic-request.yml`, label `topic-request`).
-- Timestamps are UTC, cut to the minute. Each event and request also records the country, region and city Cloudflare derives from the connection (`migrations/0002_geo.sql`). No IP address, user agent, cookie or other identifier is stored (`migrations/0001_init.sql`).
+- Timestamps are UTC, cut to the hour; events and requests older than 12 months are deleted daily by a scheduled job. Each event and request also records the country, region and city Cloudflare derives from the connection (`migrations/0002_geo.sql`). No IP address, user agent, cookie or other identifier is stored (`migrations/0001_init.sql`).
 
 Redaction: a text containing an @, six or more digits in a row, a phone number written with spaces, dashes or brackets (eight or more digits once separators are removed), or a URL or domain is stored as `[redacted]`. The rule exists three times: `fsearch/redact.py`, `site/analytics.js` (browser, defence in depth) and `functions/_lib/redact.js` (server, the one that counts). `tests/test_redact.py` runs all three on the same samples.
 
@@ -149,14 +149,16 @@ Endpoints:
 
 | Path | Method | Purpose |
 |---|---|---|
-| `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 429 |
-| `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}` |
+| `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 415 (content-type not `application/json`), 429 |
+| `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}`; 415 for a content-type other than `application/json` |
 | `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the 100 passages nearest in meaning, `{ids, scores}`; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 5 s). Sends a `Server-Timing: ai;dur, vec;dur, total;dur` header (durations only). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
 | `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
-| `/admin/api/request-status` | POST `{id, status}` | triage a request |
+| `/admin/api/request-status` | POST `{id, status}` | triage a request; 415 for a content-type other than `application/json` |
 
 Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is empty or missing the answer is 503 "admin not configured"; it never falls open.
+
+Retention and headers: `src/worker.js` has a `scheduled` handler (cron `17 3 * * *` in `wrangler.toml`) that deletes events and finished requests (`done`, `declined`) older than 365 days. Every Worker response carries a CSP, `X-Frame-Options`, HSTS, Permissions-Policy and COOP; `docs/headers-for-site.txt` holds the matching block for static files (`site/_headers`). The full review is in `docs/security-and-legal.md`.
 
 The ingest backlog is the Requests table and the zero-result searches in the dashboard.
 
@@ -239,3 +241,5 @@ tests/          unittest suite
 Code is MIT licensed. The bundled texts are public-domain translations; see [NOTICE](NOTICE).
 
 Jurisdiction: the translations are 19th and early 20th century, and the translators died long ago. They are in the public domain under US rules and under India's life-plus-60 rule. The rights gate's 1930 cutoff on edition year is a conservative build check, not the legal test.
+
+Outside the United States: see the rights reasoning in [docs/security-and-legal.md](docs/security-and-legal.md). John of Damascus, The Orthodox Faith (a 1958 translation) is excluded pending a rights review.
