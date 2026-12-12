@@ -11,41 +11,78 @@
 <meta property="og:title" content="Eastern Fathers Search">
 <meta property="og:description" content="Find what the Eastern Church Fathers wrote on a topic, with a citation for every passage.">
 <meta property="og:url" content="https://eastern-fathers-search.gparampil.workers.dev/">
+<meta name="color-scheme" content="light dark">
+<script data-theme-init>try{var t=localStorage.getItem('efs-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js" defer></script>
 </head>
 <body>
-<header>
-  <h1 id="site-name">Eastern Fathers Search</h1>
-  <p class="tagline">Find what the Eastern Fathers wrote on a topic, with a citation for every passage. Public-domain English translations only; keyword and topic search, no commentary.</p>
-</header>
-<main>
-  <form id="search-form" role="search">
-    <label for="q" class="sr">Search</label>
-    <input id="q" type="search" placeholder="e.g. repentance, the dignity of the priest, fasting" autocomplete="off">
-    <label for="author" class="sr">Author</label>
-    <select id="author"><option value="">All authors</option></select>
-    <button type="submit">Search</button>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="in">
+<a class="brand" id="site-name" href="./">Eastern Fathers Search</a><button type="button" class="theme-btn" data-theme-btn></button>
+<nav aria-label="Main"><a href="./" aria-current="page">Search</a><a href="topics/">Topics</a><a href="sources">Sources</a><a href="privacy">About &amp; privacy</a></nav>
+</div></header>
+<main id="main">
+<section class="hero" data-home>
+  <h1>What the Eastern Fathers wrote on a topic</h1>
+  <p class="lede">Search the Eastern Church Fathers in public-domain English translations. Every passage comes with its citation.</p>
+</section>
+<div class="results-head">
+  <h1 class="sr" data-results>Search results</h1>
+  <form class="search" id="search-form" role="search" action="./">
+    <label class="sr" for="q">Search the Fathers</label>
+    <input id="q" name="q" type="search" placeholder="Try a topic or a phrase" autocomplete="off">
+    <button class="btn" type="submit">Search</button>
   </form>
-  <form id="request-form" class="request">
-    <label for="request-text">Missing a topic or a source?</label>
-    <input id="request-text" type="text" maxlength="120" autocomplete="off">
-    <button type="submit">Request</button>
-    <span id="request-status" class="request-status" role="status"></span>
-  </form>
-  <div id="layout">
-    <nav id="topics" aria-label="Topics">
-      <h2>Topics</h2>
-      <p class="hint">Tags come from keyword cues and from a model comparing each passage with the topic by meaning, and are a starting point, not a verdict.</p>
-      <ul id="topic-list"></ul>
-    </nav>
-    <section id="results" aria-live="polite">
-      <p id="status">Loading index...</p>
+  <p class="chips-label" id="try" data-home>Try</p>
+  <ul class="chips" aria-labelledby="try" data-home>
+    <li><a href="?q=forgiving%20enemies">forgiving enemies</a></li>
+    <li><a href="?q=almsgiving">almsgiving</a></li>
+    <li><a href="?q=the%20soul%20after%20death">the soul after death</a></li>
+  </ul>
+  <p class="count" id="count" role="status" data-results></p>
+</div>
+
+<section aria-labelledby="browse" data-home>
+  <div class="section-head"><h2 id="browse">Browse topics</h2><a class="all-link" id="all-topics" href="topics/">All topics &rarr;</a></div>
+  <ul class="topic-grid" id="topic-grid"></ul>
+</section>
+<p class="source-note" id="source-note" data-home>Searches public-domain translations. <a href="sources">See Sources</a>.</p>
+
+<div class="layout" data-results>
+  <aside aria-label="Filters">
+    <details class="filters" id="filters" open>
+      <summary>Filters <span class="n" id="filter-n" hidden>0</span></summary>
+      <div class="filter-body">
+        <fieldset><legend>Author</legend>
+          <label class="sr" for="author">Author</label>
+          <select id="author"><option value="">All authors</option></select>
+        </fieldset>
+        <fieldset><legend>Topic</legend>
+          <ul class="topic-list" id="topic-list"></ul>
+          <button type="button" class="linkbtn" id="topic-toggle" aria-expanded="false" hidden>Show all topics</button>
+        </fieldset>
+      </div>
+    </details>
+  </aside>
+  <div>
+    <div id="results"><p class="muted sans small">Loading index&hellip;</p></div>
+    <section class="state-box" id="zero-extra" hidden aria-label="Request a topic">
+      <form class="request" id="request-form">
+        <label for="request-text">Or say what you were looking for</label>
+        <input id="request-text" type="text" maxlength="120" autocomplete="off" placeholder="A topic, a source or a Father">
+        <button class="btn quiet" type="submit">Send request</button>
+        <span id="request-status" class="request-status" role="status"></span>
+      </form>
+      <p class="privacy-hint">Requests are kept without your name. Please leave out personal details. <a href="privacy">About &amp; privacy</a></p>
     </section>
   </div>
+</div>
 </main>
-<footer>
-  <p>Passages are from public-domain translations (see NOTICE). This is a finding aid, not a doctrinal authority. <a href="privacy">Privacy</a></p>
-</footer>
+<footer class="site-foot"><div class="in">
+<p>Passages are from public-domain translations (see NOTICE). This is a finding aid, not a doctrinal authority.<br>
+<a href="sources">Sources</a> &middot; <a href="privacy">About &amp; privacy</a></p>
+</div></footer>
 <script src="config.js"></script>
 <script src="analytics.js"></script>
 <script src="search.js"></script>

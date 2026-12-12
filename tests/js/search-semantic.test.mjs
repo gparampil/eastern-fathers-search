@@ -217,3 +217,48 @@ test("painter: paint({semantic:false}) makes no semantic call and clears the not
   assert.equal(h.waiting.length, 0);
   assert.deepEqual(h.log, [["pending", false], ["render", "fasting", null]]);
 });
+
+const { excerptWindow, citeParts, copyText, volumeCount, joinNames, homeTopics } = require("../../site/search.js");
+
+test("excerptWindow: whole text when short, word-boundary cuts and flags when long", () => {
+  assert.deepEqual(excerptWindow("short text", 6, 110, 230), { from: 0, to: 10, head: false, tail: false });
+  const words = Array.from({ length: 200 }, (_, i) => "w" + i).join(" ");
+  const start = words.indexOf("w100");
+  const w = excerptWindow(words, start, 50, 80);
+  assert.ok(w.head && w.tail);
+  assert.ok(w.from > 0 && w.from >= start - 50 && words[w.from - 1] === " ", "starts after a space");
+  assert.ok(w.to <= start + 80 && words[w.to] === " ", "ends before a space");
+  assert.ok(words.slice(w.from, w.to).includes("w100"));
+  const near = excerptWindow(words, 3, 50, 80);
+  assert.equal(near.from, 0);
+  assert.equal(near.head, false);
+});
+
+test("citeParts: splits the citation into work and location, with a safe fallback", () => {
+  assert.deepEqual(citeParts("Chrysostom, Homilies on Eutropius, Homily 2, sec 11 (part 4)", "Homilies on Eutropius"),
+    { work: "Homilies on Eutropius", loc: "Homily 2, sec 11 (part 4)" });
+  assert.deepEqual(citeParts("Basil, Letters, Letter 50, para 1", "Letters"), { work: "Letters", loc: "Letter 50, para 1" });
+  assert.deepEqual(citeParts("Basil, Letters", "Letters"), { work: "Letters", loc: "" });
+  assert.deepEqual(citeParts("Odd citation", "Missing work"), { work: "", loc: "Odd citation" });
+  assert.deepEqual(citeParts("Odd citation", ""), { work: "", loc: "Odd citation" });
+});
+
+test("copyText: the stored citation with tidy whitespace", () => {
+  assert.equal(copyText("Chrysostom, On the Priesthood, Book 1, sec 1"), "Chrysostom, On the Priesthood, Book 1, sec 1");
+  assert.equal(copyText("  Basil,  Letters,\nLetter 50  "), "Basil, Letters, Letter 50");
+  assert.equal(copyText(undefined), "");
+});
+
+test("volumeCount and joinNames", () => {
+  assert.equal(volumeCount(["npnf1-09:a:1", "npnf1-09:b:2", "npnf2-08:c:1"]), 2);
+  assert.equal(volumeCount([]), 0);
+  assert.equal(joinNames(["A"]), "A");
+  assert.equal(joinNames(["A", "B"]), "A and B");
+  assert.equal(joinNames(["A", "B", "C"]), "A, B and C");
+});
+
+test("homeTopics: wanted ids first, then the biggest topics, skipping empty ones", () => {
+  const topics = [{ id: "a", count: 5 }, { id: "b", count: 50 }, { id: "c", count: 0 }, { id: "d", count: 9 }, { id: "e", count: 9 }];
+  assert.deepEqual(homeTopics(topics, ["d", "c", "zzz", "a"], 4).map((t) => t.id), ["d", "a", "b", "e"]);
+  assert.deepEqual(homeTopics(topics, ["a"], 2).map((t) => t.id), ["a", "b"]);
+});
