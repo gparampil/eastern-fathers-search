@@ -4,12 +4,43 @@ import html
 import json
 import os
 import sys
+from urllib.parse import quote
 
-from . import NAME, ROOT, SITE_URL, utf8_stdout
+from . import NAME, ROOT, SITE_URL, miniyaml, utf8_stdout
 
 PER_AUTHOR = 8
-SOURCE_LABEL = {"k": "topic tag: keywords", "s": "topic tag: by meaning", "ks": "topic tag: keywords and meaning"}
-EXCERPT = 700
+SOURCE_LABEL = {"k": "Tagged by keywords", "s": "Tagged by meaning", "ks": "Tagged by both"}
+EXCERPT = 420        # characters of a passage shown before "Read full passage"
+SHORT = 240          # passages at most this long need no expand button
+MANIFEST = os.path.join(ROOT, "data", "manifest.json")
+EXCLUDED_AUTHORS = os.path.join(ROOT, "data", "excluded-authors.yaml")
+THEME_INIT = ("<script data-theme-init>try{var t=localStorage.getItem('efs-theme');"
+              "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>")
+NAV = (("Search", ""), ("Topics", "topics/"), ("Sources", "sources"), ("About &amp; privacy", "privacy"))
+# Translator or editor where NOTICE (or the approved mockup) records one; everything else shows a dash.
+TRANSLATORS = {
+    "npnf1-09-chrysostom-priesthood": "Ed. Philip Schaff",
+    "npnf2-08-basil": "Eds. Philip Schaff and Henry Wace",
+    "npnf2-13-ephrem-aphrahat": "J. B. Morris, A. E. Johnston, J. T. S. Stopford (Ephrem); J. Gwynn (Aphrahat). Eds. Schaff and Wace",
+    "cyril-alexandria-commentary-john-vol1-pusey": "Pusey",
+    "cyril-alexandria-commentary-john-vol2-pusey": "Pusey",
+    "cyril-alexandria-commentary-luke-payne-smith-vol1": "Payne Smith",
+    "cyril-alexandria-commentary-luke-payne-smith-vol2": "Payne Smith",
+    "eusebius-proof-of-the-gospel-ferrar-vol1": "Ferrar",
+    "eusebius-proof-of-the-gospel-ferrar-vol2": "Ferrar",
+    "isaac-of-nineveh-mystic-treatises-wensinck": "Wensinck",
+    "narsai-liturgical-homilies-connolly": "Connolly",
+}
+# Public wording for each reason class in data/manifest.json. Unknown classes are shown as written.
+REASON_ROWS = (
+    (("license not on the allowlist",), "Licence not on the allowlist (for example a modern translation or an unclear licence)"),
+    (("in copyright (private build only, pending permission)",), "In copyright, including church copyright: held privately, pending written permission"),
+    (("never admitted (private circulation)",), "Circulated privately: never admitted"),
+    (("public-domain label contradicted by metadata or text",), "Marked public domain, but the metadata or the text says otherwise"),
+    (("out of scope", "unpaired file"), "Out of scope, or a file without its pair (technical)"),
+)
+# Volumes that are in the manifest but held back from both lists while their rights are checked.
+UNDER_REVIEW = ("john-of-damascus-orthodox-faith",)
 
 
 PROPER_FIRST_WORDS = {"Eucharist", "Trinity", "Israel", "Persia"}
@@ -35,41 +66,116 @@ def page_description(topic, limit=170):
     return text
 
 
-def page(name, topic, columns, count):
+def cite_parts(citation, work):
+    """('Chrysostom, On the Priesthood, Book 1, sec 1', 'On the Priesthood') -> ('On the Priesthood', 'Book 1, sec 1')."""
+    mid = citation.find(", %s, " % work) if work else -1
+    if mid != -1:
+        return work, citation[mid + len(work) + 4:]
+    if work and citation.endswith(", " + work):
+        return work, ""
+    return "", citation
+
+
+def head(name, title, desc, canonical, prefix, og_type="website", noindex=False):
+    """Everything up to and including <main>: head, skip link, header and nav. prefix is the path back to the site root."""
+    esc = html.escape
+    out = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width, initial-scale=1">',
+           '<meta name="color-scheme" content="light dark">',
+           "<title>%s</title>" % esc(title),
+           '<meta name="description" content="%s">' % esc(desc, quote=True),
+           '<link rel="canonical" href="%s">' % esc(canonical, quote=True),
+           '<meta property="og:type" content="%s"><meta property="og:site_name" content="%s">' % (og_type, esc(name, quote=True)),
+           '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
+           '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(canonical, quote=True)),
+           THEME_INIT,
+           '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body>' % (prefix, prefix)]
+    return "".join(out)
+
+
+def header(name, prefix, current):
+    """Skip link and site header. current is the nav label to mark aria-current, or None."""
+    links = "".join('<a href="%s%s"%s>%s</a>' % (prefix, href, ' aria-current="page"' if label == current else "", label)
+                    for label, href in NAV)
+    return ('<a class="skip" href="#main">Skip to content</a>'
+            '<header class="site-head"><div class="in"><a class="brand" href="%s">%s</a>'
+            '<button type="button" class="theme-btn" data-theme-btn></button>'
+            '<nav aria-label="Main">%s</nav></div></header><main id="main">' % (prefix or "./", html.escape(name), links))
+
+
+def footer(prefix, scripts=""):
+    return ('</main><footer class="site-foot"><div class="in"><p>Passages are from public-domain translations. '
+            'This is a finding aid, not a doctrinal authority.<br><a href="%ssources">Sources</a> &middot; '
+            '<a href="%sprivacy">About &amp; privacy</a></p></div></footer>%s</body></html>' % (prefix, prefix, scripts))
+
+
+def excerpt_of(text):
+    return text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " …"
+
+
+def card(author, work_cite, text, src, uid):
+    """One passage card: citation line, excerpt, optional full text, actions."""
+    esc = html.escape
+    work, loc = cite_parts(*work_cite)
+    cite = "<b>%s</b>" % esc(author)
+    if work:
+        cite += ' <span class="sep">%s</span>' % esc(work)
+    if loc:
+        cite += ' <span class="sep">%s</span>' % esc(loc)
+    out = ['<article class="card"><p class="cite">%s</p>' % cite]
+    expandable = len(text) > SHORT
+    out.append('<p class="excerpt">%s</p>' % esc(excerpt_of(text)))
+    if expandable:
+        out.append('<p class="fulltext" id="%s" hidden>%s</p>' % (uid, esc(text)))
+    out.append('<div class="actions">')
+    if expandable:
+        out.append('<button class="linkbtn" type="button" data-expand aria-expanded="false" aria-controls="%s">'
+                   '<span class="lbl">Read full passage</span><span class="chev" aria-hidden="true">&#9662;</span></button>' % uid)
+    out.append('<button class="linkbtn" type="button" data-copy="%s" aria-live="polite">Copy citation</button>' % esc(work_cite[0], quote=True))
+    out.append('<span class="badges"><span class="badge">%s</span></span></div></article>' % esc(SOURCE_LABEL[src]))
+    return "".join(out)
+
+
+def how_filed(count, n_kw, n_sem, n_both):
+    """The one muted line on how the passages were filed."""
+    if not n_sem:
+        return "%d passages, all filed by keyword cues. A starting point, not a verdict." % count
+    return ("%d passages. %d were filed by keyword cues and %d by comparing meaning (%d by both). "
+            "A starting point, not a verdict." % (count, n_kw, n_sem, n_both))
+
+
+def page(name, topic, columns, count, filed=None):
+    """columns: (author, shown_items, total_for_author) per author. filed: (n_keyword, n_meaning, n_both) or None."""
     esc = html.escape
     title = page_title(name, topic)
     desc = page_description(topic)
     url = SITE_URL + "topics/" + topic["id"]
-    out = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
-           '<meta name="viewport" content="width=device-width, initial-scale=1">',
-           "<title>%s</title>" % esc(title),
-           '<meta name="description" content="%s">' % esc(desc, quote=True),
-           '<link rel="canonical" href="%s">' % esc(url, quote=True),
-           '<meta property="og:type" content="article"><meta property="og:site_name" content="%s">' % esc(name, quote=True),
-           '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
-           '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(url, quote=True)),
-           '<link rel="stylesheet" href="../style.css"></head><body><header>',
-           '<p><a href="../">%s</a> / topics</p>' % esc(name),
+    prefix = "../"
+    groups = sorted((c for c in columns if c[2]), key=lambda c: -c[2])  # most passages first, ties keep index order
+    n_kw, n_sem, n_both = filed if filed else (count, 0, 0)
+    out = [head(name, title, desc, url, prefix, "article"), header(name, prefix, "Topics"),
+           '<div class="topic-head"><p class="small sans muted"><a href="./">All topics</a> / %s</p>' % esc(topic["name"]),
            "<h1>%s</h1>" % esc(topic["name"]),
-           '<p class="tagline">%s</p>' % esc(topic["definition"]),
-           '<p class="hint">%d tagged passages in total. Showing up to %d per author, strongest tag evidence first. '
-           'Each passage says how it was tagged: by keyword cues, by meaning (a model compared the passage with the topic), or both. '
-           'Tags are a starting point, not a verdict. '
-           '<a href="../?topic=%s">Search within this topic</a>.</p></header><main>'
-           % (count, PER_AUTHOR, esc(topic["id"])),
-           '<div class="cols">']
-    for author, items in columns:
-        out.append('<section class="col"><h2>%s</h2>' % esc(author))
-        if not items:
-            out.append('<p class="meta">No tagged passages in the current corpus.</p>')
-        for cite, text, src in items:
-            ex = text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " ..."
-            out.append('<div class="hit"><div class="cite">%s</div><div class="match">%s</div><p class="snippet">%s</p></div>'
-                       % (esc(cite), esc(SOURCE_LABEL[src]), esc(ex)))
+           '<p class="def">%s</p>' % esc(topic["definition"]),
+           '<p class="how">%s Showing up to %d per author, strongest tag evidence first. '
+           '<a href="../?topic=%s">Search within this topic</a>.</p>'
+           % (esc(how_filed(count, n_kw, n_sem, n_both)), PER_AUTHOR, esc(topic["id"], quote=True))]
+    out.append('<ul class="jump" aria-label="Jump to author">%s</ul></div>'
+               % "".join('<li><a href="#g%d">%s (%d)</a></li>' % (i, esc(a), t) for i, (a, _, t) in enumerate(groups)))
+    uid = 0
+    for gi, (author, items, total) in enumerate(groups):
+        out.append('<section class="author-group" aria-labelledby="g%d"><h2 id="g%d">%s <span class="ct">%d %s</span></h2><div class="cards">'
+                   % (gi, gi, esc(author), total, "passage" if total == 1 else "passages"))
+        for cite, text, src, work in items:
+            uid += 1
+            out.append(card(author, (cite, work), text, src, "f%d" % uid))
+        out.append("</div>")
+        if total > len(items):
+            out.append('<p class="more"><a href="../?topic=%s&amp;author=%s">Show the other %d passages by %s</a></p>'
+                       % (esc(topic["id"], quote=True), esc(quote(author), quote=True), total - len(items), esc(author)))
         out.append("</section>")
-    out.append('</div></main><footer><p>Public-domain translations. A finding aid, not a doctrinal authority. '
-               '<a href="../privacy">Privacy</a></p></footer>'
-               '<script src="../config.js"></script><script src="../analytics.js"></script></body></html>')
+    out.append(footer(prefix, '<script src="../config.js"></script><script src="../analytics.js"></script>'
+                              '<script src="../topic.js"></script>'))
     return "".join(out)
 
 
@@ -88,19 +194,151 @@ def build(data_dir, out_dir):
             continue
         columns = []
         for ai, author in enumerate(idx["authors"]):
-            items = [(store["citation"][n], store["text"][n], ("k" if n in kw else "") + ("s" if n in sem else ""))
+            items = [(store["citation"][n], store["text"][n], ("k" if n in kw else "") + ("s" if n in sem else ""), store["work"][n])
                      for n in ids if store["author"][n] == ai]
-            columns.append((author, items[:PER_AUTHOR]))
+            columns.append((author, items[:PER_AUTHOR], len(items)))
+        filed = (len(kw & set(ids)), len(sem & set(ids)), len(kw & sem & set(ids)))
         with open(os.path.join(out_dir, topic["id"] + ".html"), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(page(idx["name"], topic, columns, len(ids)))
+            fh.write(page(idx["name"], topic, columns, len(ids), filed))
         written += 1
     return written
 
 
+def topics_index_page(name, topics):
+    """All topics, alphabetical, each with its definition and passage count. topics: index.json topic records."""
+    esc = html.escape
+    shown = sorted((t for t in topics if t.get("count")), key=lambda t: t["name"].lower())
+    title = "All topics | %s" % name
+    desc = "%d topics across the Eastern Fathers, each with its passages side by side by author and a citation for every one." % len(shown)
+    rows = "".join('<li><a href="../topics/%s"><span class="t-name">%s</span><span class="t-def">%s</span>'
+                   '<span class="t-def">%d passages</span></a></li>'
+                   % (esc(t["id"], quote=True), esc(t["name"]), esc(t["definition"]), t["count"]) for t in shown)
+    return "".join([head(name, title, desc, SITE_URL + "topics/", "../"), header(name, "../", "Topics"),
+                    '<div class="measure"><h1>Topics</h1><p class="lede">%d topics. Each page sets out the passages filed under it, '
+                    'side by side by author.</p></div>' % len(shown),
+                    '<ul class="topic-grid">%s</ul>' % rows,
+                    footer("../", '<script src="../config.js"></script><script src="../analytics.js"></script>')])
+
+
+def build_topics_index(data_dir, out_dir):
+    with open(os.path.join(data_dir, "index.json"), encoding="utf-8") as fh:
+        idx = json.load(fh)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(topics_index_page(idx["name"], idx["topics"]))
+    return sum(1 for t in idx["topics"] if t.get("count"))
+
+
+def live_volumes(idx, store, manifest):
+    """Per live manifest volume: (record, passage count, author names). Passage ids start with the volume code
+    ('npnf1-09:...'); a manifest slug starts with that code plus a dash."""
+    counts, authors = {}, {}
+    for pid, ai in zip(store["id"], store["author"]):
+        code = pid.split(":", 1)[0]
+        counts[code] = counts.get(code, 0) + 1
+        authors.setdefault(code, [])
+        if idx["authors"][ai] not in authors[code]:
+            authors[code].append(idx["authors"][ai])
+    out = []
+    for rec in manifest["included"]:
+        if not rec.get("live"):
+            continue
+        code = next((c for c in counts if rec["slug"].startswith(c + "-")), None)
+        out.append((rec, counts.get(code, 0), authors.get(code, [])))
+    return out
+
+
+def clean_authors(text):
+    return text.split(" — ", 1)[1] if text.startswith("Multiple") and " — " in text else text
+
+
+def sources_page(name, idx, store, manifest, latin):
+    """latin: records from data/excluded-authors.yaml."""
+    esc = html.escape
+    live = live_volumes(idx, store, manifest)
+    review = [r for r in manifest["included"] if r["slug"] in UNDER_REVIEW]
+    soon = [r for r in manifest["included"] if not r.get("live") and r["slug"] not in UNDER_REVIEW]
+    latin_slugs = {v for rec in latin for v in rec.get("volumes", [])}
+    total_passages = sum(c for _, c, _ in live)
+    head_row = ('<thead><tr><th scope="col">Volume</th><th scope="col">Author(s)</th><th scope="col">Translator / editor</th>'
+                '<th scope="col">Year</th><th scope="col" class="n">Passages</th><th scope="col">Status</th></tr></thead>')
+
+    def row(rec, count, authors, status):
+        mark = ""
+        if rec["slug"] in latin_slugs:
+            mark = ' <sup><a href="#latin" aria-label="Note on Latin West writers">&dagger;</a></sup>'
+        return ("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td class=\"n\">%s</td><td>%s%s</td></tr>" % (
+            esc(rec["title"]), esc("; ".join(authors) if authors else clean_authors(rec["author"])),
+            esc(TRANSLATORS.get(rec["slug"], "—")), esc(str(rec.get("year") or "n.d.")),
+            "{:,}".format(count) if count else "—", status, mark))
+
+    ok = '<span class="pill ok">Searchable</span>'
+    later = '<span class="pill soon">Coming soon</span>'
+    out = [head(name, "Sources | %s" % name,
+                "Which public-domain translations Eastern Fathers Search draws on, which are queued, and which are left out and why.",
+                SITE_URL + "sources", ""), header(name, "", "Sources"),
+           '<h1>Sources</h1><div class="measure"><p class="lede">Every passage comes from an English translation that is in the public domain. '
+           'If a text is not clearly free to use, it is not here.</p><h2>The rule</h2>'
+           '<p>A volume is admitted only if its translation was published before 1931 in the United States and the edition passes a rights '
+           'check against its own metadata and text. The split into passages, the citations and the topic tags are new work under the MIT licence. '
+           'Editors&rsquo; introductions, prefaces and notes are not indexed; only the translators&rsquo; text is.</p>'
+           '<p>Nothing is added because it would be useful. Modern translations, church publications under copyright and privately circulated '
+           'texts stay out until their holders give written permission.</p></div>',
+           '<h2>Volumes</h2><p class="muted sans small">%d %s searchable now (%s passages). %d more %s cleared the rights check and %s queued.</p>'
+           % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages), len(soon),
+              "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are"),
+           '<div class="table-wrap"><table class="sources-table"><caption>Searchable now</caption>%s<tbody>%s</tbody></table></div>'
+           % (head_row, "".join(row(r, c, a, ok) for r, c, a in live)),
+           '<div style="height:var(--s6)"></div>',
+           '<div class="table-wrap"><table class="sources-table"><caption>Coming soon</caption>%s<tbody>%s</tbody></table></div>'
+           % (head_row, "".join(row(r, 0, [], later) for r in soon))]
+    if latin_slugs & {r["slug"] for r in soon}:
+        out.append('<p class="small sans muted" id="latin-note" style="margin-top:var(--s4);max-width:var(--measure)">&dagger; This volume includes '
+                   'Latin West writers (listed below). Their passages are dropped when the volume is indexed, so only its Eastern authors '
+                   'will be searchable. Translator and editor details are shown where NOTICE records them; the rest are still to be filled in.</p>')
+    out.append('<h2>Excluded</h2><div class="measure"><p>%d candidate volumes failed the rights check. They are listed by reason only; '
+               'none is part of this site or of its source repository.%s</p></div>'
+               % (manifest["excluded_count"], " One more is under rights review." if review else ""))
+    reasons = manifest.get("excluded_by_reason", {})
+    rows, seen = [], set()
+    for keys, label in REASON_ROWS:
+        n = sum(reasons.get(k, 0) for k in keys)
+        seen.update(keys)
+        if n:
+            rows.append((label, n))
+    rows += [(k, v) for k, v in reasons.items() if k not in seen and v]
+    body = "".join('<tr><td>%s</td><td class="n">%d</td></tr>' % (esc(l), n) for l, n in rows)
+    if review:
+        body += '<tr><td>Rights under review: not searchable and not queued until the check is finished (%s)</td><td class="n">%d</td></tr>' % (
+            esc("; ".join("%s, %s" % (r["title"], clean_authors(r["author"])) for r in review)), len(review))
+    out.append('<div class="table-wrap"><table><caption class="sr">Excluded volumes by reason</caption>'
+               '<thead><tr><th scope="col">Reason</th><th scope="col" class="n">Volumes</th></tr></thead><tbody>%s</tbody></table></div>' % body)
+    names = sorted({r["author"] for r in latin}, key=str.lower)
+    out.append('<div class="measure" id="latin"><h3 style="margin-top:var(--s5)">Latin West writers</h3>'
+               '<p>Writers of the Latin West are outside the scope of this site. That is an editorial choice made by the site&rsquo;s owner, '
+               'not a rights ruling.%s</p>' % (" The writers left out are: %s." % esc("; ".join(names)) if names else ""))
+    out.append('<p class="small sans muted">Know of a free translation we should check? Use the request box on the <a href="./">search page</a>.</p></div>')
+    out.append(footer("", '<script src="config.js"></script><script src="analytics.js"></script>'))
+    return "".join(out)
+
+
+def build_sources(data_dir, site_dir, manifest_path=MANIFEST, excluded_path=EXCLUDED_AUTHORS):
+    with open(os.path.join(data_dir, "index.json"), encoding="utf-8") as fh:
+        idx = json.load(fh)
+    with open(os.path.join(data_dir, "passages.json"), encoding="utf-8") as fh:
+        store = json.load(fh)
+    with open(manifest_path, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    with open(excluded_path, encoding="utf-8") as fh:
+        latin = miniyaml.parse_records(fh.read())
+    with open(os.path.join(site_dir, "sources.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sources_page(idx["name"], idx, store, manifest, latin))
+
+
 def write_sitemap_and_robots(topics_dir, site_dir):
-    """sitemap.xml (home plus one URL per generated topic page) and robots.txt, into site_dir."""
-    urls = [SITE_URL] + [SITE_URL + "topics/" + f[:-5] for f in sorted(os.listdir(topics_dir)) if f.endswith(".html")]
-    urls.append(SITE_URL + "privacy")
+    """sitemap.xml (home, topics index, sources, privacy and one URL per generated topic page) and robots.txt, into site_dir."""
+    urls = [SITE_URL, SITE_URL + "topics/", SITE_URL + "sources", SITE_URL + "privacy"]
+    urls += [SITE_URL + "topics/" + f[:-5] for f in sorted(os.listdir(topics_dir)) if f.endswith(".html") and f != "index.html"]
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     xml += ["  <url><loc>%s</loc></url>" % html.escape(u) for u in urls]
@@ -120,6 +358,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     print("wrote %d topic pages to %s" % (build(args.data, args.out), args.out))
     site_dir = os.path.dirname(os.path.abspath(args.out))
+    print("wrote topics index (%d topics) to %s" % (build_topics_index(args.data, args.out), args.out))
+    build_sources(args.data, site_dir)
+    print("wrote sources.html to %s" % site_dir)
     print("wrote sitemap.xml (%d urls) and robots.txt to %s" % (write_sitemap_and_robots(args.out, site_dir), site_dir))
     return 0
 

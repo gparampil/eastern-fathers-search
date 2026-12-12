@@ -251,7 +251,9 @@ footer.site-foot a { display: inline-flex; align-items: center; min-height: 44px
 .badges { margin-left: auto; align-self: center; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
 body:not([data-view]) [data-results], body[data-view="home"] [data-results] { display: none !important; }
 body[data-view="results"] [data-home] { display: none !important; }
-.cite, .card .title, .excerpt, .fulltext, .topic-grid a, td, th { overflow-wrap: anywhere; }
+.cite, .card .title, .excerpt, .fulltext, .topic-grid a { overflow-wrap: anywhere; }
+.sources-table { min-width: 46rem; }
+.sources-table td:first-child { min-width: 16rem; }
 .fulltext { white-space: pre-wrap; }
 .filter-body select { width: 100%; min-height: 44px; font: var(--t-ui)/1.2 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); padding: 0 var(--s3); }
 .filter-body .topic-list { list-style: none; margin: 0; padding: 0; }

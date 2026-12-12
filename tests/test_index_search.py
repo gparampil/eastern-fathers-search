@@ -148,5 +148,63 @@ class SiteSafety(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
 
 
+class NewPages(unittest.TestCase):
+    def test_cite_parts(self):
+        self.assertEqual(build_pages.cite_parts("Basil, Letters, Letter 50, para 1", "Letters"), ("Letters", "Letter 50, para 1"))
+        self.assertEqual(build_pages.cite_parts("Basil, Letters", "Letters"), ("Letters", ""))
+        self.assertEqual(build_pages.cite_parts("Odd", "Other"), ("", "Odd"))
+
+    def test_how_filed_line(self):
+        self.assertEqual(build_pages.how_filed(10, 10, 0, 0), "10 passages, all filed by keyword cues. A starting point, not a verdict.")
+        self.assertIn("6 were filed by keyword cues and 5 by comparing meaning (1 by both)", build_pages.how_filed(10, 6, 5, 1))
+
+    def test_topic_page_groups_by_author_with_counts_and_nav(self):
+        d = build_dir()
+        out = make_source({})
+        build_pages.build(d, out)
+        with open(os.path.join(out, "baptism.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn('aria-current="page">Topics</a>', page)
+        self.assertIn('<a href="../sources">Sources</a>', page)
+        self.assertIn('class="ct">1 passage</span>', page)
+        self.assertIn("Copy citation", page)
+        self.assertNotIn("<script>", page)
+
+    def test_topics_index_alphabetical_with_counts(self):
+        d = build_dir()
+        out = make_source({})
+        self.assertEqual(build_pages.build_topics_index(d, out), 2)
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertLess(page.index("Baptism"), page.index("Fasting"))
+        self.assertIn("2 passages", page)
+        self.assertIn('<link rel="canonical" href="%stopics/">' % SITE_URL, page)
+
+    def test_sources_page_rules(self):
+        manifest = {"excluded_count": 2, "excluded_by_reason": {"out of scope": 1, "unpaired file": 1},
+                    "included": [
+                        {"slug": "a-1-live", "title": "Live Volume", "author": "", "year": 1889, "live": True},
+                        {"slug": "b-staged", "title": "Staged Volume", "author": "Multiple \u2014 X; Y", "year": 1885, "live": False},
+                        {"slug": "john-of-damascus-orthodox-faith", "title": "Orthodox Faith", "author": "John of Damascus", "year": None, "live": False}]}
+        idx = {"name": "Eastern Fathers Search", "authors": ["Father A"]}
+        store = {"id": ["a-1:x:1", "a-1:x:2"], "author": [0, 0]}
+        latin = [{"author": "Jerome", "volumes": ["b-staged"]}]
+        page = build_pages.sources_page("Eastern Fathers Search", idx, store, manifest, latin)
+        searchable, rest = page.split("Coming soon</caption>", 1)
+        self.assertIn("Live Volume", searchable)
+        self.assertIn("Searchable", searchable)
+        self.assertIn("Staged Volume", rest)
+        self.assertNotIn("Orthodox Faith", searchable)
+        coming = rest.split("</table>", 1)[0]
+        self.assertNotIn("Orthodox Faith", coming)
+        self.assertIn("Rights under review", page)
+        self.assertIn("Orthodox Faith", rest.split("</table>", 1)[1])
+        self.assertIn("Out of scope, or a file without its pair (technical)</td><td class=\"n\">2</td>", page)
+        self.assertIn("Jerome", page)
+        self.assertIn("&dagger;", coming)
+        self.assertNotIn("Multiple", page)
+        self.assertNotIn(".html", page.replace("</html>", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
