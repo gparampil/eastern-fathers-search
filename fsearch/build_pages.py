@@ -103,8 +103,8 @@ def header(name, prefix, current):
 
 FOOTER_NOTE = ("Passages are from public-domain English translations (see Sources). Topic filing and meaning search are automated "
                "and can be wrong; this is a finding aid, not a doctrinal authority. Code and passage data: MIT licence. "
-               "Copyright or privacy concern? Use the request box on the search page, starting your note with "
-               "&ldquo;Copyright:&rdquo; or &ldquo;Privacy:&rdquo;; texts are removed promptly when a concern is upheld.")
+               'Copyright or privacy concern? Email George P at <a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a>; '
+               "texts are removed promptly when a concern is upheld.")
 
 
 def footer_markup(prefix):
@@ -295,8 +295,8 @@ def sources_page(name, idx, store, manifest, latin):
            '<h3>Outside the United States</h3>'
            '<p>The live volumes were published 1889&ndash;1898. The 20th-century translators checked so far (W. J. Ferrar, d. 1945; '
            'A. J. Wensinck, d. 1939; R. H. Connolly, d. 1948) died more than 70 years ago, so their work is also out of copyright under '
-           'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, tell us '
-           'and it will be removed.</p></div>',
+           'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, email George P at '
+           '<a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a> and it will be removed.</p></div>',
            '<h2>Volumes</h2><p class="muted sans small">%d %s searchable now (%s passages). %d more %s cleared the rights check and %s queued.</p>'
            % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages), len(soon),
               "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are"),
