@@ -5,7 +5,9 @@ Files
                  passage numbers), topic -> passage numbers, authors, parity vectors
   passages.json  columnar passage store (id, author, work, citation, text)
   site.json      what the browser needs besides passages.json: name, authors, topics, topic -> passage
-                 numbers and the stopword list (used only to pick words to highlight)
+                 numbers and the stopword list (used only to pick words to highlight). Topic membership
+                 here is the semantic tags only (owner decision 2026-12-12); index.json keeps the keyword
+                 and union lists for the evals
 
 fsearch/search.py, the evals and the topic-page builder read index.json and passages.json. The browser
 (site/search.js) searches by meaning through /api/semantic and reads only site.json and passages.json,
@@ -38,12 +40,20 @@ def delta(sorted_ids):
     return out
 
 
-SITE_KEYS = ("name", "authors", "stopwords", "topics", "topic_passages", "topic_keyword", "topic_semantic")
+def site_topics(index):
+    """Topic records as the site shows them: the count is the number of passages filed by meaning (semantic tags only).
+    index.json keeps the union count for the evals, which still measure the keyword and union modes."""
+    sem = index.get("topic_semantic", {})
+    return [dict(t, count=len(sem.get(t["id"], []))) for t in index["topics"]]
 
 
 def site_meta(index):
-    """The slice of index.json the browser reads: no inverted index, no parity vectors."""
-    return {k: index[k] for k in SITE_KEYS}
+    """The slice of index.json the browser reads: no inverted index, no parity vectors. The site files passages
+    under a topic by meaning only, so topic_passages here is the semantic list (strongest cosine first)."""
+    sem = index.get("topic_semantic", {})
+    return {"name": index["name"], "authors": index["authors"], "stopwords": index["stopwords"],
+            "topics": site_topics(index),
+            "topic_passages": {t["id"]: sem.get(t["id"], []) for t in index["topics"]}}
 
 
 def load_tags(path):

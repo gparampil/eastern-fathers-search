@@ -7,9 +7,9 @@ import sys
 from urllib.parse import quote
 
 from . import NAME, ROOT, SITE_URL, miniyaml, utf8_stdout
+from .index import site_topics
 
 PER_AUTHOR = 8
-SOURCE_LABEL = {"k": "Tagged by keywords", "s": "Tagged by meaning", "ks": "Tagged by both"}
 EXCERPT = 420        # characters of a passage shown before "Read full passage"
 SHORT = 240          # passages at most this long need no expand button
 MANIFEST = os.path.join(ROOT, "data", "manifest.json")
@@ -121,7 +121,7 @@ def excerpt_of(text):
     return text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " …"
 
 
-def card(author, work_cite, text, src, uid):
+def card(author, work_cite, text, uid):
     """One passage card: citation line, excerpt, optional full text, actions."""
     esc = html.escape
     work, loc = cite_parts(*work_cite)
@@ -140,43 +140,49 @@ def card(author, work_cite, text, src, uid):
         out.append('<button class="linkbtn" type="button" data-expand aria-expanded="false" aria-controls="%s">'
                    '<span class="lbl">Read full passage</span><span class="chev" aria-hidden="true">&#9662;</span></button>' % uid)
     out.append('<button class="linkbtn" type="button" data-copy="%s" aria-live="polite">Copy citation</button>' % esc(work_cite[0], quote=True))
-    out.append('<span class="badges"><span class="badge">%s</span></span></div></article>' % esc(SOURCE_LABEL[src]))
+    out.append("</div></article>")
     return "".join(out)
 
 
-def how_filed(count, n_kw, n_sem, n_both):
-    """The one muted line on how the passages were filed."""
-    if not n_sem:
-        return "%d passages, all filed by keyword cues. A starting point, not a verdict." % count
-    return ("%d passages. %d were filed by keyword cues and %d by comparing meaning (%d by both). "
-            "A starting point, not a verdict." % (count, n_kw, n_sem, n_both))
+HOW_FILED = "Passages filed under this topic by meaning (automated; a starting point, not a verdict)."
+NONE_FILED = "No passages filed yet."
 
 
-def page(name, topic, columns, count, filed=None):
-    """columns: (author, shown_items, total_for_author) per author. filed: (n_keyword, n_meaning, n_both) or None."""
+def how_filed(count):
+    """The one muted line on how the passages were filed. The site files by meaning only."""
+    return HOW_FILED if count else NONE_FILED
+
+
+def topic_ids(idx, topic_id):
+    """Passage numbers filed under a topic on the site: the semantic tags only (strongest cosine first).
+    The keyword tags and the union stay in index.json for the evals."""
+    return idx.get("topic_semantic", {}).get(topic_id, [])
+
+
+def page(name, topic, columns, count):
+    """columns: (author, shown_items, total_for_author) per author."""
     esc = html.escape
     title = page_title(name, topic)
     desc = page_description(topic)
     url = SITE_URL + "topics/" + topic["id"]
     prefix = "../"
     groups = sorted((c for c in columns if c[2]), key=lambda c: -c[2])  # most passages first, ties keep index order
-    n_kw, n_sem, n_both = filed if filed else (count, 0, 0)
     out = [head(name, title, desc, url, prefix, "article"), header(name, prefix, "Topics"),
            '<div class="topic-head"><p class="small sans muted"><a href="./">All topics</a> / %s</p>' % esc(topic["name"]),
            "<h1>%s</h1>" % esc(topic["name"]),
            '<p class="def">%s</p>' % esc(topic["definition"]),
-           '<p class="how">%s Showing up to %d per author, strongest tag evidence first. '
-           '<a href="../?topic=%s">Search within this topic</a>.</p>'
-           % (esc(how_filed(count, n_kw, n_sem, n_both)), PER_AUTHOR, esc(topic["id"], quote=True))]
+           '<p class="how">%s%s <a href="../?topic=%s">Search within this topic</a>.</p>'
+           % (esc(how_filed(count)), (" Showing up to %d per author, closest in meaning first." % PER_AUTHOR) if count else "",
+              esc(topic["id"], quote=True))]
     out.append('<ul class="jump" aria-label="Jump to author">%s</ul></div>'
                % "".join('<li><a href="#g%d">%s (%d)</a></li>' % (i, esc(a), t) for i, (a, _, t) in enumerate(groups)))
     uid = 0
     for gi, (author, items, total) in enumerate(groups):
         out.append('<section class="author-group" aria-labelledby="g%d"><h2 id="g%d">%s <span class="ct">%d %s</span></h2><div class="cards">'
                    % (gi, gi, esc(author), total, "passage" if total == 1 else "passages"))
-        for cite, text, src, work in items:
+        for cite, text, work in items:
             uid += 1
-            out.append(card(author, (cite, work), text, src, "f%d" % uid))
+            out.append(card(author, (cite, work), text, "f%d" % uid))
         out.append("</div>")
         if total > len(items):
             out.append('<p class="more"><a href="../?topic=%s&amp;author=%s">Show the other %d passages by %s</a></p>'
@@ -195,32 +201,29 @@ def build(data_dir, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     written = 0
     for topic in idx["topics"]:
-        ids = idx["topic_passages"].get(topic["id"], [])
-        kw = set(idx.get("topic_keyword", {}).get(topic["id"], ids))
-        sem = set(idx.get("topic_semantic", {}).get(topic["id"], []))
-        if not ids:
-            continue
+        ids = topic_ids(idx, topic["id"])
         columns = []
         for ai, author in enumerate(idx["authors"]):
-            items = [(store["citation"][n], store["text"][n], ("k" if n in kw else "") + ("s" if n in sem else ""), store["work"][n])
+            items = [(store["citation"][n], store["text"][n], store["work"][n])
                      for n in ids if store["author"][n] == ai]
             columns.append((author, items[:PER_AUTHOR], len(items)))
-        filed = (len(kw & set(ids)), len(sem & set(ids)), len(kw & sem & set(ids)))
         with open(os.path.join(out_dir, topic["id"] + ".html"), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(page(idx["name"], topic, columns, len(ids), filed))
+            fh.write(page(idx["name"], topic, columns, len(ids)))
         written += 1
     return written
 
 
 def topics_index_page(name, topics):
-    """All topics, alphabetical, each with its definition and passage count. topics: index.json topic records."""
+    """All topics, alphabetical, each with its definition and passage count. topics: records with the site's
+    count (semantic tags only, see index.site_topics). A topic with no passages is listed with a note."""
     esc = html.escape
-    shown = sorted((t for t in topics if t.get("count")), key=lambda t: t["name"].lower())
+    shown = sorted(topics, key=lambda t: t["name"].lower())
     title = "All topics | %s" % name
     desc = "%d topics across the Eastern Fathers, each with its passages side by side by author and a citation for every one." % len(shown)
     rows = "".join('<li><a href="../topics/%s"><span class="t-name">%s</span><span class="t-def">%s</span>'
-                   '<span class="t-def">%d passages</span></a></li>'
-                   % (esc(t["id"], quote=True), esc(t["name"]), esc(t["definition"]), t["count"]) for t in shown)
+                   '<span class="t-def">%s</span></a></li>'
+                   % (esc(t["id"], quote=True), esc(t["name"]), esc(t["definition"]),
+                      "%d passages" % t["count"] if t["count"] else NONE_FILED.rstrip(".")) for t in shown)
     return "".join([head(name, title, desc, SITE_URL + "topics/", "../"), header(name, "../", "Topics"),
                     '<div class="measure"><h1>Topics</h1><p class="lede">%d topics. Each page sets out the passages filed under it, '
                     'side by side by author.</p></div>' % len(shown),
@@ -232,9 +235,10 @@ def build_topics_index(data_dir, out_dir):
     with open(os.path.join(data_dir, "index.json"), encoding="utf-8") as fh:
         idx = json.load(fh)
     os.makedirs(out_dir, exist_ok=True)
+    topics = site_topics(idx)
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(topics_index_page(idx["name"], idx["topics"]))
-    return sum(1 for t in idx["topics"] if t.get("count"))
+        fh.write(topics_index_page(idx["name"], topics))
+    return sum(1 for t in topics if t["count"])
 
 
 def live_volumes(idx, store, manifest):

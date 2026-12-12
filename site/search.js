@@ -91,7 +91,7 @@
     });
   }
 
-  /* Passages allowed by the topic filter (union of keyword and meaning tags) and the author filter, or null for none. */
+  /* Passages allowed by the topic filter (passages filed by meaning) and the author filter, or null for none. */
   function allowedSet(topic, authorIdx) {
     var allowed = null, i;
     if (topic) {
@@ -271,21 +271,8 @@
     box.appendChild(d);
   }
 
-  /* Where the topic tag on a passage came from: keyword cues, meaning (embedding), or both. */
-  var tagSets = Object.create(null);
-  function tagSource(topic, n) {
-    if (!tagSets[topic]) {
-      var k = Object.create(null), m = Object.create(null);
-      (idx.topic_keyword && idx.topic_keyword[topic] || []).forEach(function (x) { k[x] = true; });
-      (idx.topic_semantic && idx.topic_semantic[topic] || []).forEach(function (x) { m[x] = true; });
-      tagSets[topic] = { k: k, m: m };
-    }
-    var t = tagSets[topic];
-    return t.k[n] && t.m[n] ? "topic tag: keywords and meaning" : t.m[n] ? "topic tag: by meaning" : t.k[n] ? "topic tag: keywords" : "";
-  }
-
-  /* One passage card. `terms` are the query words to highlight, `tagSrc` the topic-tag source (may be empty). */
-  function card(n, terms, tagSrc) {
+  /* One passage card. `terms` are the query words to highlight. */
+  function card(n, terms) {
     var art = el("article", "card"), body = snippet(n, terms), expanded = false, parts = citeParts(store.citation[n], store.work[n]);
     var cite = el("p", "cite"), nameB = el("b", null, idx.authors[store.author[n]]);
     cite.appendChild(nameB);
@@ -330,11 +317,6 @@
       } else { flash("Could not copy"); }
     });
     actions.appendChild(cp);
-    if (tagSrc) {
-      var badges = el("span", "badges");
-      badges.appendChild(el("span", "badge", tagSrc.charAt(0).toUpperCase() + tagSrc.slice(1)));
-      actions.appendChild(badges);
-    }
     art.appendChild(actions);
     return art;
   }
@@ -355,7 +337,7 @@
     more.appendChild(moreBtn); more.appendChild(moreNote);
     function draw(upto) {
       ids.slice(shown, upto).forEach(function (n) {
-        cards.appendChild(card(n, terms, state.topic ? tagSource(state.topic, n) : ""));
+        cards.appendChild(card(n, terms));
       });
       shown = Math.min(upto, ids.length);
       if (shown < ids.length) {

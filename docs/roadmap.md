@@ -6,6 +6,8 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 
 - 2026-12-12: the search box is meaning-only. It sends the query to `/api/semantic` and shows nothing else: no word matching, no fusion with a keyword list, no fallback. If the service fails the page says search is unavailable and offers Retry. The keyword and hybrid modes stay in the Python eval harness for measurement only. `site/data/index.json` (the word index) is still built for the evals and the topic-page build but is excluded from the deployed assets by `site/.assetsignore`; the browser reads `site/data/site.json` (60 KB) and `passages.json`.
 
+- 2026-12-12: topic pages, topic counts and the topic filter use the semantic tags only (`data/tags/semantic.jsonl`, top 40 per topic above the global 99th-percentile floor). `data/tags/keyword.jsonl` and the keyword and union modes stay in the evals. `index.json` keeps the union lists; `site.json` and the topic pages use `topic_semantic`. Topics with no semantic passages keep a page that says "No passages filed yet" and are left out of the home grid and the topic filter.
+
 ## Done (2026-12-11 to 12)
 
 | Package | Result |

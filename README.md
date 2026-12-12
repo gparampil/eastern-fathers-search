@@ -47,13 +47,13 @@ What stays deterministic: the keyword index, the keyword tags, and the whole eva
 - Cost: each semantic search is one embedding of a short text (a few dozen tokens, 154 neurons per million tokens) and one Vectorize query, well inside the free allocation at pilot traffic, and the endpoint has its own rate limit.
 - Safety: a visitor's text goes to an embedding model, which returns numbers, not instructions; no model output is shown. Text with an @ sign, long numbers, a phone number or a web address is never sent.
 - Testability: the browser logic (when a search counts, which queries are rejected, how errors are told apart from zero results) is unit-tested. Semantic results depend on a hosted model and an approximate index, so they are evaluated offline against brute-force cosine and spot-checked against the live index (see Evaluation).
-- Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (top 40 per topic above one global floor) was fixed before it was evaluated. Each tag on the site says whether it came from keywords, meaning, or both.
+- Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (top 40 per topic above one global floor) was fixed before it was evaluated. Topic membership on the site comes from meaning tags only; the evals still compare keyword, meaning and union tags.
 
 ## What version 1 contains
 
 - Rights gate that decides which source volumes may be built, with a hard block on private material.
 - Three pilot volumes: Chrysostom (On the Priesthood, Homilies on the Statues and others), Basil (On the Holy Spirit, Hexaemeron, Letters), Ephrem and Aphrahat (Nisibene, Nativity and Epiphany hymns, Select Demonstrations). 3,554 passages.
-- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files passages by meaning (embeddings, top 40 passages per topic above one global floor): 1,689 tags on 1,100 passages, in `data/tags/semantic.jsonl`. Topic pages and the topic filter use both, and each tag says which one it came from.
+- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files passages by meaning (embeddings, top 40 passages per topic above one global floor): 1,689 tags on 1,100 passages, in `data/tags/semantic.jsonl`. Topic pages, topic counts and the topic filter on the site use only these meaning tags (owner decision, 2026-12-12); the keyword tags and the union stay in the evals for measurement.
 - A static site: search by meaning (`/api/semantic`; no word matching in the search box), topic filter, author filter, and one page per topic with passages side by side by author.
 - A seed evaluation set of 10 queries.
 

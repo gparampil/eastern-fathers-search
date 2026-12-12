@@ -19,11 +19,13 @@ PASSAGES = [
     {"id": "b:1", "author": "Father B", "work": "W2", "citation": "B, W2, 1", "text": "The baptized fast in prayer."},
 ]
 TAGS = {"a:1": [["baptism", 3]], "b:1": [["baptism", 1], ["fasting", 2]], "a:2": [["fasting", 5]]}
+# the site files passages by meaning only: these are the tags its pages and topic filter use
+SEMANTIC = {"a:1": [("baptism", 0.80)], "b:1": [("baptism", 0.70), ("fasting", 0.75)], "a:2": [("fasting", 0.9)]}
 
 
 def build_dir():
     d = make_source({})
-    idx, store = index_mod.build(PASSAGES, TAGS, TOPICS)
+    idx, store = index_mod.build(PASSAGES, TAGS, TOPICS, SEMANTIC)
     for name, obj in (("index.json", idx), ("passages.json", store)):
         with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
             json.dump(obj, fh, ensure_ascii=False)
@@ -94,13 +96,24 @@ class SiteMeta(unittest.TestCase):
     """The browser no longer searches by words, so it must not be sent the word index."""
 
     def test_site_json_has_what_the_page_needs_and_no_word_index(self):
-        idx, store = index_mod.build(PASSAGES, TAGS, TOPICS)
+        idx, store = index_mod.build(PASSAGES, TAGS, TOPICS, SEMANTIC)
         meta = index_mod.site_meta(idx)
-        self.assertEqual(sorted(meta), sorted(["name", "authors", "stopwords", "topics", "topic_passages", "topic_keyword", "topic_semantic"]))
+        self.assertEqual(sorted(meta), sorted(["name", "authors", "stopwords", "topics", "topic_passages"]))
         self.assertNotIn("terms", meta)
         self.assertNotIn("parity", meta)
         self.assertEqual(meta["authors"], idx["authors"])  # passages.json stores author as an index into this list
         self.assertLess(len(json.dumps(meta)), len(json.dumps(idx)))
+
+    def test_site_files_by_meaning_only_but_index_json_keeps_the_union(self):
+        tags = {"a:1": [["baptism", 3]], "a:2": [["fasting", 5]]}      # keyword tags
+        sem = {"b:1": [("baptism", 0.9)], "a:1": [("baptism", 0.8)]}   # semantic tags
+        idx, _ = index_mod.build(PASSAGES, tags, TOPICS, sem)
+        meta = index_mod.site_meta(idx)
+        self.assertEqual(meta["topic_passages"]["baptism"], [2, 0])  # semantic only, strongest first
+        self.assertEqual(meta["topic_passages"]["fasting"], [])      # keyword-only tag does not count on the site
+        self.assertEqual({t["id"]: t["count"] for t in meta["topics"]}, {"baptism": 2, "fasting": 0})
+        self.assertEqual(idx["topic_passages"]["fasting"], [1])      # the union is still there for the evals
+        self.assertEqual({t["id"]: t["count"] for t in idx["topics"]}, {"baptism": 2, "fasting": 1})
 
     def test_index_json_is_kept_out_of_the_deployed_assets(self):
         with open(os.path.join(ROOT, "site", ".assetsignore"), encoding="utf-8") as fh:
@@ -152,8 +165,8 @@ class NewPages(unittest.TestCase):
         self.assertEqual(build_pages.cite_parts("Odd", "Other"), ("", "Odd"))
 
     def test_how_filed_line(self):
-        self.assertEqual(build_pages.how_filed(10, 10, 0, 0), "10 passages, all filed by keyword cues. A starting point, not a verdict.")
-        self.assertIn("6 were filed by keyword cues and 5 by comparing meaning (1 by both)", build_pages.how_filed(10, 6, 5, 1))
+        self.assertEqual(build_pages.how_filed(10), "Passages filed under this topic by meaning (automated; a starting point, not a verdict).")
+        self.assertEqual(build_pages.how_filed(0), "No passages filed yet.")
 
     def test_topic_page_groups_by_author_with_counts_and_nav(self):
         d = build_dir()
@@ -166,6 +179,33 @@ class NewPages(unittest.TestCase):
         self.assertIn('class="ct">1 passage</span>', page)
         self.assertIn("Copy citation", page)
         self.assertNotIn("<script>", page)
+
+    def test_topic_page_says_filed_by_meaning_and_has_no_per_card_source_badge(self):
+        d = build_dir()
+        out = make_source({})
+        build_pages.build(d, out)
+        with open(os.path.join(out, "fasting.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn("Passages filed under this topic by meaning (automated; a starting point, not a verdict).", page)
+        for gone in ("keyword", "Tagged by", "both"):
+            self.assertNotIn(gone, page)
+
+    def test_topic_with_no_semantic_passages_keeps_its_page_with_a_note(self):
+        d = make_source({})
+        idx, store = index_mod.build(PASSAGES, TAGS, TOPICS, {"a:2": [("fasting", 0.9)]})  # nothing filed under baptism
+        for name, obj in (("index.json", idx), ("passages.json", store)):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
+                json.dump(obj, fh, ensure_ascii=False)
+        out = make_source({})
+        self.assertEqual(build_pages.build(d, out), 2)
+        with open(os.path.join(out, "baptism.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn("No passages filed yet.", page)
+        self.assertNotIn("class=\"card\"", page)
+        self.assertEqual(build_pages.build_topics_index(d, out), 1)  # only fasting counts as having passages
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as fh:
+            index_page = fh.read()
+        self.assertIn("No passages filed yet", index_page)
 
     def test_topics_index_alphabetical_with_counts(self):
         d = build_dir()
