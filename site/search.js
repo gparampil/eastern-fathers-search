@@ -6,7 +6,7 @@
    never as HTML strings. */
 (function () {
   "use strict";
-  var PAGE_SIZE = 10, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
+  var MAX_RESULTS = 10, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
   var SEMANTIC_TIMEOUT_MS = 6000;
   /* The server rejects queries outside these bounds (embedding.json, checked by a test). */
   var MIN_QUERY_CHARS = 2, MAX_QUERY_CHARS = 200;
@@ -68,10 +68,12 @@
      failed (network, timeout, 429, 503, a rejected query or a bad body). A failure is never an empty result. */
   function resultState(ids) { return ids === null || ids === undefined ? "error" : ids.length ? "ok" : "empty"; }
   var ERROR_TEXT = "Search is unavailable right now. Please try again in a moment.";
-  /* The line above the results. topicName is the selected topic's name or "". */
+  /* The line above the results. topicName is the selected topic's name or "". A search shows the closest passages
+     without a count (quality over quantity); a topic listing with no query still states how many it lists. */
   function countLine(total, q, topicName) {
-    var line = total + (total === 1 ? " passage" : " passages");
-    if (q) { line += " related to “" + (q.length > 80 ? q.slice(0, 80) + "…" : q) + "”"; }
+    var line;
+    if (q) { line = "Closest passages to “" + (q.length > 80 ? q.slice(0, 80) + "…" : q) + "”"; }
+    else { line = total + (total === 1 ? " passage" : " passages"); }
     if (topicName) { line += q ? " in " + topicName : " on " + topicName; }
     return line;
   }
@@ -329,25 +331,12 @@
     return box;
   }
 
-  /* Draw a list of passage numbers (already filtered) as cards with show-more paging. terms: words to highlight. */
-  function drawCards(box, ids, state, terms) {
-    var cards = el("div", "cards"), shown = 0, more = el("p", "show-more"), moreBtn = el("button", "btn quiet", ""), moreNote = el("span", "muted sans small");
-    moreBtn.type = "button";
-    moreBtn.setAttribute("data-key", "showmore");
-    more.appendChild(moreBtn); more.appendChild(moreNote);
-    function draw(upto) {
-      ids.slice(shown, upto).forEach(function (n) {
-        cards.appendChild(card(n, terms));
-      });
-      shown = Math.min(upto, ids.length);
-      if (shown < ids.length) {
-        moreBtn.textContent = "Show " + Math.min(PAGE_SIZE, ids.length - shown) + " more";
-        moreNote.textContent = "Showing " + shown + " of " + ids.length;
-        more.hidden = false;
-      } else { more.hidden = true; }
-    }
-    moreBtn.addEventListener("click", function () { draw(shown + PAGE_SIZE); });
-    if (ids.length) { box.appendChild(cards); box.appendChild(more); draw(PAGE_SIZE); }
+  /* Draw a list of passage numbers (already filtered) as cards, no more than `max` of them (all when max is omitted).
+     terms: words to highlight. */
+  function drawCards(box, ids, state, terms, max) {
+    var cards = el("div", "cards");
+    (max ? ids.slice(0, max) : ids).forEach(function (n) { cards.appendChild(card(n, terms)); });
+    if (ids.length) { box.appendChild(cards); }
   }
 
   function topicInfo(topic) { return topic ? idx.topics.filter(function (t) { return t.id === topic; })[0] || null : null; }
@@ -396,8 +385,9 @@
       else { zeroResult(box, state.q); }
       return { status: "empty", total: 0 };
     }
+    ids = ids.slice(0, MAX_RESULTS);  /* best first; the server already dropped weak matches */
     els.count.textContent = countLine(ids.length, state.q, info ? info.name : "");
-    drawCards(box, ids, state, unique(tokenize(state.q)));
+    drawCards(box, ids, state, unique(tokenize(state.q)), MAX_RESULTS);
     return { status: "ok", total: ids.length };
   }
 

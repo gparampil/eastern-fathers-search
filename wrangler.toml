@@ -19,6 +19,10 @@ crons = ["17 3 * * *"]
 [vars]
 ACCESS_TEAM_DOMAIN = "late-cake-9c1d.cloudflareaccess.com"
 ACCESS_AUD = "c574adccbb87c88d4149a72fbb4708dee761b2f253e025146cf3cb6534479ba7"
+# Minimum cosine similarity for a semantic match to be returned (quality over quantity). Calibrated 2026-12-12 on the
+# live 768-dim pilot index: off-topic queries (car engine, stock tips, cake recipe, smartphone battery, football) top out
+# at 0.619; the 10 gold queries score >= 0.678 at rank 10. Must be recalibrated when the index switches to 128 dims.
+SEMANTIC_MIN_SCORE = "0.64"
 
 [[d1_databases]]
 binding = "DB"

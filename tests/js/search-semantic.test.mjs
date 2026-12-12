@@ -66,13 +66,13 @@ test("resultState: a failed call is an error, never an empty result", () => {
   assert.match(ERROR_TEXT, /^Search is unavailable right now\. Please try again in a moment\.$/);
 });
 
-test("countLine: N passages related to the query, with a topic when one is chosen", () => {
-  assert.equal(countLine(12, "forgiving enemies", ""), "12 passages related to \u201cforgiving enemies\u201d");
-  assert.equal(countLine(1, "fasting", ""), "1 passage related to \u201cfasting\u201d");
-  assert.equal(countLine(3, "fasting", "Repentance"), "3 passages related to \u201cfasting\u201d in Repentance");
+test("countLine: a search names the closest passages without a count; a topic listing keeps its count", () => {
+  assert.equal(countLine(12, "forgiving enemies", ""), "Closest passages to \u201cforgiving enemies\u201d");
+  assert.equal(countLine(1, "fasting", ""), "Closest passages to \u201cfasting\u201d");
+  assert.equal(countLine(3, "fasting", "Repentance"), "Closest passages to \u201cfasting\u201d in Repentance");
   assert.equal(countLine(7, "", "Baptism"), "7 passages on Baptism");
-  assert.equal(countLine(2, "x".repeat(90), ""), "2 passages related to \u201c" + "x".repeat(80) + "\u2026\u201d");
-  for (const n of [0, 1, 5]) { assert.doesNotMatch(countLine(n, "q", ""), /matched words|related in meaning/); }
+  assert.equal(countLine(2, "x".repeat(90), ""), "Closest passages to \u201c" + "x".repeat(80) + "\u2026\u201d");
+  for (const n of [0, 1, 5, 40]) { assert.doesNotMatch(countLine(n, "q", ""), /\d/); }
 });
 
 // ---- when a search counts: once per settled query and answer, never for errors, rejections or stale answers ----

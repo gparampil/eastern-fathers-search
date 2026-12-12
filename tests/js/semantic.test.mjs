@@ -36,6 +36,36 @@ test("valid query returns ids and scores, embeds with the query prefix, asks for
   sec(res);
 });
 
+function floorEnv(scores, extra = {}) {
+  const env = makeEnv();
+  env.VECTORIZE = { query: async () => ({ matches: scores.map((s, i) => ({ id: "p:" + i, score: s })) }) };
+  return Object.assign(env, extra);
+}
+
+test("floor: matches below the default 0.64 are dropped, order kept", async () => {
+  const res = await call(get("?q=how%20should%20parents%20raise%20children"), floorEnv([0.8, 0.7, 0.64, 0.6399, 0.5]));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.ids, ["p:0", "p:1", "p:2"]);
+  assert.deepEqual(body.scores, [0.8, 0.7, 0.64]);
+});
+
+test("floor: SEMANTIC_MIN_SCORE overrides the default; a bad value falls back to it", async () => {
+  const q = "?q=how%20should%20parents%20raise%20children";
+  let body = await (await call(get(q), floorEnv([0.8, 0.7, 0.6], { SEMANTIC_MIN_SCORE: "0.75" }))).json();
+  assert.deepEqual(body.ids, ["p:0"]);
+  body = await (await call(get(q), floorEnv([0.8, 0.7, 0.6], { SEMANTIC_MIN_SCORE: "0.5" }))).json();
+  assert.deepEqual(body.ids, ["p:0", "p:1", "p:2"]);
+  body = await (await call(get(q), floorEnv([0.8, 0.7, 0.6], { SEMANTIC_MIN_SCORE: "junk" }))).json();
+  assert.deepEqual(body.ids, ["p:0", "p:1"]);
+});
+
+test("floor: all below it gives empty lists with status 200", async () => {
+  const res = await call(get("?q=how%20should%20parents%20raise%20children"), floorEnv([0.619, 0.5]));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ids: [], scores: [] });
+});
+
 test("query text is collapsed and trimmed before embedding", async () => {
   const env = makeEnv();
   await call(get("?q=%20%20fasting%20%20%20and%20%20prayer%20"), env);

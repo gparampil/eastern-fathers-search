@@ -266,7 +266,6 @@ body[data-view="results"] [data-home] { display: none !important; }
 .notice { font: var(--t-sm)/1.5 var(--sans); color: var(--muted); border-left: 3px solid var(--rule); padding: var(--s1) var(--s3); margin: 0 0 var(--s4); max-width: var(--measure); }
 .sem-pending:empty { display: none; }
 .sem-pending { border-top: 0; padding: 0 0 var(--s4); }
-.show-more { margin: var(--s4) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .request-status { font: var(--t-sm)/1.5 var(--sans); color: var(--ok); font-weight: 600; }
 .request-status a { font-weight: 400; }
 .state-box { margin-top: var(--s4); }

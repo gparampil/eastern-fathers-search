@@ -6,6 +6,10 @@ import { isSensitive } from "../_lib/redact.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
 export const TOP_K = 100; // the most Vectorize returns without values or metadata
+// Quality over quantity: matches scoring below this cosine similarity are dropped before replying. env.SEMANTIC_MIN_SCORE overrides it.
+// Calibrated 2026-12-12 on the live 768-dim pilot index: off-topic queries (car engine, stock tips, cake recipe, smartphone
+// battery, football) top out at 0.619; the 10 gold queries score >= 0.678 at rank 10. Must be recalibrated when the index switches to 128 dims.
+export const MIN_SCORE = 0.64;
 export const TIMEOUT_MS = 5000; // env.SEMANTIC_TIMEOUT_MS overrides it (local dev through remote bindings can be slower)
 // Its own bucket, larger than the event one: a search can fire a few calls in a burst, but each costs neurons.
 const limiter = makeLimiter({ capacity: 30, refillPerSec: 0.25 });
@@ -44,7 +48,9 @@ export async function onRequest({ request, env }) {
       t.vec = performance.now() - v0;
       return res;
     })(), limit);
-    const matches = (out && out.matches) || [];
+    const envFloor = env.SEMANTIC_MIN_SCORE === undefined || env.SEMANTIC_MIN_SCORE === null || env.SEMANTIC_MIN_SCORE === "" ? NaN : Number(env.SEMANTIC_MIN_SCORE);
+    const floor = Number.isFinite(envFloor) ? envFloor : MIN_SCORE;
+    const matches = ((out && out.matches) || []).filter((m) => m.score >= floor); // none left: empty lists, still 200
     return json(200, { ids: matches.map((m) => m.id), scores: matches.map((m) => Math.round(m.score * 10000) / 10000) }, { "server-timing": timing() });
   } catch (e) {
     console.error("semantic search failed: " + (e && e.message)); // the message only, never the query
