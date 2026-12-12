@@ -2,6 +2,10 @@
 
 Read this first in a new session. Owner decisions: Cloudflare stays on the free plan; each Claude session is one package, using no more than about 30% of the owner's Claude allowance; the Latin West writers are excluded; visitor country, region and city are logged.
 
+## Decisions
+
+- 2026-12-12: the search box is meaning-only. It sends the query to `/api/semantic` and shows nothing else: no word matching, no fusion with a keyword list, no fallback. If the service fails the page says search is unavailable and offers Retry. The keyword and hybrid modes stay in the Python eval harness for measurement only. `site/data/index.json` (the word index) is still built for the evals and the topic-page build but is excluded from the deployed assets by `site/.assetsignore`; the browser reads `site/data/site.json` (60 KB) and `passages.json`.
+
 ## Done (2026-12-11 to 12)
 
 | Package | Result |
@@ -32,7 +36,7 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 |---|---|---|
 | 2 | Sources page | Build it in the approved design. Data is in `data/manifest.json` and `data/excluded-authors.yaml`. |
 | 4 | Build the approved design | |
-| 5 | Keyword search on the server (D1 FTS5) | Needed before the full corpus can go live, because the browser index is 5 MB for 3 volumes. |
+| 5 | Serve passage text and metadata from the server (D1 or static shards) | Needed before the full corpus can go live: the browser now downloads all of `passages.json` (4.3 MB for 3 volumes), which would be about 54 MB for the full corpus. Decision 2026-12-12: the search box is meaning-only, so there is no server-side keyword search to build. |
 | 6 | Index switch-over | Follow `docs/full-corpus-index-plan.md`. Delete `efs-passages` first, because the 5M stored-dims limit is account-wide. Short chunk ids, because some ids are over 64 bytes. |
 | 7 | Make the full corpus live | Run the evals on it, and extend the gold set to the new volumes. |
 | 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, make the repo public, draft the LinkedIn post. |

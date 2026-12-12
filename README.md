@@ -2,7 +2,7 @@
 
 Live site: https://eastern-fathers-search.gparampil.workers.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
 
-A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a topic or a word and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Keyword search runs in the browser; a meaning-based search (Cloudflare Workers AI embeddings and Vectorize) is combined with it, and nothing is generated at query time. A small first-party Cloudflare backend also records usage and topic requests.
+A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a question, a phrase or a topic and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Keyword search runs in the browser; a meaning-based search (Cloudflare Workers AI embeddings and Vectorize) is combined with it, and nothing is generated at query time. A small first-party Cloudflare backend also records usage and topic requests.
 
 ## The problem
 
@@ -40,13 +40,13 @@ These are targets for v1.1, not measured results. The only number measured so fa
 AI is used to rank and file real passages, never to write. Two places:
 
 - Build time, offline: embeddings of every passage and topic file passages under topics by meaning (`data/tags/semantic.jsonl`, committed). `verify` and CI read those committed tags and never call the network.
-- Query time: the visitor's search text is embedded by Workers AI and compared with the passage vectors in Vectorize, which returns the ids of the nearest passages. The browser fuses that list with the keyword ranking. No text is generated, so there is nothing to hallucinate and every result is a real passage with its citation.
+- Query time: the visitor's search text is embedded by Workers AI and compared with the passage vectors in Vectorize, which returns the ids of the nearest passages. The browser looks those ids up in the passage file and shows them in that order. No text is generated, so there is nothing to hallucinate and every result is a real passage with its citation.
 
-What stays deterministic: the keyword index, the keyword tags, and the whole evaluation of the v1 modes. If the semantic call fails, is slow or is rate limited, the browser keeps the keyword results.
+What stays deterministic: the keyword index, the keyword tags, and the whole evaluation of the v1 modes, which are kept for measurement. The search box itself is meaning-only (owner decision, 2026-12-12). If the semantic call fails, is slow or is rate limited, the page says search is unavailable and offers Retry; it does not fall back to word matching.
 
-- Cost: keyword search is free. Each semantic search is one embedding of a short text (a few dozen tokens, 154 neurons per million tokens) and one Vectorize query, well inside the free allocation at pilot traffic, and the endpoint has its own rate limit.
+- Cost: each semantic search is one embedding of a short text (a few dozen tokens, 154 neurons per million tokens) and one Vectorize query, well inside the free allocation at pilot traffic, and the endpoint has its own rate limit.
 - Safety: a visitor's text goes to an embedding model, which returns numbers, not instructions; no model output is shown. Text with an @ sign, long numbers, a phone number or a web address is never sent.
-- Testability: keyword results are deterministic and regressions fail CI. Semantic results depend on a hosted model and an approximate index, so they are evaluated offline against brute-force cosine and spot-checked against the live index (see Evaluation).
+- Testability: the browser logic (when a search counts, which queries are rejected, how errors are told apart from zero results) is unit-tested. Semantic results depend on a hosted model and an approximate index, so they are evaluated offline against brute-force cosine and spot-checked against the live index (see Evaluation).
 - Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (top 40 per topic above one global floor) was fixed before it was evaluated. Each tag on the site says whether it came from keywords, meaning, or both.
 
 ## What version 1 contains
@@ -54,7 +54,7 @@ What stays deterministic: the keyword index, the keyword tags, and the whole eva
 - Rights gate that decides which source volumes may be built, with a hard block on private material.
 - Three pilot volumes: Chrysostom (On the Priesthood, Homilies on the Statues and others), Basil (On the Holy Spirit, Hexaemeron, Letters), Ephrem and Aphrahat (Nisibene, Nativity and Epiphany hymns, Select Demonstrations). 3,554 passages.
 - 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files passages by meaning (embeddings, top 40 passages per topic above one global floor): 1,689 tags on 1,100 passages, in `data/tags/semantic.jsonl`. Topic pages and the topic filter use both, and each tag says which one it came from.
-- A static site: keyword search combined with search by meaning (`/api/semantic`, falling back to keywords alone), topic filter, author filter, and one page per topic with passages side by side by author.
+- A static site: search by meaning (`/api/semantic`; no word matching in the search box), topic filter, author filter, and one page per topic with passages side by side by author.
 - A seed evaluation set of 10 queries.
 
 ### Evaluation, seed set
@@ -173,7 +173,7 @@ npm run dev -- --name efs-local    # wrangler dev --port 8811; run `python run_a
                                    # AI and Vectorize have no local simulation: /api/semantic calls Cloudflare's real services with your
                                    # `wrangler login` and uses a little free allocation; D1 stays local. The --name matters: the
                                    # remote-bindings proxy for a worker called eastern-fathers-search is behind Access and is refused.
-                                   # Through the proxy a search takes 2 to 5 seconds, so a slow answer arrives after the keyword list and is merged in
+                                   # Through the proxy a search takes 2 to 5 seconds, so the page shows a "Finding passages" spinner meanwhile
                                    # (the browser waits up to 6 s). Production measured a median of about 1.2 s, with occasional 3 s and cold 6 to 8 s calls;
                                    # read the Server-Timing header to see where the time goes.
 node --test                        # JavaScript unit tests, no dependencies
@@ -203,7 +203,7 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 | Version | Scope |
 |---|---|
 | v1 | Keyword and topic search over three public-domain volumes. Rule-based tags. |
-| v1 pilot, meaning-based (this) | Search by meaning (Workers AI embeddings, Vectorize) fused with keyword search, and semantic topic tags, over the three pilot volumes, evaluated on the seed set. |
+| v1 pilot, meaning-based (this) | Search by meaning only (Workers AI embeddings, Vectorize), and semantic topic tags, over the three pilot volumes, evaluated on the seed set. |
 | v1.1 | The full public-domain corpus: embed, tag and index it, after a cost estimate from `fsearch.tag estimate`. Tags validated against the vocabulary and sampled by a domain reader before they ship. |
 | v2 | Cited answers, behind a small server with a spend cap. A verbatim-quote verifier checks that every quoted sentence appears in the cited passage, and drops the answer if not. |
 | Later | Church documents, only with written permission from the copyright holder. |
@@ -211,7 +211,7 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 ## Known limits of v1
 
 - Translations are 19th-century English. Wording such as "thou" and "Ghost" is searched as written.
-- Stemming is crude (about ten rules). "Almsgiving" does not match "alms-giving".
+- Highlighting of query words in an excerpt uses a crude stemmer (about ten rules). It is cosmetic and does not affect which passages are found.
 - The source text is a PDF and web conversion. Hyphenated line breaks are repaired by rule, and a few compounds may be joined wrongly.
 - Section numbers follow the printed volume. Where the source dropped a number (Statues, Homily 15 has no section 5), the passage keeps the printed numbers it has.
 - In the Ephrem volume the headings of Nativity Hymns XV to XIX are missing from the source file. The splitter starts a new hymn wherever stanza 1 follows a later stanza, so they are cited as Hymns 15 to 19; a reader should confirm the boundaries.

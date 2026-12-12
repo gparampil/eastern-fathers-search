@@ -26,15 +26,15 @@
      |  sampled by a domain reader before release
      v
   [5] INDEX AND TOPIC PAGES
-     |  site/data/index.json, passages.json, site/topics/<topic>.html
+     |  site/data/passages.json, site.json (browser), index.json (evals and page build, not deployed), site/topics/<topic>.html
      v
   QUERY PATH
-     browser:  query -> normalise -> look up terms in the inverted index -> keyword ranking (shown at once)
-     in parallel, GET /api/semantic?q= (the browser waits up to 6 s, never blocks the keyword results; a late answer is merged into the list in place, with an "adding related passages" note while it is pending, and discarded if the visitor has searched again):
+     browser:  query -> reject if too short, too long or sensitive (no call) -> GET /api/semantic?q=
+               (waits up to 6 s with a "Finding passages" spinner; a stale answer is discarded if the visitor has searched again)
        Worker: embed the query (Workers AI, no generated text) -> Vectorize nearest 100 passage ids
-     browser:  fuse the two rankings (Reciprocal Rank Fusion, k = 60) -> filter by topic and author
-               -> group by author -> show citation, snippet and how each passage was found
-     if the semantic call fails, times out or is rate limited, the keyword results stay as they are
+     browser:  keep ids that exist in passages.json -> filter by topic and author -> show citation and snippet
+               (query words that literally appear are highlighted; nothing says how a passage was found)
+     if the call fails, times out or is rate limited: "Search is unavailable right now" with Retry (not a zero-result search)
 ```
 
 ## Stages
@@ -89,15 +89,15 @@ Unit tests cover the gate, the splitter, the tagger, the index and the site. `te
 
 ### 5. Index and pages (`fsearch/index.py`, `fsearch/build_pages.py`)
 
-`index.json` holds the normalisation rules and stopword list (so Python and JavaScript share one definition), an inverted index with delta-coded passage numbers, the topic table, and test vectors. `passages.json` holds the text. Normalisation: lowercase, strip diacritics, tokenise on letters and digits, drop stopwords, then a ten-rule stemmer. The site is about 5 MB of JSON for the pilot.
+`index.json` holds the normalisation rules and stopword list, an inverted index with delta-coded passage numbers, the topic table, and test vectors. The evals and the topic-page build read it; the browser does not (`site/.assetsignore` keeps it out of the deployed assets). `site.json` is the slice the browser needs (name, authors, topics, topic membership, stopwords for highlighting). `passages.json` holds the text. Normalisation: lowercase, strip diacritics, tokenise on letters and digits, drop stopwords, then a ten-rule stemmer. The site is about 5 MB of JSON for the pilot.
 
 ### Query path
 
-Keyword search is the AND of all query words; if nothing matches every word it falls back to OR and says so. Passages are ranked by how often the query words occur. A topic filter restricts results; with no query words it lists the topic's passages, strongest tag evidence first. The browser code (`site/search.js`) and the Python twin (`fsearch/search.py`) are checked against each other by tests that run both on the same text: tokenisation, stemming and the ranked ids for the gold queries.
+The search box is meaning-only (owner decision, 2026-12-12). The Python keyword search (`fsearch/search.py`) and the fusion code (`fsearch/fuse.py`) remain for the evals, which measure keyword, hybrid and semantic modes; the browser does not use them. With no query, a selected topic lists the passages filed under it (tag order); that is a browse list, not a search, and the topic pages link to it.
 
 Semantic search (`functions/api/semantic.js`, route `/api/semantic` in `src/worker.js`) takes `?q=`, trims and collapses whitespace, accepts 2 to 200 characters, and refuses text that the redaction rule marks sensitive (an @ sign, six or more digits, a phone number, a web address) before anything is sent on. It embeds `task: search result | query: <q>` with `@cf/google/embeddinggemma-2` (768 dimensions, `embedding.json`), asks Vectorize for the nearest 100 vectors (no values, no metadata), and returns `{ids, scores}`. It has its own in-isolate token bucket (30, refilling one per 4 seconds), a 5 second server-side timeout, a `Server-Timing` header (`ai`, `vec`, `total` in milliseconds, never the query), and answers 503 on any binding error. The response is never cached and nothing is stored: `/api/event` still records the search term as before, and the privacy page says the text goes to Workers AI.
 
-The browser fuses the keyword ranking and the semantic ranking with Reciprocal Rank Fusion: score = sum of 1 / (60 + rank), ranks from 1, ties by passage number. The same function exists in `fsearch/fuse.py` and `site/search.js` and a test runs both on random rankings. The topic and author filters are applied to the fused list, so a topic filter can only keep the semantic hits that are among the nearest 100 overall. Each result is labelled "matched words", "related in meaning" or both, and a selected topic adds whether the tag came from keywords, meaning or both. The semantic answer is cached per query for the visit; a failed query is not retried for 30 seconds.
+The browser shows the semantic ranking as returned, restricted to ids present in `passages.json` (live volumes). The topic and author filters are applied to that list on the client, so a topic filter can only keep hits among the nearest 100 overall. The answer is cached per query for the visit (successes only; Retry asks again).
 
 ## Evaluation plan
 

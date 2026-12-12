@@ -39,8 +39,8 @@
   <li>No accounts, no advertising, no third-party trackers or analytics, and no fingerprinting.</li>
 </ul>
 <p>To slow down automated abuse, the server briefly holds a one-way hash of your address in memory. It changes every day, is never written to storage, and cannot be turned back into an address.</p>
-<h2>Meaning search</h2>
-<p>Besides matching your words, a search also looks for passages related in meaning. For that, your search text is sent to Cloudflare Workers AI, which turns it into numbers for matching. Cloudflare does not keep it or train on it (zero data retention), and no text is generated. A search that looks like it contains an email address, a phone number, a long number or a web address is not sent. If the service fails or is slow, search falls back to matching words only.</p>
+<h2>How search works</h2>
+<p>Search finds passages by meaning, not just the words you type. Each search sends your search text to this site&rsquo;s server, which passes it to Cloudflare Workers AI. That turns the text into numbers, and the server compares them with numbers for each passage to find the closest ones. Cloudflare does not keep your text or train on it (zero data retention), and no text is generated. The matching does not happen in your browser: it only downloads the passages and shows the results. A search that looks like it contains an email address, a phone number, a long number or a web address is not sent. If the service fails or is slow, the page says search is unavailable and offers a Retry button; there is no other kind of search to fall back to.</p>
 <h2>A caution</h2>
 <p>A city together with a search could point to a person in a small place. Please do not type names or personal details into the search or the request box.</p>
 <h2>Who handles the data</h2>
