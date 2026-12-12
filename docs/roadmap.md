@@ -38,3 +38,12 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 | 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, make the repo public, draft the LinkedIn post. |
 
 Free limits to check before each package: Workers AI 10k neurons a day; Vectorize 5M stored and 30M queried dims a month; D1 5M rows read a day; Workers 100k requests a day.
+
+## Legal and security items left for launch (from the 2026-12-12 review)
+
+Review record: `docs/security-and-legal.md`. Done: strict security headers (CSP, framing, HSTS), JSON-only POSTs, timestamps to the hour, 12-month automatic deletion (daily cron), privacy page rewrite, legal footer, non-US rights note.
+
+1. **Contact route.** Copyright and privacy concerns currently go through the request box. Before launch, decide on a contact address and whether to name the site owner on the privacy page; GDPR expects the controller to be identifiable.
+2. **GitHub issue fallback.** When a request fails, the visitor is offered a pre-filled GitHub issue, which only works once the repo is public.
+3. **Translator dates.** The NPNF2-13 translators J. T. Sarsfield Stopford and A. Edward Johnston have unconfirmed death dates. The volume was published in 1898, so this is a low risk.
+4. **Rate limits.** These are per-isolate only (there is no WAF on workers.dev). On the free plan, abuse can only exhaust the daily allowance; it cannot create a bill.
