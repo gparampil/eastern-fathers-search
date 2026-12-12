@@ -31,7 +31,7 @@ test("fetchSemantic: gives up after the timeout and aborts the request", async (
 });
 
 // ---- the decisions the page makes ----
-const { queryProblem, resultState, countLine, QUERY_LIMITS, ERROR_TEXT, PROBLEM_TEXT, makeSearchFlow } = require("../../site/search.js");
+const { queryProblem, resultState, countLine, pagerState, QUERY_LIMITS, ERROR_TEXT, PROBLEM_TEXT, makeSearchFlow } = require("../../site/search.js");
 const { isSensitive } = require("../../site/analytics.js");
 import fs from "node:fs";
 
@@ -66,13 +66,52 @@ test("resultState: a failed call is an error, never an empty result", () => {
   assert.match(ERROR_TEXT, /^Search is unavailable right now\. Please try again in a moment\.$/);
 });
 
-test("countLine: a search names the closest passages without a count; a topic listing keeps its count", () => {
+test("countLine: no count in either form", () => {
   assert.equal(countLine(12, "forgiving enemies", ""), "Closest passages to \u201cforgiving enemies\u201d");
   assert.equal(countLine(1, "fasting", ""), "Closest passages to \u201cfasting\u201d");
   assert.equal(countLine(3, "fasting", "Repentance"), "Closest passages to \u201cfasting\u201d in Repentance");
-  assert.equal(countLine(7, "", "Baptism"), "7 passages on Baptism");
+  assert.equal(countLine(7, "", "Baptism"), "Passages on Baptism, closest first");
   assert.equal(countLine(2, "x".repeat(90), ""), "Closest passages to \u201c" + "x".repeat(80) + "\u2026\u201d");
-  for (const n of [0, 1, 5, 40]) { assert.doesNotMatch(countLine(n, "q", ""), /\d/); }
+  for (const n of [0, 1, 5, 40]) { assert.doesNotMatch(countLine(n, "q", ""), /\d/); assert.doesNotMatch(countLine(n, "", "T"), /\d/); }
+});
+
+test("pagerState: 10 at first, 10 more per click, never above 30, button gone at the end", () => {
+  assert.equal(pagerState(100, 0).cap, 30);
+  let st = pagerState(100, 10), steps = [st.shown];
+  assert.equal(st.hasMore, true);
+  while (st.hasMore) { st = pagerState(100, st.nextShown); steps.push(st.shown); }
+  assert.deepEqual(steps, [10, 20, 30]);
+  assert.equal(st.hasMore, false);
+  assert.equal(pagerState(100, 500).shown, 30, "never more than 30");
+  const few = pagerState(7, 10);
+  assert.equal(few.shown, 7); assert.equal(few.hasMore, false);
+  assert.equal(pagerState(10, 10).hasMore, false, "exactly one page: no button");
+  assert.equal(pagerState(15, 10).nextShown, 15);
+  assert.equal(pagerState(0, 0).hasMore, false);
+});
+
+test("drawCards: shows 10, the button reveals more up to 30 and then hides", () => {
+  const made = [];
+  function node(tag) {
+    const n = { tag, children: [], hidden: false, attrs: {}, listeners: {}, textContent: "", className: "",
+      setAttribute(k, v) { this.attrs[k] = v; }, appendChild(c) { this.children.push(c); return c; },
+      addEventListener(t, f) { this.listeners[t] = f; }, classList: { add() {} } };
+    made.push(n); return n;
+  }
+  globalThis.document = { createElement: node, createTextNode: (t) => ({ textContent: t }) };
+  const box = node("div");
+  const ids = Array.from({ length: 80 }, (_, i) => i);
+  const { drawCardsForTest } = require("../../site/search.js");
+  const cardsShown = () => box.children[0].children.length;
+  drawCardsForTest(box, ids, {}, [], () => node("article"));
+  const more = box.children[1], btn = more.children[0];
+  assert.equal(cardsShown(), 10);
+  assert.equal(more.hidden, false);
+  btn.listeners.click(); assert.equal(cardsShown(), 20);
+  btn.listeners.click(); assert.equal(cardsShown(), 30);
+  assert.equal(more.hidden, true);
+  btn.listeners.click(); assert.equal(cardsShown(), 30, "a stray click cannot go past 30");
+  delete globalThis.document;
 });
 
 // ---- when a search counts: once per settled query and answer, never for errors, rejections or stale answers ----

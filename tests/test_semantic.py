@@ -82,6 +82,20 @@ class Union(unittest.TestCase):
         self.assertEqual(index["topic_passages"]["x"], [1, 3, 2, 5])  # keyword first, then semantic-only by cosine
         self.assertEqual(index["topics"][0]["count"], 4)
 
+    def test_topic_passages_for_the_site_are_best_first(self):
+        sem = {"p0": [("x", 0.65)], "p1": [("x", 0.9)], "p2": [("x", 0.7)], "p3": [("x", 0.9)], "p4": [("x", 0.8)]}
+        index, _ = fidx.build(PASSAGES, {"p5": [["x", 9]]}, TOPICS, sem)
+        site = fidx.site_meta(index)["topic_passages"]["x"]
+        self.assertEqual(site, [1, 3, 4, 2, 0])  # descending cosine, ties in book order
+        score = {pos: s[0][1] for pid, s in sem.items() for pos in [int(pid[1:])]}
+        self.assertEqual([score[n] for n in site], sorted((score[n] for n in site), reverse=True))
+
+    def test_static_topic_page_ids_are_best_first(self):
+        from fsearch import build_pages
+        sem = {"p0": [("x", 0.65)], "p1": [("x", 0.9)], "p2": [("x", 0.7)]}
+        index, _ = fidx.build(PASSAGES, {}, TOPICS, sem)
+        self.assertEqual(build_pages.topic_ids(index, "x"), [1, 2, 0])  # each author column keeps this order
+
     def test_without_semantic_tags_nothing_changes(self):
         tags = {"p1": [["x", 5]], "p3": [["x", 2]]}
         index, _ = fidx.build(PASSAGES, tags, TOPICS)

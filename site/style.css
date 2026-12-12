@@ -168,6 +168,7 @@ main { max-width: var(--wide); margin: 0 auto; padding: var(--s6) var(--s4) var(
 
 /* passage cards */
 .cards { display: grid; gap: 0; }
+.show-more { margin: var(--s4) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .card { padding: var(--s5) 0; border-top: 1px solid var(--rule); max-width: var(--measure); }
 .card:last-child { border-bottom: 1px solid var(--rule); }
 .cite { font: 500 var(--t-xs)/1.5 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 var(--s2); }

@@ -6,7 +6,7 @@
    never as HTML strings. */
 (function () {
   "use strict";
-  var MAX_RESULTS = 10, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
+  var PAGE_SIZE = 10, MAX_RESULTS = 30, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
   var SEMANTIC_TIMEOUT_MS = 6000;
   /* The server rejects queries outside these bounds (embedding.json, checked by a test). */
   var MIN_QUERY_CHARS = 2, MAX_QUERY_CHARS = 200;
@@ -68,14 +68,17 @@
      failed (network, timeout, 429, 503, a rejected query or a bad body). A failure is never an empty result. */
   function resultState(ids) { return ids === null || ids === undefined ? "error" : ids.length ? "ok" : "empty"; }
   var ERROR_TEXT = "Search is unavailable right now. Please try again in a moment.";
-  /* The line above the results. topicName is the selected topic's name or "". A search shows the closest passages
-     without a count (quality over quantity); a topic listing with no query still states how many it lists. */
+  /* The line above the results. topicName is the selected topic's name or "". Neither form states a count
+     (quality over quantity): a search names the closest passages, a topic listing says it is closest first. */
   function countLine(total, q, topicName) {
-    var line;
-    if (q) { line = "Closest passages to “" + (q.length > 80 ? q.slice(0, 80) + "…" : q) + "”"; }
-    else { line = total + (total === 1 ? " passage" : " passages"); }
-    if (topicName) { line += q ? " in " + topicName : " on " + topicName; }
-    return line;
+    if (q) { return "Closest passages to “" + (q.length > 80 ? q.slice(0, 80) + "…" : q) + "”" + (topicName ? " in " + topicName : ""); }
+    return "Passages on " + (topicName || "this topic") + ", closest first";
+  }
+  /* The pager: how many cards are visible once `shown` are, out of `total` candidates. Never more than MAX_RESULTS;
+     each step adds PAGE_SIZE. Pure, so the cap is testable without a DOM. */
+  function pagerState(total, shown) {
+    var cap = Math.min(total, MAX_RESULTS), next = Math.min(Math.max(shown, 0), cap);
+    return { shown: next, cap: cap, hasMore: next < cap, nextShown: Math.min(next + PAGE_SIZE, cap) };
   }
 
   /* Ask /api/semantic. Resolves to an array of passage ids, or null on any failure (network, 4xx/5xx incl. 429, timeout, bad body). */
@@ -331,12 +334,26 @@
     return box;
   }
 
-  /* Draw a list of passage numbers (already filtered) as cards, no more than `max` of them (all when max is omitted).
-     terms: words to highlight. */
-  function drawCards(box, ids, state, terms, max) {
-    var cards = el("div", "cards");
-    (max ? ids.slice(0, max) : ids).forEach(function (n) { cards.appendChild(card(n, terms)); });
-    if (ids.length) { box.appendChild(cards); }
+  /* Draw a list of passage numbers (already filtered) as cards: PAGE_SIZE first, then "Show more" up to MAX_RESULTS.
+     The button disappears when nothing more is left. terms: words to highlight. */
+  function drawCards(box, ids, state, terms, makeCard) {
+    makeCard = makeCard || card;
+    var cards = el("div", "cards"), shown = 0, more = el("p", "show-more"), moreBtn = el("button", "btn quiet", ""), moreNote = el("span", "muted sans small");
+    moreBtn.type = "button";
+    moreBtn.setAttribute("data-key", "showmore");
+    more.appendChild(moreBtn); more.appendChild(moreNote);
+    function draw(upto) {
+      var st = pagerState(ids.length, upto);
+      ids.slice(shown, st.shown).forEach(function (n) { cards.appendChild(makeCard(n, terms)); });
+      shown = st.shown;
+      if (st.hasMore) {
+        moreBtn.textContent = "Show more";
+        moreNote.textContent = "Showing " + shown + " of " + st.cap;
+        more.hidden = false;
+      } else { more.hidden = true; }
+    }
+    moreBtn.addEventListener("click", function () { draw(pagerState(ids.length, shown).nextShown); });
+    if (ids.length) { box.appendChild(cards); box.appendChild(more); draw(PAGE_SIZE); }
   }
 
   function topicInfo(topic) { return topic ? idx.topics.filter(function (t) { return t.id === topic; })[0] || null : null; }
@@ -364,7 +381,7 @@
     var allowed = allowedSet(state.topic, authorIndex(state));
     var ids = (Object.prototype.hasOwnProperty.call(idx.topic_passages, state.topic) ? idx.topic_passages[state.topic] : [])
       .filter(function (n) { return !allowed || allowed[n]; });
-    els.count.textContent = ids.length ? countLine(ids.length, "", info.name) + "." : "";
+    els.count.textContent = ids.length ? countLine(ids.length, "", info.name) : "";
     topicNote(box, info);
     if (ids.length) { drawCards(box, ids, state, []); }
     else { box.appendChild(el("p", "muted sans", "No passages in this topic by that author. Try another author or topic.")); }
@@ -385,9 +402,8 @@
       else { zeroResult(box, state.q); }
       return { status: "empty", total: 0 };
     }
-    ids = ids.slice(0, MAX_RESULTS);  /* best first; the server already dropped weak matches */
     els.count.textContent = countLine(ids.length, state.q, info ? info.name : "");
-    drawCards(box, ids, state, unique(tokenize(state.q)), MAX_RESULTS);
+    drawCards(box, ids, state, unique(tokenize(state.q)));
     return { status: "ok", total: ids.length };
   }
 
@@ -657,7 +673,7 @@
   if (typeof module !== "undefined") {
     module.exports = {
       makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
-      queryProblem: queryProblem, resultState: resultState, countLine: countLine, cleanQuery: cleanQuery,
+      queryProblem: queryProblem, resultState: resultState, countLine: countLine, pagerState: pagerState, drawCardsForTest: drawCards, cleanQuery: cleanQuery,
       QUERY_LIMITS: { min: MIN_QUERY_CHARS, max: MAX_QUERY_CHARS }, PROBLEM_TEXT: PROBLEM_TEXT, ERROR_TEXT: ERROR_TEXT,
       excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, volumeCount: volumeCount, joinNames: joinNames, homeTopics: homeTopics,
       tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); }
