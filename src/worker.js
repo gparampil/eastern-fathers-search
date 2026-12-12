@@ -12,8 +12,22 @@ import { onRequest as requestStatusHandler } from "../functions/admin/api/reques
 const API = { "/api/event": eventHandler, "/api/request": requestHandler, "/api/semantic": semanticHandler };
 const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status": requestStatusHandler };
 
-// Mirror of site/_headers: "/*" block for every response, "/admin/*" block for the admin area.
-const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
+// Mirror of site/_headers (see docs/headers-for-site.txt): "/*" block for every response, "/admin/*" block for the admin area.
+// Responses the Worker builds itself (JSON, plain text) get a CSP that allows nothing; admin HTML and scripts served
+// from ASSETS get the site policy.
+export const SITE_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+// The admin page carries one inline <style> block (site/admin/index.html), so admin pages also allow inline styles until it moves into a file.
+export const ADMIN_CSP = SITE_CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+const BASE_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "permissions-policy": "geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()",
+  "cross-origin-opener-policy": "same-origin"
+};
+const SECURITY_HEADERS = { ...BASE_HEADERS, "content-security-policy": API_CSP };
 const ADMIN_HEADERS = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 
 function withHeaders(res, extra) {
@@ -49,12 +63,35 @@ export async function route(request, env, ctx) {
       return env.ASSETS.fetch(request);
     };
     const res = await adminMiddleware(context(request, env, ctx, next));
-    return withHeaders(res, { ...SECURITY_HEADERS, ...ADMIN_HEADERS });
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    const builtByCode = ct.startsWith("application/json") || ct.startsWith("text/plain") || !ct;
+    return withHeaders(res, { ...SECURITY_HEADERS, ...(builtByCode ? {} : { "content-security-policy": ADMIN_CSP }), ...ADMIN_HEADERS });
   }
 
   return env.ASSETS.fetch(request);
 }
 
+// Retention: events and finished requests (done, declined) are deleted after 12 months.
+export const RETENTION_DAYS = 365;
+
+/** Cutoff in the stored ts format (YYYY-MM-DDTHH:00Z), so a plain string comparison works. */
+export function retentionCutoff(now = new Date(), days = RETENTION_DAYS) {
+  return new Date(now.getTime() - days * 86400000).toISOString().slice(0, 13) + ":00Z";
+}
+
+export async function cleanup(env, now = new Date()) {
+  if (!env.DB) { return { skipped: true }; }
+  const cutoff = retentionCutoff(now);
+  const ev = await env.DB.prepare("DELETE FROM events WHERE ts < ?").bind(cutoff).run();
+  const rq = await env.DB.prepare("DELETE FROM requests WHERE status IN ('done', 'declined') AND ts < ?").bind(cutoff).run();
+  return { cutoff, events: (ev.meta && ev.meta.changes) || 0, requests: (rq.meta && rq.meta.changes) || 0 };
+}
+
 export default {
-  fetch(request, env, ctx) { return route(request, env, ctx); }
+  fetch(request, env, ctx) { return route(request, env, ctx); },
+  scheduled(event, env, ctx) {
+    const job = cleanup(env);
+    if (ctx && ctx.waitUntil) { ctx.waitUntil(job); }
+    return job;
+  }
 };
