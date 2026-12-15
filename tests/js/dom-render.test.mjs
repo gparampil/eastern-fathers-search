@@ -108,6 +108,16 @@ test("home: the source note states the real corpus size", { skip }, async () => 
   h.w.close();
 });
 
+test("topic filter buttons show the topic name only, no passage count", { skip }, async () => {
+  const h = await boot();
+  const buttons = h.$$("#topic-list button[data-topic]");
+  assert.ok(buttons.length > 0, "the topic rail has topic buttons");
+  for (const b of buttons) {
+    assert.doesNotMatch(b.textContent, /\d/, "no digits in: " + b.textContent);
+  }
+  h.w.close();
+});
+
 test("a search draws 10 cards, loading only the shards those cards need; Show more adds 10, then 10, then stops at 30", { skip }, async () => {
   const h = await boot();
   await h.search("forgiving enemies");

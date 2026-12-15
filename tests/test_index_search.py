@@ -330,15 +330,16 @@ class NewPages(unittest.TestCase):
             index_page = fh.read()
         self.assertIn("No passages filed yet", index_page)
 
-    def test_topics_index_alphabetical_with_counts(self):
+    def test_topics_index_alphabetical_without_counts(self):
         d = site_dir()
         out = make_source({})
         self.assertEqual(build_pages.build_topics_index(d, out), 2)
         with open(os.path.join(out, "index.html"), encoding="utf-8") as fh:
             page = fh.read()
         self.assertLess(page.index("Baptism"), page.index("Fasting"))
-        self.assertIn("2 passages", page)
-        self.assertIn("3 passages", page)
+        self.assertNotRegex(page, r"\d+ passages")
+        self.assertNotIn("2 passages", page)
+        self.assertNotIn("3 passages", page)
         self.assertIn('<link rel="canonical" href="%stopics/">' % SITE_URL, page)
 
     def test_few_authors_are_ordered_by_count_many_by_best_score(self):

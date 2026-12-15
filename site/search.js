@@ -645,11 +645,10 @@
     }
     ul.className = "topic-list" + (els.topicsOpen ? " all" : "");
     list.forEach(function (t) {
-      var li = document.createElement("li"), b = el("button", null, t.name + " ");
+      var li = document.createElement("li"), b = el("button", null, t.name);
       b.type = "button";
       b.setAttribute("aria-pressed", String(els.topicSel === t.id));
       b.setAttribute("data-topic", t.id);
-      b.appendChild(el("span", "ct", String(t.count)));
       b.addEventListener("click", function () {
         els.topicSel = els.topicSel === t.id ? "" : t.id;
         if (els.topicSel) { if (EFS) { EFS.trackFilter("topic", t.id); } }

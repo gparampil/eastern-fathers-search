@@ -221,16 +221,16 @@ def build(data_dir, out_dir):
 
 
 def topics_index_page(name, topics):
-    """All topics, alphabetical, each with its definition and passage count. topics: records with the site's
-    count (the number of chunks filed under it, see fsearch.semantic chunk tags). A topic with no passages is listed with a note."""
+    """All topics, alphabetical, each with its name and definition (no passage count on display; the site's count
+    still decides which topics are listed, see fsearch.semantic chunk tags). topics: records with the site's count.
+    A topic with no passages is listed with a note."""
     esc = html.escape
     shown = sorted(topics, key=lambda t: t["name"].lower())
     title = "All topics | %s" % name
     desc = "%d topics across the Eastern Fathers, each with its passages side by side by author and a citation for every one." % len(shown)
-    rows = "".join('<li><a href="../topics/%s"><span class="t-name">%s</span><span class="t-def">%s</span>'
-                   '<span class="t-def">%s</span></a></li>'
+    rows = "".join('<li><a href="../topics/%s"><span class="t-name">%s</span><span class="t-def">%s</span>%s</a></li>'
                    % (esc(t["id"], quote=True), esc(t["name"]), esc(t["definition"]),
-                      "%d passages" % t["count"] if t["count"] else NONE_FILED.rstrip(".")) for t in shown)
+                      '' if t["count"] else '<span class="t-def">%s</span>' % NONE_FILED.rstrip(".")) for t in shown)
     return "".join([head(name, title, desc, SITE_URL + "topics/", "../"), header(name, "../", "Topics"),
                     '<div class="measure"><h1>Topics</h1><p class="lede">%d topics. Each page sets out the passages filed under it, '
                     'side by side by author.</p></div>' % len(shown),

@@ -163,7 +163,6 @@ main { max-width: var(--wide); margin: 0 auto; padding: var(--s6) var(--s4) var(
 .filter-body legend { font: 600 var(--t-xs)/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0; margin-bottom: var(--s2); }
 .filter-body label { display: flex; align-items: center; gap: var(--s3); min-height: 44px; cursor: pointer; }
 .filter-body input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
-.filter-body .ct { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .filter-body a.more { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* passage cards */
@@ -262,8 +261,6 @@ body[data-view="results"] [data-home] { display: none !important; }
 .filter-body .topic-list button { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: 0 var(--s2); text-align: left; background: none; border: 0; border-radius: var(--radius); color: var(--ink); font: var(--t-sm)/1.3 var(--sans); cursor: pointer; }
 .filter-body .topic-list button:hover { background: var(--paper-2); }
 .filter-body .topic-list button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.filter-body .topic-list button[aria-pressed="true"] .ct { color: inherit; }
-.filter-body .topic-list .ct { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .filter-body .linkbtn { margin-left: 0; }
 .notice { font: var(--t-sm)/1.5 var(--sans); color: var(--muted); border-left: 3px solid var(--rule); padding: var(--s1) var(--s3); margin: 0 0 var(--s4); max-width: var(--measure); }
 .sem-pending:empty { display: none; }
