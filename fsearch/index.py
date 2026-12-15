@@ -1,26 +1,46 @@
-"""Build the static search index into site/data/.
+"""Build the static search data.
 
-Files
-  index.json     normalisation rules + stopwords, inverted index (delta-coded
-                 passage numbers), topic -> passage numbers, authors, parity vectors
-  passages.json  columnar passage store (id, author, work, citation, text)
-  site.json      what the browser needs besides passages.json: name, authors, topics, topic -> passage
-                 numbers and the stopword list (used only to pick words to highlight). Topic membership
-                 here is the semantic tags only (owner decision 2026-12-12); index.json keeps the keyword
-                 and union lists for the evals
+The unit of everything on the site is the chunk: consecutive passages of one author, work and unit, up to 2,000
+characters (fsearch.chunk.corpus_chunks, the one numbering). One search result is one card is one chunk. The browser
+never loads the whole corpus; it loads small static shards on demand.
 
-fsearch/search.py, the evals and the topic-page builder read index.json and passages.json. The browser
-(site/search.js) searches by meaning through /api/semantic and reads only site.json and passages.json,
-so index.json (the word index, about 0.9 MB) is kept out of the deployed assets by site/.assetsignore.
+Site build (python -m fsearch.index), into site/data/:
+  site.json     the one file the browser loads at start: name, authors, topics, topic_passages (topic -> chunk
+                numbers, best first), stopwords (used only to pick words to highlight), count (passages), chunks,
+                volumes, shard (chunks per shard file), author_runs ([[first chunk, author index], ...]: the author of
+                chunk n is the last run starting at or before n) and v (a short hash of every chunk id and text)
+  p/<k>.json    shard k holds chunks 16k .. 16k+15: {"v": v, "k": k, "chunks": [{id, author, work, citation, text: [...]}]}
+                (v repeats site.json's, so a page opened before a deploy notices a newer shard instead of showing it)
+                (id is the first passage's id; text is the passage texts in order; a multi-passage chunk's citation
+                states the whole range). passages.json and index.json are no longer written; stale ones are deleted.
+and functions/_lib/corpus.json, the small module the Worker imports (authors, author_runs, topic_passages, v).
+It is committed, and a test fails if it differs from a fresh build.
+
+Eval build (python -m fsearch.index --eval), into build/eval/ (git-ignored, outside site/): index.json (word index,
+keyword and semantic topic lists, parity vectors) and passages.json (columnar passage store) for the three pilot
+volumes only, which is what evals/gold.yaml, evals/baseline.json and fsearch/search.py cover.
 """
 import argparse
+import glob
+import hashlib
 import json
 import os
+import shutil
 import sys
 
 from . import NAME, ROOT, utf8_stdout
+from .chunk import corpus_chunks
+from .embedding import PILOT
+from .semantic import CHUNK_TAGS_PATH, load_chunk_tags
 from .tag import load_passages, load_vocab
 from .textutil import STOPWORDS, fold, stem, tokenize
+
+SHARD = 16
+# The three volumes the evals cover (gold.yaml, baseline.json). The site itself serves every volume.
+EVAL_DIR = os.path.join(ROOT, "build", "eval")
+WORKER_MODULE = os.path.join(ROOT, "functions", "_lib", "corpus.json")
+MANIFEST = os.path.join(ROOT, "data", "manifest.json")
+
 
 PARITY_WORDS = ["baptism", "baptized", "baptizing", "churches", "priests", "ties", "glass",
                 "loved", "loving", "bishop's", "Hexæmeron", "Saviour", "fasting", "wives",
@@ -38,22 +58,6 @@ def delta(sorted_ids):
         out.append(i - prev)
         prev = i
     return out
-
-
-def site_topics(index):
-    """Topic records as the site shows them: the count is the number of passages filed by meaning (semantic tags only).
-    index.json keeps the union count for the evals, which still measure the keyword and union modes."""
-    sem = index.get("topic_semantic", {})
-    return [dict(t, count=len(sem.get(t["id"], []))) for t in index["topics"]]
-
-
-def site_meta(index):
-    """The slice of index.json the browser reads: no inverted index, no parity vectors. The site files passages
-    under a topic by meaning only, so topic_passages here is the semantic list (strongest cosine first)."""
-    sem = index.get("topic_semantic", {})
-    return {"name": index["name"], "authors": index["authors"], "stopwords": index["stopwords"],
-            "topics": site_topics(index),
-            "topic_passages": {t["id"]: sem.get(t["id"], []) for t in index["topics"]}}
 
 
 def load_tags(path):
@@ -141,27 +145,190 @@ def build(passages, tags, topics, semantic=None):
     return index, store
 
 
+
+
+# ---------------------------------------------------------------- site build (chunks)
+
+def citation_range(first, last):
+    """Citation of a chunk of several passages. A single passage keeps its citation. When the first and last
+    citations differ only in the trailing locator (after the last comma), say "<shared start>, <first locator> to
+    <last locator>" (Treatise 45, para 18 to para 22); otherwise "<first citation> to <last citation>"."""
+    if first == last:
+        return first
+    fh, _, ft = first.rpartition(", ")
+    lh, _, lt = last.rpartition(", ")
+    if fh and fh == lh:
+        return "%s, %s to %s" % (fh, ft, lt)
+    return "%s to %s" % (first, last)
+
+
+def chunk_citation(chunk):
+    cites = chunk["citations"]
+    return citation_range(cites[0], cites[-1])
+
+
+def corpus_version(chunks):
+    """Short hash of every chunk id and text: changes when anything a visitor could see or a vector depends on changes."""
+    h = hashlib.sha256()
+    for c in chunks:
+        h.update(c["id"].encode("utf-8"))
+        h.update(b"\x00")
+        h.update(c["text"].encode("utf-8"))
+        h.update(b"\x01")
+    return h.hexdigest()[:12]
+
+
+def author_runs(chunks, authors):
+    """[[first chunk number, author index], ...]: a new run starts wherever the author changes."""
+    a_idx = {a: i for i, a in enumerate(authors)}
+    runs = []
+    for n, c in enumerate(chunks):
+        a = a_idx[c["author"]]
+        if not runs or runs[-1][1] != a:
+            runs.append([n, a])
+    return runs
+
+
+def author_of(runs, n):
+    """Author index of chunk n from author_runs (binary search); the browser and the Worker do the same."""
+    lo, hi = 0, len(runs) - 1
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if runs[mid][0] <= n:
+            lo = mid
+        else:
+            hi = mid - 1
+    return runs[lo][1]
+
+
+def chunk_record(chunk, a_idx):
+    return {"id": chunk["passage_ids"][0], "author": a_idx[chunk["author"]], "work": chunk["work"],
+            "citation": chunk_citation(chunk), "text": chunk["texts"]}
+
+
+def site_topic_records(topics, topic_chunks):
+    return [{"id": t["id"], "name": t["name"], "definition": t["definition"], "count": len(topic_chunks[t["id"]])} for t in topics]
+
+
+def build_site(passages, chunks, topics, topic_chunks):
+    """(site.json object, [shard objects]) for the chunk list. topic_chunks: {topic id: [chunk number, ...] best first}."""
+    authors = sorted({p["author"] for p in passages})
+    a_idx = {a: i for i, a in enumerate(authors)}
+    records = [chunk_record(c, a_idx) for c in chunks]
+    v = corpus_version(chunks)
+    shards = [{"v": v, "k": k, "chunks": records[k * SHARD:(k + 1) * SHARD]} for k in range((len(records) + SHARD - 1) // SHARD)]
+    site = {"name": NAME, "authors": authors, "topics": site_topic_records(topics, topic_chunks),
+            "topic_passages": {t["id"]: topic_chunks[t["id"]] for t in topics}, "stopwords": STOPWORDS,
+            "count": len(passages), "chunks": len(chunks), "volumes": len({p["source"] for p in passages}),
+            "shard": SHARD, "author_runs": author_runs(chunks, authors), "v": v}
+    return site, shards
+
+
+def worker_module(site):
+    """What the Worker needs and nothing more (it must not parse shards: free-plan CPU is 10 ms)."""
+    return {"v": site["v"], "authors": site["authors"], "author_runs": site["author_runs"],
+            "topic_passages": site["topic_passages"]}
+
+
+def check_all_live(passages_dir, manifest_path):
+    """The vectors and chunk numbers cover every file in data/passages, so every one must be live."""
+    with open(manifest_path, encoding="utf-8") as fh:
+        live = {i["slug"]: i.get("live") for i in json.load(fh)["included"]}
+    bad = [os.path.basename(p)[:-6] for p in sorted(glob.glob(os.path.join(passages_dir, "*.jsonl")))
+           if live.get(os.path.basename(p)[:-6]) is not True]
+    if bad:
+        raise SystemExit("volumes with a file in data/passages but not live in the manifest: %s. The chunk numbers and "
+                         "vectors cover every file, so staging a volume would renumber the rest." % ", ".join(bad))
+
+
+def dump(obj, path):
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+    return os.path.getsize(path)
+
+
+def write_site(site, shards, out):
+    """Write site.json and the shards; delete files earlier builds left (passages.json, index.json, old shards)."""
+    os.makedirs(out, exist_ok=True)
+    for stale in ("passages.json", "index.json"):
+        if os.path.exists(os.path.join(out, stale)):
+            os.remove(os.path.join(out, stale))
+    pdir = os.path.join(out, "p")
+    if os.path.isdir(pdir):
+        shutil.rmtree(pdir)
+    os.makedirs(pdir)
+    total = dump(site, os.path.join(out, "site.json"))
+    for sh in shards:
+        total += dump(sh, os.path.join(pdir, "%d.json" % sh["k"]))
+    return total
+
+
+def build_eval(out=EVAL_DIR, passages_dir=None, tags=None, semantic_tags=None, topics_path=None):
+    """index.json and passages.json for the pilot volumes only (see the module docstring)."""
+    passages_dir = passages_dir or os.path.join(ROOT, "data", "passages")
+    passages = []
+    for slug in sorted(PILOT):
+        with open(os.path.join(passages_dir, slug + ".jsonl"), encoding="utf-8") as fh:
+            passages.extend(json.loads(line) for line in fh if line.strip())
+    topics = load_vocab(topics_path)
+    index, store = build(passages, load_tags(tags or os.path.join(ROOT, "data", "tags", "keyword.jsonl")), topics,
+                         load_semantic(semantic_tags or os.path.join(ROOT, "data", "tags", "semantic.jsonl")))
+    os.makedirs(out, exist_ok=True)
+    for name, obj in (("index.json", index), ("passages.json", store)):
+        dump(obj, os.path.join(out, name))
+    return index, store
+
+
+def read_shard(data_dir, k):
+    with open(os.path.join(data_dir, "p", "%d.json" % k), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def read_site(data_dir):
+    with open(os.path.join(data_dir, "site.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def read_chunks(data_dir, site, numbers):
+    """{chunk number: record} for the wanted chunks, reading only the shards that hold them."""
+    out, loaded = {}, {}
+    for n in numbers:
+        k = n // site["shard"]
+        if k not in loaded:
+            loaded[k] = read_shard(data_dir, k)["chunks"]
+        out[n] = loaded[k][n % site["shard"]]
+    return out
+
+
 def main(argv=None):
     utf8_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--passages", default=os.path.join(ROOT, "data", "passages"))
-    ap.add_argument("--tags", default=os.path.join(ROOT, "data", "tags", "keyword.jsonl"))
-    ap.add_argument("--semantic", default=os.path.join(ROOT, "data", "tags", "semantic.jsonl"))
     ap.add_argument("--topics", default=os.path.join(ROOT, "topics.yaml"))
+    ap.add_argument("--chunk-tags", default=CHUNK_TAGS_PATH)
     ap.add_argument("--out", default=os.path.join(ROOT, "site", "data"))
-    ap.add_argument("--manifest", default=os.path.join(ROOT, "data", "manifest.json"),
-                    help="volumes with live=false are staged and kept out of the site index")
+    ap.add_argument("--worker-module", default=WORKER_MODULE)
+    ap.add_argument("--manifest", default=MANIFEST)
+    ap.add_argument("--eval", action="store_true", help="build only the pilot eval files (index.json, passages.json) into --eval-out")
+    ap.add_argument("--eval-out", default=EVAL_DIR)
     args = ap.parse_args(argv)
-    passages = load_passages(args.passages, args.manifest)
+    if args.eval:
+        index, store = build_eval(args.eval_out)
+        print("eval: %d passages, %d terms -> %s" % (len(store["id"]), len(index["terms"]), args.eval_out))
+        return 0
+    check_all_live(args.passages, args.manifest)
+    passages, chunks = corpus_chunks(args.passages)
     topics = load_vocab(args.topics)
-    index, store = build(passages, load_tags(args.tags), topics, load_semantic(args.semantic))
-    os.makedirs(args.out, exist_ok=True)
-    for name, obj in (("index.json", index), ("passages.json", store), ("site.json", site_meta(index))):
-        path = os.path.join(args.out, name)
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
-        print("%s: %.1f MB" % (path, os.path.getsize(path) / 1e6))
-    print("%d passages, %d terms" % (len(passages), len(index["terms"])))
+    topic_chunks = load_chunk_tags(chunks, [t["id"] for t in topics], args.chunk_tags)
+    site, shards = build_site(passages, chunks, topics, topic_chunks)
+    total = write_site(site, shards, args.out)
+    mod = worker_module(site)
+    with open(args.worker_module, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(mod, fh, ensure_ascii=False, separators=(",", ":"))
+        fh.write("\n")
+    biggest = max(os.path.getsize(os.path.join(args.out, "p", f)) for f in os.listdir(os.path.join(args.out, "p")))
+    print("%d passages, %d chunks, %d shards, %.1f MB in %s (largest shard %.0f KB), v=%s"
+          % (len(passages), len(chunks), len(shards), total / 1e6, args.out, biggest / 1e3, site["v"]))
     return 0
 
 

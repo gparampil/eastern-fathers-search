@@ -19,7 +19,7 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-02-second-century-fathers",
@@ -29,7 +29,7 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-04-third-century-fathers-origen",
@@ -39,7 +39,7 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-05-hippolytus-cyprian-caius-novatian",
@@ -49,7 +49,7 @@
       "year": 1886,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-06-gregory-thaumaturgus-dionysius-africanus-methodius",
@@ -59,7 +59,7 @@
       "year": 1886,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-07-apostolic-constitutions-didache",
@@ -69,7 +69,7 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "anf-09-origen-commentaries-and-recent-discoveries",
@@ -79,7 +79,7 @@
       "year": 1897,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "cyril-alexandria-commentary-john-vol1-pusey",
@@ -89,7 +89,7 @@
       "year": 1874,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "cyril-alexandria-commentary-john-vol2-pusey",
@@ -99,7 +99,7 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol1",
@@ -109,7 +109,7 @@
       "year": 1859,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol2",
@@ -119,7 +119,7 @@
       "year": 1859,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "eusebius-proof-of-the-gospel-ferrar-vol1",
@@ -129,7 +129,7 @@
       "year": 1920,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "eusebius-proof-of-the-gospel-ferrar-vol2",
@@ -139,7 +139,7 @@
       "year": 1920,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "isaac-of-nineveh-mystic-treatises-wensinck",
@@ -149,7 +149,7 @@
       "year": 1923,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "john-of-damascus-orthodox-faith",
@@ -169,7 +169,7 @@
       "year": 1909,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf1-09-chrysostom-priesthood",
@@ -189,7 +189,7 @@
       "year": 1888,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf1-11-chrysostom-acts-romans",
@@ -199,7 +199,7 @@
       "year": 1889,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf1-12-chrysostom-corinthians",
@@ -209,7 +209,7 @@
       "year": 1889,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf1-13-chrysostom-galatians-philemon",
@@ -219,7 +219,7 @@
       "year": 1889,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf1-14-chrysostom-john-hebrews",
@@ -229,7 +229,7 @@
       "year": 1889,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-01-eusebius-church-history",
@@ -239,7 +239,7 @@
       "year": 1890,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-03-theodoret-jerome-gennadius-rufinus",
@@ -249,7 +249,7 @@
       "year": 1892,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-04-athanasius",
@@ -259,7 +259,7 @@
       "year": 1892,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-05-gregory-nyssa",
@@ -269,7 +269,7 @@
       "year": 1893,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-07-cyril-gregory-nazianzen",
@@ -279,7 +279,7 @@
       "year": 1894,
       "license": "public-domain",
       "bundled": true,
-      "live": false
+      "live": true
     },
     {
       "slug": "npnf2-08-basil",

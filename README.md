@@ -2,7 +2,7 @@
 
 Live site: https://eastern-fathers-search.gparampil.workers.dev/ (source: https://github.com/gparampil/eastern-fathers-search)
 
-A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a question, a phrase or a topic and get citable passages from the primary texts, grouped by author, with the match highlighted. Version 1 is a static site over three public-domain volumes. Keyword search runs in the browser; a meaning-based search (Cloudflare Workers AI embeddings and Vectorize) is combined with it, and nothing is generated at query time. A small first-party Cloudflare backend also records usage and topic requests.
+A topical search over the Eastern Church Fathers, built for readers in the Mar Thoma tradition. Type a question, a phrase or a topic and get citable passages from the primary texts, grouped by author, with the match highlighted. The site covers 28 public-domain volumes (37,997 passages, searched as 26,381 chunks of consecutive passages). Search is by meaning (Cloudflare Workers AI embeddings and Vectorize); nothing is generated at query time. A small first-party Cloudflare backend also records usage and topic requests.
 
 ## The problem
 
@@ -39,21 +39,21 @@ These are targets for v1.1, not measured results. The only number measured so fa
 
 AI is used to rank and file real passages, never to write. Two places:
 
-- Build time, offline: embeddings of every passage and topic file passages under topics by meaning (`data/tags/semantic.jsonl`, committed). `verify` and CI read those committed tags and never call the network.
-- Query time: the visitor's search text is embedded by Workers AI and compared with the passage vectors in Vectorize, which returns the ids of the nearest passages. The browser looks those ids up in the passage file and shows them in that order. No text is generated, so there is nothing to hallucinate and every result is a real passage with its citation.
+- Build time, offline: embeddings of every chunk and topic file the 40 closest chunks under each topic (`data/tags/semantic-chunks.jsonl`, committed, no global floor). `verify` and CI read those committed tags and never call the network. The chunk is the unit of everything on the site: one result is one card is one chunk (consecutive passages of one author, work and unit, up to 2,000 characters), numbered by `fsearch.chunk.corpus_chunks()`.
+- Query time: the visitor's search text is embedded by Workers AI and compared with the 128-dimension chunk vectors in Vectorize, which returns the ids (`c<n>`) of the nearest chunks; an author filter is a Vectorize metadata filter, and a topic filter ranks that topic's 40 chunks by cosine in the Worker. The browser fetches only the small static shards (`site/data/p/<k>.json`, 16 chunks each) that hold the cards it is drawing and shows them in that order. No text is generated, so there is nothing to hallucinate and every result is real text with its citation. The browser never downloads the whole corpus (about 48 MB as text).
 
 What stays deterministic: the keyword index, the keyword tags, and the whole evaluation of the v1 modes, which are kept for measurement. The search box itself is meaning-only (owner decision, 2026-12-12). If the semantic call fails, is slow or is rate limited, the page says search is unavailable and offers Retry; it does not fall back to word matching.
 
 - Cost: each semantic search is one embedding of a short text (a few dozen tokens, 154 neurons per million tokens) and one Vectorize query, well inside the free allocation at pilot traffic, and the endpoint has its own rate limit.
 - Safety: a visitor's text goes to an embedding model, which returns numbers, not instructions; no model output is shown. Text with an @ sign, long numbers, a phone number or a web address is never sent.
 - Testability: the browser logic (when a search counts, which queries are rejected, how errors are told apart from zero results) is unit-tested. Semantic results depend on a hosted model and an approximate index, so they are evaluated offline against brute-force cosine and spot-checked against the live index (see Evaluation).
-- Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (top 40 per topic above one global floor) was fixed before it was evaluated. Topic membership on the site comes from meaning tags only; the evals still compare keyword, meaning and union tags.
+- Trust: every tag a model proposes is checked against a fixed vocabulary, and the tag rule (the 40 closest chunks per topic, no floor, because cosines are not comparable across topics) was fixed before it was evaluated. Topic membership on the site comes from meaning tags only; the evals still compare keyword, meaning and union tags.
 
 ## What version 1 contains
 
 - Rights gate that decides which source volumes may be built, with a hard block on private material.
-- Three pilot volumes: Chrysostom (On the Priesthood, Homilies on the Statues and others), Basil (On the Holy Spirit, Hexaemeron, Letters), Ephrem and Aphrahat (Nisibene, Nativity and Epiphany hymns, Select Demonstrations). 3,554 passages.
-- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files passages by meaning (embeddings, top 40 passages per topic above one global floor): 1,689 tags on 1,100 passages, in `data/tags/semantic.jsonl`. Topic pages, topic counts and the topic filter on the site use only these meaning tags (owner decision, 2026-12-12); the keyword tags and the union stay in the evals for measurement.
+- 28 public-domain volumes (see `docs/corpus-status.md` and the Sources page): the Ante-Nicene Fathers volumes 1, 2, 4 to 7 and 9, Chrysostom's homilies (NPNF 1, volumes 9 to 14), NPNF 2 volumes 1, 3, 4, 5, 7, 8 and 13, Cyril of Alexandria on John and Luke, Eusebius's Proof of the Gospel, Isaac of Nineveh and Narsai. 37,997 passages in 26,381 chunks, by 43 authors. John of Damascus is held back while its rights are reviewed.
+- 68 topics in `topics.yaml`, each with a definition and cue words. A rule-based tagger tags 54 percent of passages with at least one topic. A second, offline pass files chunks by meaning (embeddings at 128 dimensions, the 40 closest chunks per topic): 2,720 tags in `data/tags/semantic-chunks.jsonl`. Topic pages, topic counts and the topic filter on the site use only these meaning tags (owner decision, 2026-12-12). The keyword tags, the pilot-era passage tags (`data/tags/semantic.jsonl`, 768 dimensions) and the union stay in the evals for measurement, and the evals (`evals/run.py`, `gold.yaml`, `baseline.json`) cover the three pilot volumes only: `python -m fsearch.index --eval` builds their word index into `build/eval`.
 - A static site: search by meaning (`/api/semantic`; no word matching in the search box), topic filter, author filter, and one page per topic with passages side by side by author.
 - A seed evaluation set of 10 queries.
 
@@ -101,13 +101,13 @@ To refresh the meaning-based pieces (owner's machine, spends a little Workers AI
 
 ```
 cd tools/embedder && npx wrangler dev --port 8812      # helper Worker; leave it running, stop it afterwards
-python -m fsearch.embed run                            # embeds passages, topics, gold queries into data-private/ (git-ignored, resumable)
-python -m fsearch.semantic tag                         # writes data/tags/semantic.jsonl and semantic.meta.json
-python -m fsearch.embed upload                         # first load of the Vectorize index efs-passages (insert; use `wrangler vectorize upsert` to change vectors)
-python evals/run.py --write-semantic                   # offline semantic and hybrid evals into evals/results-semantic.json
+python -m fsearch.embed run                            # embeds the chunks (128 dims, up to 2,000 characters) into data-private/ (git-ignored, resumable)
+python -m fsearch.semantic chunk-tags                  # writes data/tags/semantic-chunks.jsonl and its meta file
+python -m fsearch.embed export-chunks --out data-private/vectors-chunks-128.ndjson   # checked against the cache; 26,381 rows
+python -m fsearch.index                                # rewrites site/data and functions/_lib/corpus.json (commit the latter)
 ```
 
-The Vectorize index is created once with `npx wrangler vectorize create efs-passages --dimensions=768 --metric=cosine`.
+The Vectorize index, its author metadata index (before any insert) and the first load are in [docs/full-corpus-index-plan.md](docs/full-corpus-index-plan.md), which also has the rollback to the 768-dimension passage index.
 
 How it works is in [docs/architecture.md](docs/architecture.md).
 
@@ -124,7 +124,7 @@ How it is served (all declared in `wrangler.toml`):
 | Worker runs first for | `/api/*`, `/admin`, `/admin/*`; everything else is served straight from assets |
 | D1 binding | `DB` (database `efs`) |
 | Workers AI binding | `AI` (embeds the visitor's query; model and dimensions in `embedding.json`) |
-| Vectorize binding | `VECTORIZE` (index `efs-passages`, 768 dimensions, cosine; passage vectors only) |
+| Vectorize binding | `VECTORIZE` (index `efs-chunks-128`, 128 dimensions, cosine; one vector per chunk, metadata `author`) |
 | Build (Workers Builds) | build command `python run_all.py verify`, deploy command `npx wrangler deploy` |
 
 The Worker puts the same security headers as `site/_headers` on its own responses, because `_headers` does not cover responses built by code.
@@ -202,9 +202,10 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 
 | Version | Scope |
 |---|---|
-| v1 | Keyword and topic search over three public-domain volumes. Rule-based tags. |
-| v1 pilot, meaning-based (this) | Search by meaning only (Workers AI embeddings, Vectorize), and semantic topic tags, over the three pilot volumes, evaluated on the seed set. |
-| v1.1 | The full public-domain corpus: embed, tag and index it, after a cost estimate from `fsearch.tag estimate`. Tags validated against the vocabulary and sampled by a domain reader before they ship. |
+| v1 | Keyword and topic search over three public-domain volumes. Rule-based tags. (Superseded.) |
+| v1 pilot, meaning-based | Search by meaning only (Workers AI embeddings, Vectorize), and semantic topic tags, over the three pilot volumes, evaluated on the seed set. |
+| v1.1 (this, once deployed) | All 28 volumes: 128-dimension chunk vectors, static chunk shards, author and topic filters on the server. |
+| v1.2 | Topic tags sampled by a domain reader before they are trusted; the gold set extended beyond the three pilot volumes. |
 | v2 | Cited answers, behind a small server with a spend cap. A verbatim-quote verifier checks that every quoted sentence appears in the cited passage, and drops the answer if not. |
 | Later | Church documents, only with written permission from the copyright holder. |
 
@@ -223,8 +224,8 @@ Database size is small: at a few thousand searches a day D1's free tier is ample
 ```
 fsearch/        rights, split, tag, index, search, redact, build_pages, fuse, embedding (standard library only); embed and semantic (build time; numpy used if present)
 topics.yaml     controlled vocabulary
-data/           manifest.json (public), passages/ (committed pilot data), tags/
-site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css, _headers, admin/ (data, topic pages, sitemap.xml and robots.txt are generated)
+data/           manifest.json (public), passages/ (committed passage data, 28 volumes), tags/
+site/           index.html, privacy.html, search.js, analytics.js, config.js, style.css, _headers, admin/ (data/ with site.json and the shards in p/, topic pages, sources.html, sitemap.xml and robots.txt are generated)
 src/worker.js   Worker entry: routes /api and /admin to the handlers, everything else to the static assets
 functions/      request handlers (Pages-style onRequest modules, called by the Worker): api/ (public), admin/ (Access-protected), _lib/ (redact, validate, rate limit, Access JWT)
 migrations/     D1 schema

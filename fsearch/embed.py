@@ -10,9 +10,14 @@ Resumable: a text whose id and key are already in the file is skipped. A changed
 model or dimension count changes the key, so stale vectors are re-embedded, not reused.
 
   python -m fsearch.embed run [--url http://127.0.0.1:8812] [--limit N] [--dims 128] [--chunk-max-chars 2000] [--dry-run]
-  python -m fsearch.embed export-ndjson --out FILE     passages only, for `wrangler vectorize insert`
-  python -m fsearch.embed upload                       export, then `wrangler vectorize insert` (insert only: ids that
-                                                       already exist are not overwritten; use upsert to change vectors)
+  python -m fsearch.embed export-chunks --out FILE     one line per chunk, {"id": "c<n>", "values": [128], "metadata": {"author": ...}},
+                                                       checked against the cache: fails on a missing, extra or stale chunk
+  python -m fsearch.embed export-ndjson --out FILE     old pilot index: one 768-dim vector per passage
+  python -m fsearch.embed upload                       old pilot index: export, then `wrangler vectorize insert` into efs-passages
+                                                       (rollback only; insert never overwrites existing ids)
+
+The default config (embedding.json) is the production one: 128 dimensions, chunks of up to 2000 characters. The
+768-dimension passage cache (embeddinggemma-2-768.jsonl) is LEGACY_768 in fsearch/embedding.py.
 """
 import argparse
 import json
@@ -25,8 +30,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import ROOT, utf8_stdout
-from .chunk import build_chunks
-from .embedding import CONFIG, batches_by_tokens, doc_text, est_tokens, model_slug, query_text, study_config, text_key, topic_query_text
+from .chunk import build_chunks, chunk_vector_id, corpus_chunks
+from .embedding import CONFIG, LEGACY_768, PILOT, batches_by_tokens, doc_text, est_tokens, model_slug, query_text, study_config, text_key, topic_query_text
 from .miniyaml import parse_records
 from .tag import load_passages, load_vocab
 
@@ -174,7 +179,7 @@ def run(url, passages_dir, limit=None, out_dir=OUT_DIR, cfg=None, workers=1, dry
 
 
 def export_ndjson(out_file, out_dir=OUT_DIR, cfg=None, ids=None):
-    cfg = cfg or CONFIG
+    cfg = cfg or LEGACY_768
     rows = read_store(store_path(out_dir, cfg))
     n = 0
     with open(out_file, "w", encoding="utf-8", newline="\n") as fh:
@@ -186,6 +191,56 @@ def export_ndjson(out_file, out_dir=OUT_DIR, cfg=None, ids=None):
     return n
 
 
+class ExportError(RuntimeError):
+    pass
+
+
+def export_chunks(out_file, out_dir=OUT_DIR, cfg=None, passages_dir=None, store=None):
+    """Write one ndjson line per chunk for `wrangler vectorize insert`:
+    {"id": "c<n>", "values": [128 floats], "metadata": {"author": "<author as shown on the site>"}}.
+    n is the chunk's position in fsearch.chunk.corpus_chunks(), the one numbering every consumer shares. The cache is
+    keyed by the long chunk id and by a content key (model, dimensions, prefixed text); both must match for every chunk,
+    and the cache must hold no other chunk rows. Raises ExportError listing the problems, writing nothing."""
+    cfg = cfg or CONFIG
+    if not cfg.get("chunk_max_chars"):
+        raise ExportError("config has no chunk_max_chars; export-chunks needs the chunked config")
+    rows = store if store is not None else read_store(store_path(out_dir, cfg))
+    _, chunks = corpus_chunks(passages_dir, cfg["chunk_max_chars"])
+    problems, lines = [], []
+    expect = {}
+    if len({c["id"] for c in chunks}) != len(chunks):
+        raise ExportError("chunk ids are not unique")
+    for n, c in enumerate(chunks):
+        expect[c["id"]] = n
+        row = rows.get(("chunk", c["id"]))
+        if row is None:
+            problems.append("missing: chunk %d (%s)" % (n, c["id"]))
+            continue
+        if row.get("key") != text_key(doc_text(c, cfg), cfg):
+            problems.append("stale content key: chunk %d (%s)" % (n, c["id"]))
+            continue
+        v = row.get("v")
+        if not isinstance(v, list) or len(v) != cfg["dimensions"] or not all(isinstance(x, (int, float)) for x in v):
+            problems.append("bad vector: chunk %d (%s)" % (n, c["id"]))
+            continue
+        vid = chunk_vector_id(n)
+        author = c["author"]
+        if len(vid.encode("utf-8")) > 64 or len(author.encode("utf-8")) > 64:
+            problems.append("id or author over 64 bytes: chunk %d" % n)
+            continue
+        lines.append(json.dumps({"id": vid, "values": v, "metadata": {"author": author}}, ensure_ascii=False, separators=(",", ":")))
+    extra = [i for (k, i) in rows if k == "chunk" and i not in expect]
+    problems += ["extra: cached chunk %s is not in the corpus" % i for i in extra]
+    if problems:
+        raise ExportError("%d problems; first: %s" % (len(problems), "; ".join(problems[:5])))
+    if len(lines) != len(chunks):
+        raise ExportError("row count %d != chunk count %d" % (len(lines), len(chunks)))
+    with open(out_file, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("wrote %d chunk vectors (%d dims) to %s" % (len(lines), cfg["dimensions"], out_file))
+    return len(lines)
+
+
 def wrangler(*args, **kw):
     """Run the project-local wrangler without going through npx/cmd (argument length limits on Windows)."""
     import subprocess
@@ -193,9 +248,19 @@ def wrangler(*args, **kw):
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", **kw)
 
 
+def legacy_passages(passages_dir=None):
+    """The passages of the three pilot volumes: the only ones the 768-dimension cache and the old index efs-passages hold."""
+    out = []
+    for slug in sorted(PILOT):
+        with open(os.path.join(passages_dir or os.path.join(ROOT, "data", "passages"), slug + ".jsonl"), encoding="utf-8") as fh:
+            out.extend(json.loads(line) for line in fh if line.strip())
+    return out
+
+
 def upload(out_dir=OUT_DIR, cfg=None):
-    cfg = cfg or CONFIG
-    passages = load_passages(os.path.join(ROOT, "data", "passages"))
+    """Old pilot index only (rollback). The chunk index is uploaded by hand from export-chunks (docs/full-corpus-index-plan.md)."""
+    cfg = cfg or LEGACY_768
+    passages = legacy_passages()
     have = read_store(store_path(out_dir, cfg))
     missing = [p["id"] for p in passages if ("passage", p["id"]) not in have or
                have[("passage", p["id"])]["key"] != text_key(doc_text(p, cfg), cfg)]
@@ -230,6 +295,8 @@ def main(argv=None):
     r.add_argument("--dry-run", action="store_true", help="count texts and estimate neurons, call nothing")
     e = sub.add_parser("export-ndjson")
     e.add_argument("--out", required=True)
+    ec = sub.add_parser("export-chunks")
+    ec.add_argument("--out", required=True)
     sub.add_parser("upload")
     args = ap.parse_args(argv)
     if args.cmd == "run":
@@ -238,6 +305,12 @@ def main(argv=None):
             queries_only=args.queries_only, max_neurons=args.max_neurons, log_path=args.log)
     elif args.cmd == "upload":
         return upload()
+    elif args.cmd == "export-chunks":
+        try:
+            export_chunks(args.out)
+        except ExportError as e:
+            print("EXPORT FAILED:", e)
+            return 1
     else:
         export_ndjson(args.out)
     return 0

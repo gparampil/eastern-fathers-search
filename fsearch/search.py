@@ -10,10 +10,18 @@ import os
 from . import ROOT
 from .textutil import tokenize
 
+EVAL_DIR = os.path.join(ROOT, "build", "eval")
+
 
 class Index:
     def __init__(self, data_dir=None):
-        data_dir = data_dir or os.path.join(ROOT, "site", "data")
+        """data_dir holds index.json and passages.json. By default it is build/eval, the word index of the three pilot
+        volumes (the volumes evals/gold.yaml covers), built on first use. The site does not ship these files."""
+        if data_dir is None:
+            data_dir = EVAL_DIR
+            if not os.path.exists(os.path.join(data_dir, "index.json")):
+                from .index import build_eval
+                build_eval(data_dir)
         with open(os.path.join(data_dir, "index.json"), encoding="utf-8") as fh:
             self.idx = json.load(fh)
         with open(os.path.join(data_dir, "passages.json"), encoding="utf-8") as fh:

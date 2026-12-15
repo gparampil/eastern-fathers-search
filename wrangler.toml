@@ -19,10 +19,12 @@ crons = ["17 3 * * *"]
 [vars]
 ACCESS_TEAM_DOMAIN = "late-cake-9c1d.cloudflareaccess.com"
 ACCESS_AUD = "c574adccbb87c88d4149a72fbb4708dee761b2f253e025146cf3cb6534479ba7"
-# Minimum cosine similarity for a semantic match to be returned (quality over quantity). Calibrated 2026-12-12 on the
-# live 768-dim pilot index: off-topic queries (car engine, stock tips, cake recipe, smartphone battery, football) top out
-# at 0.619; the 10 gold queries score >= 0.678 at rank 10. Must be recalibrated when the index switches to 128 dims.
-SEMANTIC_MIN_SCORE = "0.64"
+# Minimum cosine similarity for a semantic match to be returned (quality over quantity). Calibrated 2026-12-15 offline
+# on all 26,381 chunks at 128 dims: the 10 gold queries score >= 0.835 at rank 10, the lowest real query tested is
+# 0.811 at rank 10. Off-topic tops: car engine 0.768, cake recipe 0.752, smartphone battery 0.778, football 0.761;
+# "stock market investing tips" reaches 0.816 and returns a few passages on the love of money, which is accepted.
+# Applies to a plain search and to a search with an author filter; a topic filter ranks the topic's chunks with no floor.
+SEMANTIC_MIN_SCORE = "0.80"
 
 [[d1_databases]]
 binding = "DB"
@@ -32,7 +34,7 @@ database_id = "5ca5590b-0cd0-4f07-ae33-1b01f7818566"
 migrations_dir = "migrations"
 
 # Meaning-based search at query time: the AI binding embeds the visitor's query (Workers AI, zero data
-# retention) and Vectorize returns the nearest passage ids. Settings (model, dimensions, index) are in
+# retention) and Vectorize returns the nearest chunk ids (c<n>). Settings (model, dimensions, index) are in
 # embedding.json. Neither can be simulated locally: in `wrangler dev` both call Cloudflare's real services
 # (AI always does; Vectorize because of remote = true), so local searches use a little of the free allocation.
 # Run local dev as `wrangler dev --name efs-local`: the remote-bindings proxy for a worker named
@@ -42,5 +44,5 @@ binding = "AI"
 
 [[vectorize]]
 binding = "VECTORIZE"
-index_name = "efs-passages"
+index_name = "efs-chunks-128"
 remote = true

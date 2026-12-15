@@ -1,7 +1,7 @@
 // Authenticated admin requests through the Worker: content-type check and CSP per response kind.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { route, SITE_CSP, API_CSP } from "../../src/worker.js";
+import { route, SITE_CSP, API_CSP } from "../../src/lib.js";
 import { resetCertCache } from "../../functions/_lib/access.js";
 
 const DOMAIN = "team.cloudflareaccess.com", AUD = "aud-tag-1";

@@ -3,9 +3,10 @@ Code: MIT License (see LICENSE).
 
 Bundled texts
 The passage data in data/passages/ is derived from the public-domain English
-translations listed below. The translations were published in the United
-States before 1931 and are in the public domain there. The split into
-passages, the citations and the topic tags are new work released under the
+translations listed below (28 volumes). Each was published between 1859 and
+1923, before 1931, and is in the public domain in the United States by its
+date of publication. The first three are written out in full; the rest follow
+under "Further volumes". The split into passages, the citations and the topic tags are new work released under the
 same MIT License as the code. The texts themselves carry no license
 restriction.
 
@@ -30,8 +31,8 @@ restriction.
     Demonstrations); J. T. Sarsfield Stopford (Nisibene Hymns).
 
 Outside the United States
-The live volumes were published between 1889 and 1898. The only
-twentieth-century translators among the staged volumes are W. J. Ferrar
+The searchable volumes were published between 1859 and 1923. The only
+twentieth-century translators among them are W. J. Ferrar
 (d. 1945), A. J. Wensinck (d. 1939) and R. H. Connolly (d. 1948), all more
 than 70 years dead, so the texts are also outside copyright under
 life-plus-70 rules. John of Damascus, The Orthodox Faith is excluded: its translation is of
@@ -39,7 +40,7 @@ later date and its rights are under review. If you believe any text here
 infringes a right where you live, email George P at gparampil@hotmail.com
 and the text will be removed promptly.
 
-Staged volumes (split and tagged, not yet on the site)
+Further volumes (all searchable on the site)
 Their passages are in data/passages/ with the same terms as above.
 
   anf-01-apostolic-fathers-justin-irenaeus
@@ -95,12 +96,12 @@ Their passages are in data/passages/ with the same terms as above.
     Vol. 2 (Syriac version). Oxford University Press, 1859.
 
   eusebius-proof-of-the-gospel-ferrar-vol1
-    The Proof of the Gospel (Demonstratio Evangelica), Vol. 1 — Books I–V.
-    , 1920.
+    The Proof of the Gospel (Demonstratio Evangelica), Vol. 1 — Books I–V,
+    1920.
 
   eusebius-proof-of-the-gospel-ferrar-vol2
     The Proof of the Gospel (Demonstratio Evangelica), Vol. 2 — Books
-    VI–X. , 1920.
+    VI–X, 1920.
 
   isaac-of-nineveh-mystic-treatises-wensinck
     Isaac of Nineveh, Mystic Treatises (Wensinck translation). Koninklijke

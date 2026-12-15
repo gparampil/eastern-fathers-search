@@ -90,9 +90,19 @@ def model_slug(cfg=None):
 
 
 def study_config(dimensions, chunk_max_chars=None):
-    """A copy of the production config with another size and optional chunking. embedding.json stays the production truth."""
+    """A copy of the production config with another size and, only if asked, chunking. embedding.json stays the production truth.
+    study_config(768) is the old unchunked passage config, whatever production chunking is."""
     cfg = dict(CONFIG)
     cfg["dimensions"] = int(dimensions)
+    cfg.pop("chunk_max_chars", None)
     if chunk_max_chars:
         cfg["chunk_max_chars"] = int(chunk_max_chars)
     return cfg
+
+
+# The pilot-era setup: one 768-dimension vector per passage, index efs-passages. Kept for the pilot tags, the evals
+# and the rollback (recreate efs-passages from data-private/embeddings/embeddinggemma-2-768.jsonl).
+LEGACY_768 = dict(study_config(768), index="efs-passages")
+
+# The three volumes the pilot indexed (index efs-passages) and the evals still cover.
+PILOT = ("npnf1-09-chrysostom-priesthood", "npnf2-08-basil", "npnf2-13-ephrem-aphrahat")

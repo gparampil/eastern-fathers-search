@@ -41,8 +41,12 @@ class Templates(unittest.TestCase):
 
     def test_config_is_the_documented_model(self):
         self.assertEqual(emb.CONFIG["model"], "@cf/google/embeddinggemma-2")
-        self.assertEqual(emb.CONFIG["dimensions"], 768)
-        self.assertEqual(emb.CONFIG["index"], "efs-passages")
+        self.assertEqual(emb.CONFIG["dimensions"], 128)
+        self.assertEqual(emb.CONFIG["index"], "efs-chunks-128")
+        self.assertEqual(emb.CONFIG["chunk_max_chars"], 2000)
+        self.assertEqual(emb.LEGACY_768["dimensions"], 768)  # the rollback and the pilot evals
+        self.assertEqual(emb.LEGACY_768["index"], "efs-passages")
+        self.assertNotIn("chunk_max_chars", emb.LEGACY_768)
 
 
 class Batching(unittest.TestCase):

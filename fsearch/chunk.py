@@ -1,9 +1,11 @@
-"""Merge consecutive passages into chunks (free-tier study; production still indexes single passages).
+"""Merge consecutive passages into chunks. The chunk is the unit of search, of the vector index and of a result card.
 
 A chunk holds consecutive passages of the same author, work and unit, in the order they appear in
 the file, and stops before it would exceed max_chars (passage texts joined by a blank line). A passage
 longer than max_chars is a chunk of its own. A chunk keeps the ids of its passages, in order.
 """
+import functools
+
 JOIN = "\n\n"
 
 
@@ -30,5 +32,37 @@ def build_chunks(passages, max_chars=2000):
             "author": first["author"], "author_short": first["author_short"], "work": first["work"],
             "unit": first["unit"], "unit_title": first.get("unit_title"),
             "text": JOIN.join(p["text"] for p in ps),
+            "texts": [p["text"] for p in ps],
+            "citations": [p.get("citation", "") for p in ps],
         })
     return out
+
+
+@functools.lru_cache(maxsize=4)
+def corpus_passages(passages_dir=None):
+    """Every passage under data/passages, files sorted by name. No manifest filter: the vectors cover all of
+    these files, so the chunk numbers below are only valid for exactly this list."""
+    import glob
+    import json
+    import os
+    from . import ROOT
+    passages_dir = passages_dir or os.path.join(ROOT, "data", "passages")
+    out = []
+    for path in sorted(glob.glob(os.path.join(passages_dir, "*.jsonl"))):
+        with open(path, encoding="utf-8") as fh:
+            out.extend(json.loads(line) for line in fh if line.strip())
+    return out
+
+
+@functools.lru_cache(maxsize=4)
+def corpus_chunks(passages_dir=None, max_chars=None):
+    """(Cached; callers must not modify the lists.) The one numbering of the corpus: (passages, chunks). Chunk number n is the 0-based position in the chunk
+    list; the Vectorize id is "c<n>"; one search result is one chunk. Every consumer (vector export, passage
+    shards, topic tags, the Worker module) must come through here. max_chars defaults to embedding.json."""
+    from .embedding import CONFIG
+    passages = corpus_passages(passages_dir)
+    return passages, build_chunks(passages, max_chars or CONFIG["chunk_max_chars"])
+
+
+def chunk_vector_id(n):
+    return "c%d" % n

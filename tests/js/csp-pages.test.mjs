@@ -69,3 +69,15 @@ test("site scripts do not set inline styles from strings or evaluate code", () =
     assert.ok(!/\beval\s*\(|new\s+Function\s*\(/.test(src), f + " evaluates code");
   }
 });
+
+test("the strict CSP is unchanged and the browser only fetches same-origin site data and the search API", () => {
+  const headers = fs.readFileSync(path.join(ROOT, "site", "_headers"), "utf8");
+  assert.match(headers, /Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'/);
+  assert.ok(!/unsafe-/.test(headers.split("\n").find((l) => l.includes("Content-Security-Policy")) || ""));
+  const src = fs.readFileSync(path.join(ROOT, "site", "search.js"), "utf8");
+  const targets = [...src.matchAll(/fetch(?:Fn)?\(\s*("[^"]*"|'[^']*')/g)].map((m) => m[1].slice(1, -1));
+  for (const t of targets) assert.ok(/^(data\/|\/api\/semantic)/.test(t), "unexpected fetch target " + t);
+  assert.ok(targets.some((t) => t.startsWith("data/site.json")));
+  assert.ok(!/passages\.json/.test(src), "search.js no longer loads passages.json");
+  assert.ok(!/<(script|style)\b|\.style\.|setAttribute\(\s*["']style/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")), "no inline script or style from search.js");
+});

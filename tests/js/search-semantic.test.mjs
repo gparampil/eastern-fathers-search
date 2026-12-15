@@ -4,9 +4,27 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { fetchSemantic } = require("../../site/search.js");
 
-test("fetchSemantic: returns ids on success", async () => {
-  const f = async (u) => { assert.match(u, /^\/api\/semantic\?q=how%20to%20pray$/); return new Response(JSON.stringify({ ids: ["a", "b"], scores: [1, 0.5] }), { status: 200 }); };
-  assert.deepEqual(await fetchSemantic("how to pray", f, 500), ["a", "b"]);
+test("fetchSemantic: returns the ids and the corpus version on success", async () => {
+  const f = async (u) => { assert.match(u, /^\/api\/semantic\?q=how%20to%20pray$/); return new Response(JSON.stringify({ ids: ["c1", "c2"], scores: [1, 0.5], v: "abc" }), { status: 200 }); };
+  assert.deepEqual(await fetchSemantic("how to pray", f, 500), { ids: ["c1", "c2"], v: "abc" });
+});
+
+test("fetchSemantic: sends the author and topic filters, encoded, only when chosen", async () => {
+  const urls = [];
+  const f = async (u) => { urls.push(u); return new Response(JSON.stringify({ ids: [], scores: [], v: "x" }), { status: 200 }); };
+  await fetchSemantic("fasting", f, 500, { author: "Isaac of Nineveh (Isaac the Syrian)", topic: "prayer" });
+  await fetchSemantic("fasting", f, 500, { author: "", topic: "" });
+  await fetchSemantic("fasting", f, 500);
+  assert.equal(urls[0], "/api/semantic?q=fasting&author=Isaac%20of%20Nineveh%20(Isaac%20the%20Syrian)&topic=prayer");
+  assert.equal(urls[1], "/api/semantic?q=fasting");
+  assert.equal(urls[2], "/api/semantic?q=fasting");
+});
+
+test("chunkNumber reads c<n> ids and rejects anything else or past the last chunk", () => {
+  assert.equal(chunkNumber("c0"), 0);
+  assert.equal(chunkNumber("c26380", 26381), 26380);
+  assert.equal(chunkNumber("c26381", 26381), -1);
+  for (const bad of ["26", "p:1", "c", "c-1", "c1.5", "C3", "c12345678", "", null, undefined]) { assert.equal(chunkNumber(bad), -1, String(bad)); }
 });
 
 test("fetchSemantic: falls back to null on 429, 503, 400, bad body, network error, throw", async () => {
@@ -31,7 +49,7 @@ test("fetchSemantic: gives up after the timeout and aborts the request", async (
 });
 
 // ---- the decisions the page makes ----
-const { queryProblem, resultState, countLine, pagerState, QUERY_LIMITS, ERROR_TEXT, PROBLEM_TEXT, makeSearchFlow } = require("../../site/search.js");
+const { queryProblem, resultState, countLine, pagerState, QUERY_LIMITS, ERROR_TEXT, PROBLEM_TEXT, makeSearchFlow, chunkNumber, makeShardLoader, authorOf, bestText, tokenizeWith } = require("../../site/search.js");
 const { isSensitive } = require("../../site/analytics.js");
 import fs from "node:fs";
 
@@ -141,7 +159,7 @@ const OK = { status: "ok", total: 4 };
 
 test("flow: typing sends no event and makes no call; only the last idle timer is armed", () => {
   const h = flowHarness();
-  ["inerrancy", "inerrancy of", "inerrancy of the bible"].forEach(h.type);
+  ["humility", "humility before", "humility before god"].forEach(h.type);
   assert.equal(h.events().length, 0);
   assert.equal(h.runs().length, 0);
   assert.equal(h.timers.filter((t) => t.live).length, 1);
@@ -150,13 +168,13 @@ test("flow: typing sends no event and makes no call; only the last idle timer is
 
 test("flow: one call after the input settles, the event follows the answer, not repeated for the same query", async () => {
   const h = flowHarness();
-  ["inerrancy", "inerrancy of the bible"].forEach(h.type);
+  ["humility", "humility before god"].forEach(h.type);
   h.fire();
   assert.equal(h.runs().length, 1);
   assert.equal(h.events().length, 0, "nothing is recorded before the answer arrives");
   await h.answer(OK);
-  assert.deepEqual(h.events(), [["event", "inerrancy of the bible", 4]]);
-  h.type("inerrancy of the bible"); h.fire(); await h.answer(OK);
+  assert.deepEqual(h.events(), [["event", "humility before god", 4]]);
+  h.type("humility before god"); h.fire(); await h.answer(OK);
   assert.equal(h.events().length, 1, "same query is not recorded twice");
   h.type("fasting"); h.fire(); await h.answer({ status: "empty", total: 0 });
   assert.deepEqual(h.events().slice(-1), [["event", "fasting", 0]], "a real zero-result search is recorded");
@@ -231,7 +249,7 @@ test("flow: clearing the box redraws at once without waiting for the idle timer;
   assert.equal(h.events().length, 0);
 });
 
-const { excerptWindow, citeParts, copyText, volumeCount, joinNames, homeTopics } = require("../../site/search.js");
+const { excerptWindow, citeParts, copyText, homeTopics } = require("../../site/search.js");
 
 test("excerptWindow: whole text when short, word-boundary cuts and flags when long", () => {
   assert.deepEqual(excerptWindow("short text", 6, 110, 230), { from: 0, to: 10, head: false, tail: false });
@@ -262,16 +280,81 @@ test("copyText: the stored citation with tidy whitespace", () => {
   assert.equal(copyText(undefined), "");
 });
 
-test("volumeCount and joinNames", () => {
-  assert.equal(volumeCount(["npnf1-09:a:1", "npnf1-09:b:2", "npnf2-08:c:1"]), 2);
-  assert.equal(volumeCount([]), 0);
-  assert.equal(joinNames(["A"]), "A");
-  assert.equal(joinNames(["A", "B"]), "A and B");
-  assert.equal(joinNames(["A", "B", "C"]), "A, B and C");
-});
-
 test("homeTopics: wanted ids first, then the biggest topics, skipping empty ones", () => {
   const topics = [{ id: "a", count: 5 }, { id: "b", count: 50 }, { id: "c", count: 0 }, { id: "d", count: 9 }, { id: "e", count: 9 }];
   assert.deepEqual(homeTopics(topics, ["d", "c", "zzz", "a"], 4).map((t) => t.id), ["d", "a", "b", "e"]);
   assert.deepEqual(homeTopics(topics, ["a"], 2).map((t) => t.id), ["a", "b"]);
+});
+
+test("citeParts: a range citation still splits into the work and the whole range", () => {
+  assert.deepEqual(citeParts("Chrysostom, Homilies on Eutropius, Homily 2, para 18 to para 22", "Homilies on Eutropius"),
+    { work: "Homilies on Eutropius", loc: "Homily 2, para 18 to para 22" });
+  assert.deepEqual(citeParts("A, W, Chapter 1, para 9 to A, W, Chapter 2, para 1", "W"), { work: "W", loc: "Chapter 1, para 9 to A, W, Chapter 2, para 1" });
+});
+
+test("authorOf: the author of chunk n from author_runs", () => {
+  const runs = [[0, 3], [10, 1], [25, 3]];
+  assert.deepEqual([0, 9, 10, 24, 25, 99].map((n) => authorOf(runs, n)), [3, 3, 1, 1, 3, 3]);
+});
+
+test("bestText: the passage with the most query words, else the first", () => {
+  tokenizeWith("x", ["the"]);
+  const texts = ["Of fasting and prayer in the morning.", "Almsgiving frees from sin; fasting without almsgiving is empty. Almsgiving again.", "Nothing here."];
+  assert.equal(bestText(texts, ["almsgiv", "fast"]), 1);   // two words beat one
+  assert.equal(bestText(texts, ["fast"]), 0);              // one occurrence each: the earlier text wins
+  assert.equal(bestText(texts, ["noth"]), 2);
+  assert.equal(bestText(texts, ["absent"]), 0);
+  assert.equal(bestText(texts, []), 0);
+});
+
+// ---- shard loading ----
+function shardFetch(opts = {}) {
+  const calls = [];
+  const f = async (u) => {
+    calls.push(u);
+    const k = Number(/p\/(\d+)\.json/.exec(u)[1]);
+    if (opts.fail && opts.fail(k, calls.length)) { return new Response("no", { status: 404 }); }
+    if (opts.delay) { await new Promise((r) => setTimeout(r, opts.delay)); }
+    const chunks = Array.from({ length: 16 }, (_, i) => ({ id: "p" + (k * 16 + i), author: 0, work: "W", citation: "C", text: ["t" + (k * 16 + i)] }));
+    return new Response(JSON.stringify({ v: opts.v || "V1", k, chunks }), { status: 200 });
+  };
+  return { f, calls };
+}
+
+test("shard loader: fetches only the shards the cards need, in parallel, each once", async () => {
+  const { f, calls } = shardFetch({ delay: 30 });
+  const ld = makeShardLoader(f, 16, "V1");
+  const t = Date.now();
+  await ld.ensure([0, 1, 17, 17, 40, 300]);  // shards 0, 1, 2, 18
+  assert.ok(Date.now() - t < 100, "parallel, not one after another");
+  assert.deepEqual(calls.map((u) => u.split("?")[0]).sort(), ["data/p/0.json", "data/p/1.json", "data/p/18.json", "data/p/2.json"]);
+  assert.match(calls[0], /\?v=V1$/);
+  assert.equal(ld.get(17).id, "p17");
+  assert.equal(ld.get(300).id, "p300");
+  await ld.ensure([2, 3, 18]);
+  assert.equal(calls.length, 4, "cached in memory");
+  assert.equal(ld.get(999), null, "a chunk whose shard is not loaded reads as null");
+});
+
+test("shard loader: a request while the same shard is in flight shares it", async () => {
+  const { f, calls } = shardFetch({ delay: 20 });
+  const ld = makeShardLoader(f, 16, "V1");
+  await Promise.all([ld.ensure([1]), ld.ensure([2]), ld.ensure([3])]);
+  assert.equal(calls.length, 1);
+});
+
+test("shard loader: a failed shard rejects, is not cached, and loads on the next try", async () => {
+  const { f, calls } = shardFetch({ fail: (k, n) => n === 1 });
+  const ld = makeShardLoader(f, 16, "V1");
+  await assert.rejects(ld.ensure([0]), /HTTP 404/);
+  await ld.ensure([0]);
+  assert.equal(calls.length, 2);
+  assert.equal(ld.get(0).id, "p0");
+});
+
+test("shard loader: a shard from another deploy is an 'updated' error, never a passage", async () => {
+  const { f } = shardFetch({ v: "V2" });
+  const ld = makeShardLoader(f, 16, "V1");
+  await assert.rejects(ld.ensure([0]), (e) => e.updated === true);
+  assert.equal(ld.get(0), null);
 });

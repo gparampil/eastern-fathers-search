@@ -4,9 +4,9 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 
 ## Decisions
 
-- 2026-12-12: the search box is meaning-only. It sends the query to `/api/semantic` and shows nothing else: no word matching, no fusion with a keyword list, no fallback. If the service fails the page says search is unavailable and offers Retry. The keyword and hybrid modes stay in the Python eval harness for measurement only. `site/data/index.json` (the word index) is still built for the evals and the topic-page build but is excluded from the deployed assets by `site/.assetsignore`; the browser reads `site/data/site.json` (60 KB) and `passages.json`.
+- 2026-12-12: the search box is meaning-only. It sends the query to `/api/semantic` and shows nothing else: no word matching, no fusion with a keyword list, no fallback. If the service fails the page says search is unavailable and offers Retry. The keyword and hybrid modes stay in the Python eval harness for measurement only. The word index (`index.json`) and `passages.json` are built only for the evals, for the three pilot volumes, into the git-ignored `build/eval` (updated 2026-12-15); the browser reads `site/data/site.json` (28 KB) and small chunk shards `site/data/p/<k>.json`.
 
-- 2026-12-12: topic pages, topic counts and the topic filter use the semantic tags only (`data/tags/semantic.jsonl`, top 40 per topic above the global 99th-percentile floor). `data/tags/keyword.jsonl` and the keyword and union modes stay in the evals. `index.json` keeps the union lists; `site.json` and the topic pages use `topic_semantic`. Topics with no semantic passages keep a page that says "No passages filed yet" and are left out of the home grid and the topic filter.
+- 2026-12-12: topic pages, topic counts and the topic filter use the semantic tags only. Since 2026-12-15 those are `data/tags/semantic-chunks.jsonl`: the 40 closest chunks per topic at 128 dims, no floor (the pilot's `data/tags/semantic.jsonl`, top 40 passages above the global 99th-percentile floor, now feeds only the evals). `data/tags/keyword.jsonl` and the keyword and union modes stay in the evals. Topics with no semantic passages keep a page that says "No passages filed yet" and are left out of the home grid and the topic filter.
 
 ## Done (2026-12-11 to 12)
 
@@ -16,9 +16,10 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 | Latency | Late meaning results merge in place; `Server-Timing` header. Worker time 0.4 to 0.9 s. |
 | 1. Analytics | Country, region and city from `request.cf` (migration 0002, applied remotely); a search is counted once it is finished. |
 | Free-tier study | `docs/free-tier-study.md`: 128 dims with chunks of up to 2,000 chars keeps most of the recall and fits the free limits. |
-| Full corpus staged | 37,997 passages from 28 volumes (`docs/corpus-status.md`); only the 3 pilot volumes are live. Excluded authors are listed in `data/excluded-authors.yaml`. |
+| Full corpus staged | 37,997 passages from 28 volumes (`docs/corpus-status.md`). Excluded authors are listed in `data/excluded-authors.yaml`. |
 | Full corpus embedded | 26,381 chunks at 128 dims, cached in `data-private/` (1,433 neurons). Tags in `data/tags/semantic-full-128.jsonl`. Switch-over plan in `docs/full-corpus-index-plan.md`. |
 | 3. Design mockups | `mockups/index.html`, waiting for the owner's approval. |
+| 5. Serve the corpus without `passages.json` (built 2026-12-15) | The chunk is the unit: 26,381 chunks, numbered once by `fsearch.chunk.corpus_chunks()`. Static shards `site/data/p/<k>.json` (16 chunks each, 1,649 files, none over 40 KB) loaded on demand; `site.json` 28 KB. All 28 volumes are live in the manifest. Topic tags: `data/tags/semantic-chunks.jsonl`. Worker: author filter (Vectorize metadata), topic ranking (`getByIds`), floor 0.80. Not deployed. |
 
 ## For the owner to review
 
@@ -38,10 +39,9 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 |---|---|---|
 | 2 | Sources page | Build it in the approved design. Data is in `data/manifest.json` and `data/excluded-authors.yaml`. |
 | 4 | Build the approved design | |
-| 5 | Serve passage text and metadata from the server (D1 or static shards) | Needed before the full corpus can go live: the browser now downloads all of `passages.json` (4.3 MB for 3 volumes), which would be about 54 MB for the full corpus. Decision 2026-12-12: the search box is meaning-only, so there is no server-side keyword search to build. |
-| 6 | Index switch-over | Follow `docs/full-corpus-index-plan.md`. Delete `efs-passages` first, because the 5M stored-dims limit is account-wide. Short chunk ids, because some ids are over 64 bytes. |
-| 7 | Make the full corpus live | Run the evals on it, and extend the gold set to the new volumes. |
-| 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, make the repo public, draft the LinkedIn post. |
+| 6 | Index switch-over | Done 2026-12-15: all 28 volumes are live on `efs-chunks-128` (behind Access). Record and rollback: `docs/full-corpus-index-plan.md`. |
+| 7 | Judge the full corpus | The volumes are live. Still to do: a reviewed gold set that covers all 28 volumes (`evals/gold.yaml` covers the 3 pilot volumes only; `evals/run.py` stays pinned to them). Earlier experiments: `docs/search-studies.md`. |
+| 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, draft the LinkedIn post. |
 
 Free limits to check before each package: Workers AI 10k neurons a day; Vectorize 5M stored and 30M queried dims a month; D1 5M rows read a day; Workers 100k requests a day.
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { route } from "../../src/worker.js";
+import { route } from "../../src/lib.js";
 
 const assetCalls = [];
 function makeEnv(extra = {}) {
@@ -111,7 +111,14 @@ test("geo: nulls when request.cf is absent or empty, values capped at 64 charact
 });
 
 // --- content-type, security headers, retention ---
-import worker, { cleanup, retentionCutoff, API_CSP } from "../../src/worker.js";
+import worker from "../../src/worker.js";
+import { cleanup, retentionCutoff, API_CSP } from "../../src/lib.js";
+import * as workerModule from "../../src/worker.js";
+
+test("src/worker.js exports only the default handler (the runtime rejects other named exports)", async () => {
+  assert.deepEqual(Object.keys(workerModule), ["default"]);
+  assert.equal(typeof worker.fetch, "function");
+});
 
 const postType = (path, ct, ip) => new Request("https://site.test" + path, { method: "POST", body: JSON.stringify({ kind: "search", q: "x", results: 1, text: "t", source: "box" }), headers: { ...(ct ? { "content-type": ct } : {}), "cf-connecting-ip": ip } });
 

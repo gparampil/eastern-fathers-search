@@ -1,16 +1,18 @@
-/* Browser search: by meaning only. A query goes to /api/semantic (Workers AI + Vectorize), which returns passage
-   ids ranked by similarity. This file looks those ids up in data/passages.json, applies the author and topic
-   filters, and draws the cards. There is no word-matching engine here: the fold/stem/stopword code below only
-   decides which query words to highlight inside an excerpt. Stopwords, authors and topics come from
-   data/site.json (written by fsearch/index.py). All page text is inserted with textContent / createTextNode,
-   never as HTML strings. */
+/* Browser search: by meaning only. The unit is the chunk: consecutive passages of one author, work and unit (up to
+   2,000 characters); one result is one card. A query goes to /api/semantic (Workers AI + Vectorize), which returns
+   chunk ids ("c123") ranked by similarity, already filtered by author and topic when those are chosen. This file
+   fetches only the small static shards (data/p/<k>.json, 16 chunks each) that hold the cards it is about to draw,
+   in parallel and cached in memory; the whole corpus is never loaded. There is no word-matching engine here: the
+   fold/stem/stopword code below only decides which query words to highlight inside an excerpt. Stopwords, authors,
+   topics, author_runs and the version v come from data/site.json (written by fsearch/index.py). All page text is
+   inserted with textContent / createTextNode, never as HTML strings. */
 (function () {
   "use strict";
   var PAGE_SIZE = 10, MAX_RESULTS = 30, EXCERPT_BEFORE = 110, EXCERPT_AFTER = 230;
   var SEMANTIC_TIMEOUT_MS = 6000;
   /* The server rejects queries outside these bounds (embedding.json, checked by a test). */
   var MIN_QUERY_CHARS = 2, MAX_QUERY_CHARS = 200;
-  var idx = null, store = null, stop = null;
+  var idx = null, stop = null, loader = null;
   var els = {};
 
   /* ---- highlighting helpers (cosmetic: mark query words that literally appear in a passage) ---- */
@@ -81,35 +83,70 @@
     return { shown: next, cap: cap, hasMore: next < cap, nextShown: Math.min(next + PAGE_SIZE, cap) };
   }
 
-  /* Ask /api/semantic. Resolves to an array of passage ids, or null on any failure (network, 4xx/5xx incl. 429, timeout, bad body). */
-  function fetchSemantic(q, fetchFn, timeoutMs) {
+  /* The URL of a search. author is the author's name and topic a topic id, or "" for none; the server filters by them. */
+  function semanticUrl(q, author, topic) {
+    return "/api/semantic?q=" + encodeURIComponent(q) + (author ? "&author=" + encodeURIComponent(author) : "") + (topic ? "&topic=" + encodeURIComponent(topic) : "");
+  }
+  /* "c123" -> 123; anything else (or a number past the last chunk when `chunks` is given) -> -1. */
+  function chunkNumber(id, chunks) {
+    var m = /^c(\d{1,7})$/.exec(String(id)), n = m ? Number(m[1]) : -1;
+    return n >= 0 && (chunks === undefined || n < chunks) ? n : -1;
+  }
+  /* Ask /api/semantic. Resolves to { ids: ["c12", ...], v: "<corpus version>" }, or null on any failure (network, 4xx/5xx
+     incl. 429, timeout, bad body). */
+  function fetchSemantic(q, fetchFn, timeoutMs, filters) {
+    filters = filters || {};
     return new Promise(function (resolve) {
       var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
       var timer = setTimeout(function () { if (ctl) { ctl.abort(); } resolve(null); }, timeoutMs);
       function finish(v) { clearTimeout(timer); resolve(v); }
       try {
-        fetchFn("/api/semantic?q=" + encodeURIComponent(q), ctl ? { signal: ctl.signal } : {})
+        fetchFn(semanticUrl(q, filters.author, filters.topic), ctl ? { signal: ctl.signal } : {})
           .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (b) { finish(b && Array.isArray(b.ids) ? b.ids : null); })
+          .then(function (b) { finish(b && Array.isArray(b.ids) ? { ids: b.ids, v: typeof b.v === "string" ? b.v : "" } : null); })
           .catch(function () { finish(null); });
       } catch (e) { finish(null); }
     });
   }
 
-  /* Passages allowed by the topic filter (passages filed by meaning) and the author filter, or null for none. */
-  function allowedSet(topic, authorIdx) {
-    var allowed = null, i;
-    if (topic) {
-      allowed = Object.create(null);
-      (Object.prototype.hasOwnProperty.call(idx.topic_passages, topic) ? idx.topic_passages[topic] : []).forEach(function (n) { allowed[n] = true; });
+  /* Author index of chunk n from author_runs ([[first chunk, author index], ...]): the last run starting at or before n. */
+  function authorOf(runs, n) {
+    var lo = 0, hi = runs.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (runs[mid][0] <= n) { lo = mid; } else { hi = mid - 1; } }
+    return runs[lo][1];
+  }
+
+  /* Loads the shards (data/p/<k>.json) that hold the chunks asked for: all the missing ones in parallel, each at most once
+     (a shard in flight or loaded is reused; a failed one is forgotten so Retry asks again). A shard whose version differs
+     from the page's was deployed after the page loaded: that is an "updated" error, never a wrong passage. */
+  function makeShardLoader(fetchFn, size, version) {
+    var pending = Object.create(null), loaded = Object.create(null);
+    function shard(k) {
+      if (loaded[k]) { return Promise.resolve(loaded[k]); }
+      if (pending[k]) { return pending[k]; }
+      var p = fetchFn("data/p/" + k + ".json?v=" + encodeURIComponent(version)).then(function (r) {
+        if (!r.ok) { throw new Error("shard " + k + ": HTTP " + r.status); }
+        return r.json();
+      }).then(function (sh) {
+        if (!sh || !Array.isArray(sh.chunks)) { throw new Error("shard " + k + ": bad body"); }
+        if (sh.v !== version) { var e = new Error("site updated"); e.updated = true; throw e; }
+        loaded[k] = sh.chunks;
+        delete pending[k];
+        return sh.chunks;
+      });
+      p.catch(function () { delete pending[k]; });
+      pending[k] = p;
+      return p;
     }
-    if (authorIdx !== null) {
-      var byAuthor = Object.create(null);
-      for (i = 0; i < store.author.length; i++) { if (store.author[i] === authorIdx) { byAuthor[i] = true; } }
-      if (allowed) { Object.keys(allowed).forEach(function (k) { if (!byAuthor[k]) { delete allowed[k]; } }); }
-      else { allowed = byAuthor; }
-    }
-    return allowed;
+    return {
+      /* Resolves when every chunk number in nums can be read with get(n). */
+      ensure: function (nums) {
+        var ks = [], seen = Object.create(null);
+        nums.forEach(function (n) { var k = Math.floor(n / size); if (!seen[k]) { seen[k] = 1; ks.push(k); } });
+        return Promise.all(ks.map(shard)).then(function () { return nums.length; });
+      },
+      get: function (n) { var sh = loaded[Math.floor(n / size)]; return sh ? sh[n % size] : null; }
+    };
   }
 
   function el(tag, cls, text) {
@@ -160,19 +197,6 @@
   /* Text placed on the clipboard by "Copy citation": the stored citation, whitespace tidied. */
   function copyText(citation) { return String(citation || "").replace(/\s+/g, " ").trim(); }
 
-  /* Number of distinct volumes in the passage store (the passage id starts with the volume code before ":"). */
-  function volumeCount(ids) {
-    var seen = Object.create(null), n = 0;
-    ids.forEach(function (id) { var v = String(id).split(":")[0]; if (!seen[v]) { seen[v] = 1; n++; } });
-    return n;
-  }
-
-  /* "A", "A and B", "A, B and C". */
-  function joinNames(list) {
-    if (list.length < 2) { return list.join(""); }
-    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
-  }
-
   /* Topics for the home grid: the wanted ids that exist and have passages, then the largest remaining topics, up to n. */
   function homeTopics(topics, wanted, n) {
     var byId = Object.create(null), out = [];
@@ -185,9 +209,22 @@
   }
   var HOME_TOPICS = ["prayer", "fasting", "almsgiving", "repentance", "forgiveness", "baptism", "eucharist", "priesthood", "humility", "death", "resurrection", "scripture"];
 
-  /* Excerpt paragraph around the first query word found in the passage (or the start), query words in <mark>. */
-  function snippet(n, terms) {
-    var text = store.text[n], termSet = Object.create(null), start = 0;
+  /* Index of the text (one passage of a chunk) that best matches the query words: most distinct words, then most
+     occurrences, then the earlier text; 0 when none match. Pure. */
+  function bestText(texts, terms) {
+    var best = 0, bestScore = [0, 0];
+    if (!terms.length) { return 0; }
+    texts.forEach(function (t, i) {
+      var toks = tokenize(t), distinct = 0, total = 0;
+      terms.forEach(function (w) { var c = toks.filter(function (x) { return x === w; }).length; if (c) { distinct++; total += c; } });
+      if (distinct > bestScore[0] || (distinct === bestScore[0] && total > bestScore[1])) { bestScore = [distinct, total]; best = i; }
+    });
+    return best;
+  }
+
+  /* Excerpt paragraph from the chunk's best-matching text, around the first query word found in it (or its start), query words in <mark>. */
+  function snippet(rec, terms) {
+    var text = rec.text[bestText(rec.text, terms)], termSet = Object.create(null), start = 0;
     terms.forEach(function (t) { termSet[t] = true; });
     if (terms.length) {
       var re = /[^\W_]+/g, m;
@@ -202,6 +239,14 @@
     p.appendChild(highlight(text.slice(w.from, w.to), termSet));
     if (w.tail) { p.appendChild(document.createTextNode(" …")); }
     return p;
+  }
+
+  /* The whole chunk: one paragraph per passage, query words in <mark>. */
+  function fullText(rec, terms) {
+    var ts = Object.create(null), box = el("div", "fulltext");
+    terms.forEach(function (t) { ts[t] = true; });
+    rec.text.forEach(function (t) { var p = document.createElement("p"); p.appendChild(highlight(t, ts)); box.appendChild(p); });
+    return box;
   }
 
   var EFS = (typeof window !== "undefined" && window.EFS) || null;
@@ -276,10 +321,10 @@
     box.appendChild(d);
   }
 
-  /* One passage card. `terms` are the query words to highlight. */
+  /* One card (one chunk, already loaded). `terms` are the query words to highlight. */
   function card(n, terms) {
-    var art = el("article", "card"), body = snippet(n, terms), expanded = false, parts = citeParts(store.citation[n], store.work[n]);
-    var cite = el("p", "cite"), nameB = el("b", null, idx.authors[store.author[n]]);
+    var rec = loader.get(n), art = el("article", "card"), body = snippet(rec, terms), expanded = false, parts = citeParts(rec.citation, rec.work);
+    var cite = el("p", "cite"), nameB = el("b", null, idx.authors[rec.author]);
     cite.appendChild(nameB);
     if (parts.work) { cite.appendChild(document.createTextNode(" ")); cite.appendChild(el("span", "sep", parts.work)); }
     if (parts.loc) { cite.appendChild(document.createTextNode(" ")); cite.appendChild(el("span", "sep", parts.loc)); }
@@ -298,13 +343,10 @@
       expanded = !expanded;
       var next;
       if (expanded) {
-        var ts = Object.create(null);
-        terms.forEach(function (t) { ts[t] = true; });
-        next = el("p", "fulltext");
-        next.appendChild(highlight(store.text[n], ts));
-        if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(store.id[n]); } }
+        next = fullText(rec, terms);
+        if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(rec.id); } }
       } else {
-        next = snippet(n, terms);
+        next = snippet(rec, terms);
       }
       art.replaceChild(next, body);
       body = next;
@@ -318,7 +360,7 @@
     cp.addEventListener("click", function () {
       function flash(t) { cp.textContent = t; clearTimeout(cpTimer); cpTimer = setTimeout(function () { cp.textContent = "Copy citation"; }, 1800); }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(copyText(store.citation[n])).then(function () { flash("Copied"); }, function () { flash("Could not copy"); });
+        navigator.clipboard.writeText(copyText(rec.citation)).then(function () { flash("Copied"); }, function () { flash("Could not copy"); });
       } else { flash("Could not copy"); }
     });
     actions.appendChild(cp);
@@ -334,16 +376,23 @@
     return box;
   }
 
-  /* Draw a list of passage numbers (already filtered) as cards: PAGE_SIZE first, then "Show more" up to MAX_RESULTS.
-     The button disappears when nothing more is left. terms: words to highlight. */
-  function drawCards(box, ids, state, terms, makeCard) {
+  var UPDATED_TEXT = "The site has been updated. Please reload.";
+
+  /* Draw a list of chunk numbers as cards: PAGE_SIZE first, then "Show more" up to MAX_RESULTS. The button disappears when
+     nothing more is left. terms: words to highlight. prepare(nums) -> Promise loads what the next cards need (the shards);
+     it is optional so the pager can be tested without a network. guard() says whether this result set is still the one on
+     the page: a batch that arrives after the page moved on is dropped, never drawn. firstRetry is what Retry does when the
+     first batch fails. A failed batch shows the error box with Retry (an "updated" failure shows the reload note instead).
+     Returns a Promise of "ok", "error", "updated" or "stale" for the first batch. */
+  function drawCards(box, ids, state, terms, makeCard, prepare, guard, firstRetry) {
     makeCard = makeCard || card;
-    var cards = el("div", "cards"), shown = 0, more = el("p", "show-more"), moreBtn = el("button", "btn quiet", ""), moreNote = el("span", "muted sans small");
+    var cards = el("div", "cards"), shown = 0, busy = false, host = null;
+    var more = el("p", "show-more"), moreBtn = el("button", "btn quiet", ""), moreNote = el("span", "muted sans small");
     moreBtn.type = "button";
     moreBtn.setAttribute("data-key", "showmore");
     more.appendChild(moreBtn); more.appendChild(moreNote);
-    function draw(upto) {
-      var st = pagerState(ids.length, upto);
+    function current() { return !guard || guard(); }
+    function paint(st) {
       ids.slice(shown, st.shown).forEach(function (n) { cards.appendChild(makeCard(n, terms)); });
       shown = st.shown;
       if (st.hasMore) {
@@ -352,8 +401,35 @@
         more.hidden = false;
       } else { more.hidden = true; }
     }
+    function clearHost() { if (host) { while (host.firstChild) { host.removeChild(host.firstChild); } } }
+    function fail(err, upto, retry) {
+      if (!host) { host = el("div"); box.appendChild(host); }
+      clearHost();
+      if (err && err.updated) { noteBox(host, UPDATED_TEXT); return "updated"; }
+      errorBox(host, retry || function () { clearHost(); draw(upto); });
+      return "error";
+    }
+    function draw(upto, retry) {
+      var st = pagerState(ids.length, upto);
+      if (!prepare) { paint(st); return Promise.resolve("ok"); }
+      if (busy) { return Promise.resolve("stale"); }
+      busy = true; moreBtn.disabled = true;
+      return prepare(ids.slice(shown, st.shown)).then(function () {
+        busy = false; moreBtn.disabled = false;
+        if (!current()) { return "stale"; }
+        clearHost();
+        paint(st);
+        return "ok";
+      }, function (err) {
+        busy = false; moreBtn.disabled = false;
+        if (!current()) { return "stale"; }
+        return fail(err, upto, retry);
+      });
+    }
     moreBtn.addEventListener("click", function () { draw(pagerState(ids.length, shown).nextShown); });
-    if (ids.length) { box.appendChild(cards); box.appendChild(more); draw(PAGE_SIZE); }
+    if (!ids.length) { return Promise.resolve("ok"); }
+    box.appendChild(cards); box.appendChild(more);
+    return draw(PAGE_SIZE, firstRetry); /* if the first batch fails, Retry runs the whole search again (it counts once it succeeds) */
   }
 
   function topicInfo(topic) { return topic ? idx.topics.filter(function (t) { return t.id === topic; })[0] || null : null; }
@@ -370,41 +446,52 @@
     return i === -1 ? null : i;
   }
 
-  /* No query: a topic alone lists the passages filed under it (tag order, not a search); nothing selected shows a prompt.
-     Returns the number listed, or -1 for the prompt. */
-  function renderBrowse(state) {
+  /* The shared tail of both views: draw `nums` as cards, loading the shards they need. Resolves to the first batch's status. */
+  function showCards(box, nums, state, terms, mine, retry) {
+    return drawCards(box, nums, state, terms, null, function (batch) { return loader.ensure(batch); }, function () { return mine === runSeq; }, retry);
+  }
+
+  /* No query: a topic alone lists the chunks filed under it (best first, not a search); the author filter uses author_runs.
+     Nothing selected shows a prompt. Resolves to { status: "browse" | "prompt" | "error" | "updated" | "stale", total }. */
+  function renderBrowse(state, mine, retry) {
     var box = clearResults(), info = topicInfo(state.topic);
     if (!info) {
       box.appendChild(el("p", "muted sans", "Type a question or a phrase, or pick a topic in Filters."));
-      return -1;
+      return Promise.resolve({ status: "prompt", total: 0 });
     }
-    var allowed = allowedSet(state.topic, authorIndex(state));
+    var a = authorIndex(state);
     var ids = (Object.prototype.hasOwnProperty.call(idx.topic_passages, state.topic) ? idx.topic_passages[state.topic] : [])
-      .filter(function (n) { return !allowed || allowed[n]; });
+      .filter(function (n) { return a === null || authorOf(idx.author_runs, n) === a; });
     els.count.textContent = ids.length ? countLine(ids.length, "", info.name) : "";
     topicNote(box, info);
-    if (ids.length) { drawCards(box, ids, state, []); }
-    else { box.appendChild(el("p", "muted sans", "No passages in this topic by that author. Try another author or topic.")); }
-    return ids.length;
+    if (!ids.length) {
+      box.appendChild(el("p", "muted sans", "No passages in this topic by that author. Try another author or topic."));
+      return Promise.resolve({ status: "browse", total: 0 });
+    }
+    return showCards(box, ids, state, [], mine, retry).then(function (st) { return { status: st === "ok" ? "browse" : st, total: ids.length }; });
   }
 
-  /* Draw the semantic answer: nums are passage numbers best first (live volumes only), null on failure.
-     Returns { status: "ok" | "empty" | "error", total }. */
-  function renderSemantic(state, nums, onRetry) {
+  /* Draw the semantic answer. res: { nums } (chunk numbers best first, already filtered by the server), { updated: true } when
+     the server's corpus version is not the page's, or null on failure. Resolves to { status: "ok" | "empty" | "error" |
+     "updated" | "stale", total }. */
+  function renderSemantic(state, res, mine, onRetry) {
     var box = clearResults();
-    if (resultState(nums) === "error") { errorBox(box, onRetry); return { status: "error", total: -1 }; }
-    var allowed = allowedSet(state.topic, authorIndex(state));
-    var ids = nums.filter(function (n) { return !allowed || allowed[n]; });
-    var info = topicInfo(state.topic);
+    if (resultState(res && !res.updated ? res.nums : null) === "error") {
+      if (res && res.updated) { noteBox(box, UPDATED_TEXT); return Promise.resolve({ status: "updated", total: -1 }); }
+      errorBox(box, onRetry);
+      return Promise.resolve({ status: "error", total: -1 });
+    }
+    var ids = res.nums, info = topicInfo(state.topic);
     if (info) { topicNote(box, info); }
     if (!ids.length) {
-      if (nums.length) { noteBox(box, "None of the passages related to this search are in the author or topic you chose. Clear a filter to see them."); }
+      if (info || authorIndex(state) !== null) { noteBox(box, "No passages related to this search are in the author or topic you chose. Clear a filter to see more."); }
       else { zeroResult(box, state.q); }
-      return { status: "empty", total: 0 };
+      return Promise.resolve({ status: "empty", total: 0 });
     }
     els.count.textContent = countLine(ids.length, state.q, info ? info.name : "");
-    drawCards(box, ids, state, unique(tokenize(state.q)));
-    return { status: "ok", total: ids.length };
+    return showCards(box, ids, state, unique(tokenize(state.q)), mine, onRetry).then(function (st) {
+      return { status: st === "ok" ? "ok" : st, total: st === "ok" ? ids.length : -1 };
+    });
   }
 
   function readState() {
@@ -430,23 +517,28 @@
     return { q: els.q.value.trim(), topic: els.topicSel, author: els.author.value };
   }
 
-  var semCache = Object.create(null), semPending = Object.create(null), runSeq = 0, idIndex = null;
-  /* Passage numbers for a query from /api/semantic, cached per query for the visit (successes only, so a failed
-     query is asked again on Retry or the next search). Null on any failure. A second call for the same query
-     while one is in flight (a filter click) reuses it. */
-  function semanticFor(q) {
-    if (semCache[q]) { return Promise.resolve(semCache[q]); }
-    if (semPending[q]) { return semPending[q]; }
-    semPending[q] = fetchSemantic(q, function (u, o) { return fetch(u, o); }, SEMANTIC_TIMEOUT_MS).then(function (ids) {
-      delete semPending[q];
-      if (!ids) { return null; }
-      if (!idIndex) { idIndex = Object.create(null); store.id.forEach(function (id, n) { idIndex[id] = n; }); }
-      var nums = [];  /* only passages that exist in the live volumes; the server's order (best first) is kept */
-      ids.forEach(function (id) { if (Object.prototype.hasOwnProperty.call(idIndex, id)) { nums.push(idIndex[id]); } });
-      semCache[q] = nums;
-      return nums;
+  var semCache = Object.create(null), semPending = Object.create(null), runSeq = 0;
+  /* The filters sent with a query: the author's name and the topic id, "" when not chosen or not known. */
+  function filtersOf(s) { return { author: authorIndex(s) === null ? "" : s.author, topic: topicInfo(s.topic) ? s.topic : "" }; }
+  function semKey(s) { var f = filtersOf(s); return s.q + "|" + f.author + "|" + f.topic; }
+  /* The answer for a query and its filters from /api/semantic, cached per query|author|topic for the visit (successes only,
+     so a failed search is asked again on Retry or the next search). Resolves to { nums } (chunk numbers, the server's order
+     kept), { updated: true } when the server's corpus version v is not the page's (a deploy happened while it was open), or
+     null on any failure. A second call for the same key while one is in flight reuses it. */
+  function semanticFor(s) {
+    var key = semKey(s);
+    if (semCache[key]) { return Promise.resolve(semCache[key]); }
+    if (semPending[key]) { return semPending[key]; }
+    semPending[key] = fetchSemantic(s.q, function (u, o) { return fetch(u, o); }, SEMANTIC_TIMEOUT_MS, filtersOf(s)).then(function (res) {
+      delete semPending[key];
+      if (!res) { return null; }
+      if (res.v !== idx.v) { return { updated: true }; }  /* not cached: a reload fixes it */
+      var nums = [];
+      res.ids.forEach(function (id) { var n = chunkNumber(id, idx.chunks); if (n !== -1) { nums.push(n); } });
+      semCache[key] = { nums: nums };
+      return semCache[key];
     });
-    return semPending[q];
+    return semPending[key];
   }
 
   function showPending(on) {
@@ -469,27 +561,28 @@
 
   var flow = null;
   /* Show the page for the current state. Resolves to { status, total }: "ok" or "empty" (a real answer, total is the
-     count after filters), "error" (the service failed: not a search result), "rejected" (the query was not sent),
-     "browse" or "prompt" (no query), or "stale" (a newer run took over; nothing was drawn). */
+     count), "error" (the service or a shard failed: not a search result), "updated" (the site was deployed while the page
+     was open), "rejected" (the query was not sent), "browse" or "prompt" (no query), or "stale" (a newer run took over;
+     nothing was drawn). Every await is followed by a check that this run is still the newest. */
   function run() {
     var s = current(), mine = ++runSeq, problem;
     showPending(false);
     drawTopics();
     setView(s);
-    if (!s.q) { return Promise.resolve({ status: renderBrowse(s) < 0 ? "prompt" : "browse", total: 0 }); }
+    function retry() { if (flow) { flow.retry(); } }
+    if (!s.q) { return renderBrowse(s, mine, retry); }
     problem = queryProblem(s.q, EFS && EFS.isSensitive);
     if (problem) {
       noteBox(clearResults(), PROBLEM_TEXT[problem]);
       return Promise.resolve({ status: "rejected", total: -1 });
     }
-    function retry() { if (flow) { flow.retry(); } }
-    if (semCache[s.q]) { return Promise.resolve(renderSemantic(s, semCache[s.q], retry)); }
+    if (semCache[semKey(s)]) { return renderSemantic(s, semCache[semKey(s)], mine, retry); }
     clearResults();
     showPending(true);
-    return semanticFor(s.q).then(function (nums) {
+    return semanticFor(s).then(function (res) {
       if (mine !== runSeq) { return { status: "stale", total: -1 }; }
       showPending(false);
-      return renderSemantic(s, nums, retry);
+      return renderSemantic(s, res, mine, retry);
     });
   }
 
@@ -593,10 +686,10 @@
     });
     var linked = idx.topics.filter(function (t) { return t.count; }).length;
     document.getElementById("all-topics").textContent = "All " + linked + " topics →";
-    var vols = volumeCount(store.id), note = document.getElementById("source-note");
+    var note = document.getElementById("source-note");
     while (note.firstChild) { note.removeChild(note.firstChild); }
-    note.appendChild(document.createTextNode("Searches " + vols + (vols === 1 ? " volume" : " volumes") + " of public-domain translations (" +
-      store.id.length.toLocaleString("en-US") + " passages; " + joinNames(idx.authors) + "). "));
+    note.appendChild(document.createTextNode("Searches " + idx.volumes + (idx.volumes === 1 ? " volume" : " volumes") + " of public-domain translations (" +
+      idx.count.toLocaleString("en-US") + " passages by " + idx.authors.length + " authors). "));
     var a2 = el("a", null, "See Sources");
     a2.href = "sources";
     note.appendChild(a2);
@@ -622,10 +715,10 @@
       recordable: function (q) { return !!(EFS && EFS.analyticsText(q, EFS.MAX_QUERY)); },
       track: function (q, total) { EFS.trackSearch(q, total); }
     });
-    Promise.all([fetch("data/site.json").then(function (r) { return r.json(); }),
-                 fetch("data/passages.json").then(function (r) { return r.json(); })])
-      .then(function (both) {
-        idx = both[0]; store = both[1];
+    fetch("data/site.json").then(function (r) { return r.json(); })
+      .then(function (site) {
+        idx = site;
+        loader = makeShardLoader(function (u) { return fetch(u); }, idx.shard, idx.v);
         stop = Object.create(null);
         idx.stopwords.forEach(function (w) { stop[w] = true; });
         document.getElementById("site-name").textContent = idx.name;
@@ -666,7 +759,7 @@
       })
       .catch(function () {
         document.body.setAttribute("data-view", "results");
-        els.results.textContent = "Could not load the passage data. Serve this folder over HTTP (python -m http.server -d site).";
+        els.results.textContent = "Could not load the site data. Serve this folder over HTTP (python -m http.server -d site).";
       });
   }
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
@@ -674,8 +767,9 @@
     module.exports = {
       makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
       queryProblem: queryProblem, resultState: resultState, countLine: countLine, pagerState: pagerState, drawCardsForTest: drawCards, cleanQuery: cleanQuery,
+      makeShardLoader: makeShardLoader, semanticUrl: semanticUrl, chunkNumber: chunkNumber, authorOf: authorOf, bestText: bestText,
       QUERY_LIMITS: { min: MIN_QUERY_CHARS, max: MAX_QUERY_CHARS }, PROBLEM_TEXT: PROBLEM_TEXT, ERROR_TEXT: ERROR_TEXT,
-      excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, volumeCount: volumeCount, joinNames: joinNames, homeTopics: homeTopics,
+      excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, homeTopics: homeTopics,
       tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); }
     };
   }

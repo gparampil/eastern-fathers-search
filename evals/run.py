@@ -1,8 +1,10 @@
 """Recall@10 for keyword search, the topic filter, semantic search and fusion, over evals/gold.yaml.
 
-Reads committed data: data/passages, data/tags and the built index in site/data. The semantic
-and hybrid modes also need the vectors in data-private/embeddings (git-ignored); when those are
-absent (CI, Cloudflare build) the two modes are skipped, not failed.
+Covers the three pilot volumes only (fsearch.index.PILOT), whatever the site serves: gold.yaml and baseline.json
+were written for them. It reads committed data (data/passages, data/tags) and the word index and passage store that
+`python -m fsearch.index --eval` builds into build/eval (git-ignored, outside site/); it builds them itself when absent.
+The semantic and hybrid modes also need the 768-dim passage vectors in data-private/embeddings (git-ignored); when
+those are absent (CI, Cloudflare build) the two modes are skipped, not failed.
   python evals/run.py            print the tables
   python evals/run.py --check    also fail if the four v1 macro averages drop below
                                  evals/baseline.json (minus a small tolerance)
@@ -26,6 +28,7 @@ sys.path.insert(0, ROOT)
 from fsearch import utf8_stdout  # noqa: E402
 from fsearch.miniyaml import parse_records  # noqa: E402
 from fsearch.search import Index  # noqa: E402
+from fsearch.embedding import LEGACY_768  # noqa: E402
 from fsearch.fuse import SEMANTIC_TOP, rrf  # noqa: E402
 
 K = 10
@@ -87,7 +90,7 @@ def evaluate(gold, ix):
 def load_semantic_rankings(gold, ix):
     """{gold id: [passage id, ...] top SEMANTIC_TOP by cosine}, or None if the vectors are absent."""
     from fsearch import semantic
-    path = semantic.store_path()
+    path = semantic.store_path(cfg=LEGACY_768)  # the pilot's 768-dim passage vectors
     if not os.path.exists(path):
         return None
     ids = ix.store["id"]
@@ -167,7 +170,7 @@ def main(argv=None):
     utf8_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--gold", default=os.path.join(HERE, "gold.yaml"))
-    ap.add_argument("--data", default=os.path.join(ROOT, "site", "data"))
+    ap.add_argument("--data", default=None, help="folder with index.json and passages.json (default: build/eval, the pilot volumes)")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--write-semantic", action="store_true", help="write evals/results-semantic.json")

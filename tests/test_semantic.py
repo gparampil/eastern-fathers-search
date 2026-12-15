@@ -82,19 +82,13 @@ class Union(unittest.TestCase):
         self.assertEqual(index["topic_passages"]["x"], [1, 3, 2, 5])  # keyword first, then semantic-only by cosine
         self.assertEqual(index["topics"][0]["count"], 4)
 
-    def test_topic_passages_for_the_site_are_best_first(self):
+    def test_eval_semantic_topic_list_is_best_first(self):
         sem = {"p0": [("x", 0.65)], "p1": [("x", 0.9)], "p2": [("x", 0.7)], "p3": [("x", 0.9)], "p4": [("x", 0.8)]}
         index, _ = fidx.build(PASSAGES, {"p5": [["x", 9]]}, TOPICS, sem)
-        site = fidx.site_meta(index)["topic_passages"]["x"]
-        self.assertEqual(site, [1, 3, 4, 2, 0])  # descending cosine, ties in book order
+        lst = index["topic_semantic"]["x"]
+        self.assertEqual(lst, [1, 3, 4, 2, 0])  # descending cosine, ties in book order
         score = {pos: s[0][1] for pid, s in sem.items() for pos in [int(pid[1:])]}
-        self.assertEqual([score[n] for n in site], sorted((score[n] for n in site), reverse=True))
-
-    def test_static_topic_page_ids_are_best_first(self):
-        from fsearch import build_pages
-        sem = {"p0": [("x", 0.65)], "p1": [("x", 0.9)], "p2": [("x", 0.7)]}
-        index, _ = fidx.build(PASSAGES, {}, TOPICS, sem)
-        self.assertEqual(build_pages.topic_ids(index, "x"), [1, 2, 0])  # each author column keeps this order
+        self.assertEqual([score[n] for n in lst], sorted((score[n] for n in lst), reverse=True))
 
     def test_without_semantic_tags_nothing_changes(self):
         tags = {"p1": [["x", 5]], "p3": [["x", 2]]}
@@ -118,6 +112,57 @@ class Union(unittest.TestCase):
             self.assertGreaterEqual(round(row["score"], 3), round(meta["floor"], 3))
             per_topic[row["topic"]] = per_topic.get(row["topic"], 0) + 1
         self.assertTrue(all(n <= meta["top_n"] for n in per_topic.values()))
+
+
+class ChunkTags(unittest.TestCase):
+    """data/tags/semantic-chunks.jsonl: checked from the committed files alone, no data-private."""
+
+    @classmethod
+    def setUpClass(cls):
+        from fsearch.chunk import corpus_chunks
+        from fsearch.tag import load_vocab
+        cls.chunks = corpus_chunks()[1]
+        cls.tids = [t["id"] for t in load_vocab()]
+        cls.rows = semantic.read_chunk_tags()
+
+    def test_the_committed_file_is_valid_for_the_committed_passages(self):
+        self.assertEqual(semantic.validate_chunk_tags(self.rows, self.chunks, self.tids), [])
+        self.assertEqual(len(self.rows), 40 * len(self.tids))
+
+    def test_load_returns_chunk_numbers_best_first(self):
+        by = semantic.load_chunk_tags(self.chunks, self.tids)
+        self.assertEqual(sorted(by), sorted(self.tids))
+        self.assertTrue(all(len(v) == 40 for v in by.values()))
+        first = [r for r in self.rows if r["topic"] == self.tids[0]]
+        self.assertEqual(by[self.tids[0]], [r["n"] for r in first])
+        self.assertEqual([r["score"] for r in first], sorted((r["score"] for r in first), reverse=True))
+
+    def test_a_row_whose_id_does_not_match_its_chunk_number_fails(self):
+        bad = [dict(r) for r in self.rows]
+        bad[3]["n"] = (bad[3]["n"] + 1) % len(self.chunks)
+        errors = semantic.validate_chunk_tags(bad, self.chunks, self.tids)
+        self.assertTrue(any("stale numbering" in e for e in errors), errors[:3])
+
+    def test_other_problems_are_caught(self):
+        rows = [dict(r) for r in self.rows]
+        self.assertTrue(semantic.validate_chunk_tags(rows[:-1], self.chunks, self.tids))                     # a topic is short
+        self.assertTrue(semantic.validate_chunk_tags(rows + [dict(rows[0])], self.chunks, self.tids))        # a topic has 41
+        out = [dict(r) for r in rows]; out[0]["n"] = len(self.chunks)
+        self.assertTrue(any("out of range" in e for e in semantic.validate_chunk_tags(out, self.chunks, self.tids)))
+        unk = [dict(r) for r in rows]; unk[0]["topic"] = "nope"
+        self.assertTrue(any("unknown topic" in e for e in semantic.validate_chunk_tags(unk, self.chunks, self.tids)))
+        extra = [dict(r) for r in rows]; extra[0]["x"] = 1
+        self.assertTrue(any("exactly" in e for e in semantic.validate_chunk_tags(extra, self.chunks, self.tids)))
+
+    def test_the_rule_is_top_40_with_no_floor_and_is_recorded(self):
+        meta = json.load(open(os.path.join(ROOT, "data", "tags", "semantic-chunks.meta.json"), encoding="utf-8"))
+        self.assertEqual((meta["top_n"], meta["floor"], meta["dimensions"], meta["chunks"]), (40, None, 128, 26381))
+        self.assertIn("no global floor", meta["rule"])
+
+    def test_selection_is_the_top_n_by_cosine_with_ties_by_chunk_number(self):
+        chunks = [{"passage_ids": ["p%d" % i]} for i in range(5)]
+        rows = semantic.chunk_tag_rows(["t"], [[1.0, 0.0]], [[1.0, 0.0], [0.0, 1.0], [1.0, 0.0], [0.6, 0.8], [-1.0, 0.0]], chunks, top_n=3)
+        self.assertEqual([(r["n"], r["id"], r["score"]) for r in rows], [(0, "p0", 1.0), (2, "p2", 1.0), (3, "p3", 0.6)])
 
 
 class EvalSkips(unittest.TestCase):

@@ -19,7 +19,7 @@ sys.path.insert(0, ROOT)
 from fsearch import utf8_stdout  # noqa: E402
 from fsearch import semantic  # noqa: E402
 from fsearch.chunk import build_chunks  # noqa: E402
-from fsearch.embedding import CONFIG, study_config  # noqa: E402
+from fsearch.embedding import LEGACY_768 as CONFIG, study_config  # noqa: E402
 from fsearch.embed import store_path  # noqa: E402
 from fsearch.fuse import SEMANTIC_TOP, rrf  # noqa: E402
 from fsearch.search import Index  # noqa: E402
@@ -87,7 +87,7 @@ def main():
     gold = evrun.load_gold(os.path.join(HERE, "gold.yaml"))
     topics = load_vocab()
     tids = [t["id"] for t in topics]
-    ix = Index(os.path.join(ROOT, "site", "data"))
+    ix = Index()  # the pilot volumes: build/eval
     C = cfgs()
     v768, v128, vch = (semantic.load_vectors("passage", set(pids), store_path(cfg=C["768"])),
                        semantic.load_vectors("passage", set(pids), store_path(cfg=C["128"])),

@@ -11,10 +11,6 @@ Anchors (line numbers are 1-based, in the cleaned-of-nothing raw file):
 Text before the first anchor is skipped.
 """
 
-# Volumes shown on the site. Everything else in PROFILES is split and tagged
-# but staged: the browser index cannot carry them (search moves server-side).
-LIVE = frozenset(["npnf1-09-chrysostom-priesthood", "npnf2-08-basil", "npnf2-13-ephrem-aphrahat"])
-
 EXCLUSION_REASON = "Latin West (owner decision 2026-12-11)"
 # Writers left out of the corpus, with a reason where it differs from the default.
 # split.py drops any passage whose author is listed here.
@@ -682,3 +678,10 @@ PROFILES["anf-09-origen-commentaries-and-recent-discoveries"] = {
     "anchors": [('work', 2602, 'The Text of the Diatessaron', 'tat'), ('skip', 8193, 'Subscriptions.', None), ('skip', 12139, 'Introductory Notice to 1st Clement.', None), ('work', 12238, 'Chapter I.', 'c1'), ('skip', 13510, 'Introductory Notice.', None), ('work', 13549, 'The Second Epistle', 'c2'), ('skip', 13926, 'The Apology', None), ('work', 14135, 'I.  I, O King in the providence', 'ar1'), ('work', 14472, 'The Apology of Aristides', 'ar2'), ('skip', 14989, 'The Apology of Aristides the Philosopher is finished.', None), ('work', 14995, 'The Passion of the Scillitan', 'scil'), ('skip', 15094, 'Origen', None), ('work', 15456, 'Book I.', 'john'), ('skip', 22685, 'Origen', None), ('work', 22794, 'Book X.', 'matt'), ('skip', 29200, 'Indexes', None)],
 }
 STATUS["anf-09-origen-commentaries-and-recent-discoveries"] = ("usable with issues", "Kept: Origen's Commentary on John and on Matthew (the books translated in this volume), the complete Greek text of First Clement and Second Clement (a fuller copy than the one in anf-01) and the Apology of Aristides in its two printed versions (labelled first and second; the volume prints the Syriac and Greek forms). Tatian's Diatessaron (Syriac harmony, with verse numbers left in the text) is kept. Left out as anonymous apocrypha, not writings by named Eastern fathers: the Gospel of Peter, the apocalypses of Peter, Paul, the Virgin and Sedrach, the Testament of Abraham, the Acts of Xanthippe and Polyxena, and the Narrative of Zosimus. The Passion of the Scillitan Martyrs is Latin and is split and dropped. Matthew starts at Book X; the volume's earlier Matthew material is an introduction.")
+
+
+# Volumes shown on the site: every volume with a profile, so every file in data/passages (all 28). The vectors, the
+# chunk numbers and the shards cover all of them, so there is no staging: a volume that is not live would
+# renumber every chunk after it. John of Damascus has no profile and no file (rights under review), so it is
+# not live. The manifest's live flags come from here (fsearch.rights.write_manifest).
+LIVE = frozenset(PROFILES)

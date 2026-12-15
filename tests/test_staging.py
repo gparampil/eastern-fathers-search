@@ -36,8 +36,11 @@ class PilotUnchanged(unittest.TestCase):
                 data = fh.read().replace(b"\r\n", b"\n")
             self.assertEqual(hashlib.sha256(data).hexdigest(), want, slug)
 
-    def test_live_set_is_the_three_pilots(self):
-        self.assertEqual(set(LIVE), set(PILOT_HASHES))
+    def test_every_volume_is_live_and_the_pilots_are_among_them(self):
+        files = {os.path.basename(p)[:-6] for p in glob.glob(os.path.join(PASSAGES, "*.jsonl"))}
+        self.assertEqual(set(LIVE), files)
+        self.assertEqual(len(LIVE), 28)
+        self.assertLessEqual(set(PILOT_HASHES), set(LIVE))
 
 
 class Exclusions(unittest.TestCase):

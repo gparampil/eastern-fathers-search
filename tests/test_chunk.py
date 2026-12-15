@@ -1,6 +1,6 @@
 import unittest
 
-from fsearch.chunk import build_chunks, JOIN
+from fsearch.chunk import build_chunks, chunk_vector_id, corpus_chunks, JOIN
 from fsearch.embedding import model_slug, study_config, CONFIG
 
 
@@ -38,10 +38,52 @@ class Chunk(unittest.TestCase):
         self.assertEqual([i for c in cs for i in c["passage_ids"]], [p["id"] for p in ps])
 
     def test_cache_names_keep_production_and_study_apart(self):
-        self.assertEqual(model_slug(CONFIG), "embeddinggemma-2-768")
+        self.assertEqual(model_slug(CONFIG), "embeddinggemma-2-128-chunk2000")
+        self.assertEqual(model_slug(study_config(768)), "embeddinggemma-2-768")
         self.assertEqual(model_slug(study_config(128)), "embeddinggemma-2-128")
         self.assertEqual(model_slug(study_config(128, 2000)), "embeddinggemma-2-128-chunk2000")
-        self.assertEqual(CONFIG["dimensions"], 768)  # the study never mutates the production config
+        self.assertEqual(CONFIG["dimensions"], 128)  # the study never mutates the production config
+
+
+class Numbering(unittest.TestCase):
+    """The chunk number is the position in corpus_chunks(); the exporter, the shards, the topic tags and the Worker all use it."""
+
+    def test_numbering_is_stable_and_complete(self):
+        passages, chunks = corpus_chunks()
+        again = corpus_chunks()[1]
+        self.assertEqual([c["id"] for c in chunks], [c["id"] for c in again])
+        self.assertEqual((len(passages), len(chunks)), (37997, 26381))
+        flat = [pid for c in chunks for pid in c["passage_ids"]]
+        self.assertEqual(flat, [p["id"] for p in passages])  # every passage in exactly one chunk, in file order
+        self.assertEqual(len({c["id"] for c in chunks}), len(chunks))
+
+    def test_files_are_read_in_name_order_without_a_manifest_filter(self):
+        import glob
+        import os
+        from fsearch import ROOT
+        names = sorted(os.path.basename(p)[:-6] for p in glob.glob(os.path.join(ROOT, "data", "passages", "*.jsonl")))
+        passages = corpus_chunks()[0]
+        order = []
+        for p in passages:
+            if not order or order[-1] != p["source"]:
+                order.append(p["source"])
+        self.assertEqual(order, names)
+
+    def test_vector_ids_are_short(self):
+        self.assertEqual([chunk_vector_id(n) for n in (0, 7, 26380)], ["c0", "c7", "c26380"])
+
+    def test_a_chunk_keeps_its_passage_texts_and_citations_in_order(self):
+        _, chunks = corpus_chunks()
+        multi = [c for c in chunks if len(c["passage_ids"]) > 1][0]
+        self.assertEqual(len(multi["texts"]), len(multi["passage_ids"]))
+        self.assertEqual(len(multi["citations"]), len(multi["passage_ids"]))
+        self.assertEqual(multi["text"], JOIN.join(multi["texts"]))
+
+    def test_first_passage_ids_fit_the_analytics_validator(self):
+        import re
+        _, chunks = corpus_chunks()
+        rx = re.compile(r"^[A-Za-z0-9._:\-]{1,120}$")  # PASSAGE_ID in functions/_lib/validate.js
+        self.assertEqual([c["passage_ids"][0] for c in chunks if not rx.match(c["passage_ids"][0])], [])
 
 
 if __name__ == "__main__":

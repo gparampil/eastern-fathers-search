@@ -1,7 +1,8 @@
 {
   "model": "@cf/google/embeddinggemma-2",
-  "dimensions": 768,
-  "index": "efs-passages",
+  "dimensions": 128,
+  "index": "efs-chunks-128",
+  "chunk_max_chars": 2000,
   "doc_template": "title: {title} | text: {text}",
   "query_template": "task: search result | query: {query}",
   "topic_query_text": "{name}: {definition}",

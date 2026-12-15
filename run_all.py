@@ -2,9 +2,9 @@
 
   python run_all.py build --source DIR   needs the source corpus (not in this repo):
                                          rights gate, split, keyword tags, index, topic pages
-  python run_all.py verify               needs only this repo: rebuild the index from the
-                                         committed passages, then run tests and evals
-                                         (this is what CI runs)
+  python run_all.py verify               needs only this repo: rebuild the site data (shards, topic pages) from the
+                                         committed passages and topic tags, then run tests and the pilot evals
+                                         (this is what CI runs; it needs nothing from data-private)
 """
 import argparse
 import os
@@ -23,7 +23,8 @@ def run(*args):
 
 
 def offline_site():
-    run("-m", "fsearch.index")
+    run("-m", "fsearch.index")              # site/data/site.json, site/data/p/*.json, functions/_lib/corpus.json
+    run("-m", "fsearch.index", "--eval")    # build/eval: the pilot volumes' word index for evals/run.py
     run("-m", "fsearch.build_pages")
 
 

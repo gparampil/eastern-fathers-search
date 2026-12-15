@@ -64,3 +64,21 @@ test("token bucket", () => {
   assert.ok(l.take("a", 1500));
   assert.ok(l.take("b", 0));
 });
+
+test("every passage id in data/passages (so every chunk's first passage id) passes the open-event validator", async () => {
+  const fs = await import("node:fs");
+  const dir = new URL("../../data/passages/", import.meta.url);
+  let n = 0, longest = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith(".jsonl")) continue;
+    for (const line of fs.readFileSync(new URL(f, dir), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const id = JSON.parse(line).id;
+      const r = validateEvent({ kind: "open", passage_id: id });
+      assert.equal(r.ok, true, id);
+      n++; longest = Math.max(longest, id.length);
+    }
+  }
+  assert.equal(n, 37997);
+  assert.ok(longest <= 120);
+});

@@ -22,7 +22,7 @@
 
   /* Optional page views through Cloudflare Web Analytics (cookieless). Off while the token is empty.
      Do not enable it without first (1) allowing https://static.cloudflareinsights.com in script-src and
-     https://cloudflareinsights.com in connect-src of the CSP (src/worker.js SITE_CSP and site/_headers) and
+     https://cloudflareinsights.com in connect-src of the CSP (src/lib.js SITE_CSP and site/_headers) and
      (2) updating the "About & privacy" page, which says no third-party analytics are enabled. */
   function loadBeacon() {
     if (!token || !/^[a-f0-9]{16,64}$/i.test(token) || typeof document === "undefined") { return; }

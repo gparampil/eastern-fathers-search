@@ -40,9 +40,16 @@ class Passages(unittest.TestCase):
             self.assertGreaterEqual(len(r["text"]), 60, r["id"])
             self.assertLessEqual(len(r["text"]), 2600, r["id"])
 
-    def test_live_volumes_are_the_pilots(self):
-        live = {r["source"] for r in rows() if r["source"] in LIVE}
-        self.assertEqual(live, {"npnf2-13-ephrem-aphrahat", "npnf1-09-chrysostom-priesthood", "npnf2-08-basil"})
+    def test_every_volume_with_a_file_is_live_and_john_of_damascus_is_not(self):
+        with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        files = {r["source"] for r in rows()}
+        self.assertEqual(len(files), 28)
+        live = {i["slug"] for i in m["included"] if i["live"]}
+        self.assertEqual(live, files)
+        self.assertEqual(live, set(LIVE))
+        john = [i for i in m["included"] if i["slug"] == "john-of-damascus-orthodox-faith"]
+        self.assertEqual([i["live"] for i in john], [False])
 
     def test_every_volume_on_disk_is_in_the_manifest(self):
         with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
