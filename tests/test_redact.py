@@ -96,6 +96,10 @@ class SiteFiles(unittest.TestCase):
             found = re.findall(r'<footer class="site-foot">.*?</footer>', src, flags=re.S)
             self.assertEqual(found, [footer_markup(prefix)], name)
 
+    def test_footer_links_to_the_public_source_repository(self):
+        from fsearch.build_pages import footer_markup
+        self.assertIn('href="https://github.com/gparampil/eastern-fathers-search"', footer_markup(""))
+
     def test_privacy_page_is_dated_and_makes_no_stale_claims(self):
         with open(os.path.join(ROOT, "site", "privacy.html"), encoding="utf-8") as fh:
             src = fh.read()

@@ -6,7 +6,7 @@ import os
 import sys
 from urllib.parse import quote
 
-from . import NAME, ROOT, SITE_URL, miniyaml, utf8_stdout
+from . import NAME, REPO_URL, ROOT, SITE_URL, miniyaml, utf8_stdout
 from .chunk import corpus_passages
 from .index import read_chunks, read_site
 
@@ -112,7 +112,8 @@ FOOTER_NOTE = ("Passages are from public-domain English translations (see Source
 def footer_markup(prefix):
     """The one footer, shared by every page. Hand-written pages copy it with their own prefix (a test keeps them equal)."""
     return ('<footer class="site-foot"><div class="in"><p>%s</p>\n<p><a href="%ssources">Sources</a> &middot; '
-            '<a href="%sprivacy">About &amp; privacy</a></p></div></footer>' % (FOOTER_NOTE, prefix, prefix))
+            '<a href="%sprivacy">About &amp; privacy</a> &middot; <a href="%s">Source code on GitHub</a></p></div></footer>'
+            % (FOOTER_NOTE, prefix, prefix, REPO_URL))
 
 
 def footer(prefix, scripts=""):

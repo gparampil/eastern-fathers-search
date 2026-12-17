@@ -183,7 +183,7 @@ node --test                        # JavaScript unit tests, no dependencies
 
 ## One-time Cloudflare setup (owner)
 
-Steps 1 to 3 are done; the repository is private until launch.
+Steps 1 to 3 are done; the repository is public.
 
 1. Create the empty GitHub repository `gparampil/eastern-fathers-search` and push this one to it.
 2. Create the database. In a terminal in this folder run `npx wrangler login`, then `npx wrangler d1 create efs`. Copy the `database_id` it prints into `wrangler.toml`, replacing the existing value. (Or dashboard, Storage & databases, D1, Create database, name `efs`, and copy its ID.) Commit and push the change, so the first deploy has the real id.
