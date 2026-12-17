@@ -41,7 +41,7 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 | 4 | Build the approved design | |
 | 6 | Index switch-over | Done 2026-12-15: all 28 volumes are live on `efs-chunks-128` (behind Access). Record and rollback: `docs/full-corpus-index-plan.md`. |
 | 7 | Judge the full corpus | The volumes are live. Still to do: a reviewed gold set that covers all 28 volumes (`evals/gold.yaml` covers the 3 pilot volumes only; `evals/run.py` stays pinned to them). Earlier experiments: `docs/search-studies.md`. |
-| 10 | Launch | Narrow Access to `/admin*`, which creates a new AUD tag. Clear the test rows, draft the LinkedIn post. |
+| 10 | Launch | Done 2026-12-18: Access narrowed to `/admin*` (AUD unchanged), test rows cleared (backup in `data-private/d1-backup/`), GitHub link in the footer and the site on the repo page. Still to do: the LinkedIn post. |
 
 Free limits to check before each package: Workers AI 10k neurons a day; Vectorize 5M stored and 30M queried dims a month; D1 5M rows read a day; Workers 100k requests a day.
 
