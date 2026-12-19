@@ -103,7 +103,7 @@
       try {
         fetchFn(semanticUrl(q, filters.author, filters.topic), ctl ? { signal: ctl.signal } : {})
           .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (b) { finish(b && Array.isArray(b.ids) ? { ids: b.ids, v: typeof b.v === "string" ? b.v : "" } : null); })
+          .then(function (b) { finish(b && Array.isArray(b.ids) ? { ids: b.ids, scores: Array.isArray(b.scores) ? b.scores : [], v: typeof b.v === "string" ? b.v : "" } : null); })
           .catch(function () { finish(null); });
       } catch (e) { finish(null); }
     });
@@ -365,8 +365,8 @@
     });
     actions.appendChild(cp);
     var firstId = rec.id;
-    if (state && state.q) { actions.appendChild(helpfulGroup(state.q, firstId)); }
-    var rep = reportControl(art, firstId, state);
+    if (state && state.q) { actions.appendChild(helpfulGroup(state.q, firstId, n)); }
+    var rep = reportControl(art, firstId, state, n);
     actions.appendChild(rep.button);
     art.appendChild(actions);
     art.appendChild(rep.form);
@@ -376,7 +376,8 @@
   /* "Helpful? Yes / No" for one passage in one search. One vote per (query, passage) per page view, remembered in memory
      only, so Show more and re-renders keep the voted state. Fire and forget: "Thanks" shows even if the send fails. */
   var votes = Object.create(null);
-  function helpfulGroup(q, passageId) {
+  var shownScores = Object.create(null);  /* chunk number -> match score of the search on screen */
+  function helpfulGroup(q, passageId, n) {
     var key = q + "\u0000" + passageId, g = el("span", "helpful"), note = el("span", "muted sans small");
     g.appendChild(el("span", "helpful-q", "Helpful?"));
     note.setAttribute("role", "status");
@@ -397,7 +398,7 @@
       b.addEventListener("click", function () {
         if (votes[key]) { return; }
         mark(p[0]);
-        if (EFS && EFS.sendFeedback) { EFS.sendFeedback(q, passageId, p[0]); }
+        if (EFS && EFS.sendFeedback) { EFS.sendFeedback(q, passageId, p[0], "c" + n, shownScores[n]); }
       });
       btns[p[0]] = b;
       g.appendChild(b);
@@ -410,7 +411,7 @@
   var REPORT_REASONS = [["garbled", "Text is garbled or cut off"], ["citation", "Citation is wrong"],
     ["off-topic", "Doesn’t fit this search or topic"], ["other", "Something else"]];
   /* "Report a problem": a button that toggles a small inline form in the card (one form per card). Returns { button, form }. */
-  function reportControl(art, passageId, state) {
+  function reportControl(art, passageId, state, n) {
     var btn = el("button", "linkbtn", "Report a problem"), form = el("form", "report-form");
     btn.type = "button";
     btn.setAttribute("data-key", "report");
@@ -450,7 +451,7 @@
       if (!EFS || !EFS.sendReport) { err.textContent = "Couldn’t send. Try again."; return; }
       send.disabled = true;
       var topic = state && topicInfo(state.topic) ? state.topic : "";
-      EFS.sendReport(passageId, chosen.value, ta.value, state ? state.q : "", topic).then(function (ok) {
+      EFS.sendReport(passageId, chosen.value, ta.value, state ? state.q : "", topic, "c" + n).then(function (ok) {
         send.disabled = false;
         if (ok) {
           var done = el("p", "request-status", "Thanks, sent.");
@@ -547,17 +548,44 @@
     return drawCards(box, nums, state, terms, null, function (batch) { return loader.ensure(batch); }, function () { return mine === runSeq; }, retry);
   }
 
+  /* The editorial rules from /api/rules ({hide, topic_hide, topic_pin}, chunk numbers), fetched once per page load. Any failure
+     leaves none, and the page never waits on it for more than the fetch itself. */
+  var RULES_URL = "/api/rules", siteRules = null;
+  function loadSiteRules() {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(resolve, 1500);  /* a slow answer never holds the page back; it applies from the next render on */
+      try {
+        fetch(RULES_URL).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (b) { siteRules = b && typeof b === "object" ? b : null; }, function () { siteRules = null; })
+          .then(function () { clearTimeout(timer); resolve(); });
+      } catch (e) { clearTimeout(timer); resolve(); }
+    });
+  }
+  /* The chunk numbers of a topic for browsing (no query): everywhere-hides and this topic's hides dropped, this topic's pins
+     first (those that pass the author filter and name a real chunk, 0 to chunks - 1), the rest in the stored order. keep(n) is the author filter or null. */
+  function browseIds(topicPassages, topic, keep, rules, chunks) {
+    var base = Object.prototype.hasOwnProperty.call(topicPassages, topic) ? topicPassages[topic] : [];
+    var r = rules || {}, hide = {}, pins = [];
+    (Array.isArray(r.hide) ? r.hide : []).forEach(function (n) { hide[n] = true; });
+    ((r.topic_hide && Array.isArray(r.topic_hide[topic])) ? r.topic_hide[topic] : []).forEach(function (n) { hide[n] = true; });
+    ((r.topic_pin && Array.isArray(r.topic_pin[topic])) ? r.topic_pin[topic] : []).forEach(function (n) {
+      if (typeof n === "number" && n % 1 === 0 && n >= 0 && (chunks === undefined || n < chunks) && !hide[n] && pins.indexOf(n) === -1 && (!keep || keep(n))) { pins.push(n); }
+    });
+    var rest = base.filter(function (n) { return !hide[n] && pins.indexOf(n) === -1 && (!keep || keep(n)); });
+    return pins.concat(rest);
+  }
+
   /* No query: a topic alone lists the chunks filed under it (best first, not a search); the author filter uses author_runs.
      Nothing selected shows a prompt. Resolves to { status: "browse" | "prompt" | "error" | "updated" | "stale", total }. */
   function renderBrowse(state, mine, retry) {
     var box = clearResults(), info = topicInfo(state.topic);
+    shownScores = Object.create(null);
     if (!info) {
       box.appendChild(el("p", "muted sans", "Type a question or a phrase, or pick a topic in Filters."));
       return Promise.resolve({ status: "prompt", total: 0 });
     }
     var a = authorIndex(state);
-    var ids = (Object.prototype.hasOwnProperty.call(idx.topic_passages, state.topic) ? idx.topic_passages[state.topic] : [])
-      .filter(function (n) { return a === null || authorOf(idx.author_runs, n) === a; });
+    var ids = browseIds(idx.topic_passages, state.topic, a === null ? null : function (n) { return authorOf(idx.author_runs, n) === a; }, siteRules, idx.chunks);
     els.count.textContent = ids.length ? countLine(ids.length, "", info.name) : "";
     topicNote(box, info);
     if (!ids.length) {
@@ -578,6 +606,7 @@
       return Promise.resolve({ status: "error", total: -1 });
     }
     var ids = res.nums, info = topicInfo(state.topic);
+    shownScores = res.scores || Object.create(null);
     if (info) { topicNote(box, info); }
     if (!ids.length) {
       if (info || authorIndex(state) !== null) { noteBox(box, "No passages related to this search are in the author or topic you chose. Clear a filter to see more."); }
@@ -629,9 +658,14 @@
       delete semPending[key];
       if (!res) { return null; }
       if (res.v !== idx.v) { return { updated: true }; }  /* not cached: a reload fixes it */
-      var nums = [];
-      res.ids.forEach(function (id) { var n = chunkNumber(id, idx.chunks); if (n !== -1) { nums.push(n); } });
-      semCache[key] = { nums: nums };
+      var nums = [], scores = Object.create(null);
+      res.ids.forEach(function (id, i) {
+        var n = chunkNumber(id, idx.chunks);
+        if (n === -1) { return; }
+        nums.push(n);
+        if (typeof res.scores[i] === "number") { scores[n] = res.scores[i]; }  /* the match score kept beside the chunk, sent with a vote */
+      });
+      semCache[key] = { nums: nums, scores: scores };
       return semCache[key];
     });
     return semPending[key];
@@ -850,7 +884,9 @@
           applyState(readState());
           flow.restore();
         });
-        flow.load();
+        var first = readState(), rulesP = loadSiteRules();
+        /* Only a topic opened without a query needs the rules for its first draw; everything else starts at once. */
+        if (!first.q && first.topic) { rulesP.then(function () { flow.load(); }); } else { flow.load(); }
       })
       .catch(function () {
         document.body.setAttribute("data-view", "results");
@@ -862,7 +898,7 @@
     module.exports = {
       makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
       queryProblem: queryProblem, resultState: resultState, countLine: countLine, pagerState: pagerState, drawCardsForTest: drawCards, cleanQuery: cleanQuery,
-      makeShardLoader: makeShardLoader, semanticUrl: semanticUrl, chunkNumber: chunkNumber, authorOf: authorOf, bestText: bestText,
+      makeShardLoader: makeShardLoader, browseIds: browseIds, semanticUrl: semanticUrl, chunkNumber: chunkNumber, authorOf: authorOf, bestText: bestText,
       QUERY_LIMITS: { min: MIN_QUERY_CHARS, max: MAX_QUERY_CHARS }, PROBLEM_TEXT: PROBLEM_TEXT, ERROR_TEXT: ERROR_TEXT,
       excerptWindow: excerptWindow, citeParts: citeParts, copyText: copyText, homeTopics: homeTopics,
       tokenizeWith: function (t, s) { stop = Object.create(null); s.forEach(function (w) { stop[w] = true; }); return tokenize(t); }

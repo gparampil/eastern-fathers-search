@@ -85,7 +85,7 @@ test("every passage id in data/passages (so every chunk's first passage id) pass
 
 test("feedback: normalised row, vote mapped to 1 / -1, no geography", () => {
   const v = validateFeedback({ q: "  Forgiving Enemies ", passage_id: "pg:abc.12-3", vote: "up" }, NOW);
-  assert.deepEqual(v, { ok: true, row: { ts: "2026-12-11T09:00Z", q: "forgiving enemies", passage_id: "pg:abc.12-3", vote: 1 } });
+  assert.deepEqual(v, { ok: true, row: { ts: "2026-12-11T09:00Z", q: "forgiving enemies", passage_id: "pg:abc.12-3", vote: 1, chunk: null, score: null } });
   assert.equal(validateFeedback({ q: "x y", passage_id: "a", vote: "down" }, NOW).row.vote, -1);
   assert.equal(validateFeedback({ q: "me@example.org", passage_id: "a", vote: "up" }, NOW).row.q, "[redacted]");
   assert.equal(validateFeedback({ q: "x".repeat(300), passage_id: "a", vote: "up" }, NOW).row.q.length, 80);
@@ -101,9 +101,9 @@ test("bad feedback is rejected: q required, bad passage_id, bad vote", () => {
 
 test("report: minimal and full rows", () => {
   assert.deepEqual(validateReport({ passage_id: "p1", reason: "garbled" }, NOW),
-    { ok: true, row: { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "garbled", note: null, q: null, topic: null, status: "new" } });
+    { ok: true, row: { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "garbled", note: null, q: null, topic: null, chunk: null, status: "new" } });
   const v = validateReport({ passage_id: "p1", reason: "off-topic", note: "  Not About Prayer ", q: " Fasting ", topic: "Prayer" }, NOW);
-  assert.deepEqual(v.row, { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "off-topic", note: "not about prayer", q: "fasting", topic: "prayer", status: "new" });
+  assert.deepEqual(v.row, { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "off-topic", note: "not about prayer", q: "fasting", topic: "prayer", chunk: null, status: "new" });
   for (const reason of ["garbled", "citation", "off-topic", "other"]) { assert.ok(validateReport({ passage_id: "p", reason }, NOW).ok, reason); }
 });
 

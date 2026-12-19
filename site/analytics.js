@@ -75,24 +75,28 @@
   }
 
   /* "Was this helpful?" vote: fire and forget (keepalive); a failure is silent. */
-  function sendFeedback(q, passageId, vote) {
+  function sendFeedback(q, passageId, vote, chunk, score) {
     var t = analyticsText(q, MAX_QUERY);
     if (!t || typeof fetch !== "function") { return false; }
+    var body = { q: t, passage_id: passageId, vote: vote };
+    if (typeof chunk === "string" && /^c\d{1,6}$/.test(chunk)) { body.chunk = chunk; }
+    if (typeof score === "number" && isFinite(score) && score >= 0 && score <= 1) { body.score = score; }
     try {
       fetch(FEEDBACK_URL, { method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
-        body: JSON.stringify({ q: t, passage_id: passageId, vote: vote }) }).catch(function () {});
+        body: JSON.stringify(body) }).catch(function () {});
       return true;
     } catch (e) { return false; }
   }
 
   /* Problem report. Query and note are redacted here first; the server redacts again. Resolves true only after a 2xx. */
-  function sendReport(passageId, reason, note, q, topic) {
+  function sendReport(passageId, reason, note, q, topic, chunk) {
     if (typeof fetch !== "function") { return Promise.resolve(false); }
     var body = { passage_id: passageId, reason: reason };
     var n = note ? analyticsText(note, MAX_NOTE) : "", t = q ? analyticsText(q, MAX_QUERY) : "";
     if (n) { body.note = n; }
     if (t) { body.q = t; }
     if (topic) { body.topic = topic; }
+    if (typeof chunk === "string" && /^c\d{1,6}$/.test(chunk)) { body.chunk = chunk; }
     return fetch(REPORT_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.status >= 200 && r.status < 300; }, function () { return false; });
   }

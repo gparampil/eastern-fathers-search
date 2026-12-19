@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { fetchSemantic } = require("../../site/search.js");
+const { fetchSemantic, browseIds } = require("../../site/search.js");
 
 test("fetchSemantic: returns the ids and the corpus version on success", async () => {
   const f = async (u) => { assert.match(u, /^\/api\/semantic\?q=how%20to%20pray$/); return new Response(JSON.stringify({ ids: ["c1", "c2"], scores: [1, 0.5], v: "abc" }), { status: 200 }); };
-  assert.deepEqual(await fetchSemantic("how to pray", f, 500), { ids: ["c1", "c2"], v: "abc" });
+  assert.deepEqual(await fetchSemantic("how to pray", f, 500), { ids: ["c1", "c2"], scores: [1, 0.5], v: "abc" });
 });
 
 test("fetchSemantic: sends the author and topic filters, encoded, only when chosen", async () => {
@@ -357,4 +357,18 @@ test("shard loader: a shard from another deploy is an 'updated' error, never a p
   const ld = makeShardLoader(f, 16, "V1");
   await assert.rejects(ld.ensure([0]), (e) => e.updated === true);
   assert.equal(ld.get(0), null);
+});
+
+test("browseIds: hides dropped, topic pins first (author filter applied), stored order otherwise; no rules changes nothing", () => {
+  const tp = { prayer: [1, 2, 3, 4, 5], fasting: [9] };
+  const rules = { hide: [1], topic_hide: { prayer: [2], fasting: [9] }, topic_pin: { prayer: [5, 3, 1, 3, 77], fasting: [9] }, v: "x" };
+  assert.deepEqual(browseIds(tp, "prayer", null, null), [1, 2, 3, 4, 5]);
+  assert.deepEqual(browseIds(tp, "prayer", null, {}), [1, 2, 3, 4, 5]);
+  assert.deepEqual(browseIds(tp, "prayer", null, rules), [5, 3, 77, 4], "a pin outside the topic list is added, a hidden pin is not");
+  assert.deepEqual(browseIds(tp, "prayer", (n) => n % 2 === 1, rules), [5, 3, 77], "the author filter applies to pins and the rest");
+  assert.deepEqual(browseIds(tp, "fasting", null, rules), []);
+  assert.deepEqual(browseIds(tp, "unknown", null, rules), []);
+  const bad = { hide: [], topic_hide: {}, topic_pin: { prayer: [500, -1, 2.5, "3", 4] } };
+  assert.deepEqual(browseIds(tp, "prayer", null, bad, 100), [4, 1, 2, 3, 5], "a pin that is not a real chunk (out of range, negative, fractional, not a number) is dropped");
+  assert.deepEqual(browseIds(tp, "prayer", null, { hide: "no", topic_hide: [], topic_pin: null }), [1, 2, 3, 4, 5], "a malformed answer is ignored");
 });

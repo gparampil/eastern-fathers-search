@@ -49,7 +49,7 @@ function makeEnv(log) {
 
 let ipn = 1;
 async function boot(url = "https://site.test/", opts = {}) {
-  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], tracked: [], feedback: [], reports: [] };
+  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], tracked: [], feedback: [], reports: [], extra: [], rulesCalls: 0 };
   const env = makeEnv(log);
   const dom = new JSDOM(HTML.replace(/<script[^>]*><\/script>/g, ""), { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -74,6 +74,7 @@ async function boot(url = "https://site.test/", opts = {}) {
       if (opts.shardVersion) { body.v = opts.shardVersion; }
       return new Response(JSON.stringify(body), { status: 200 });
     }
+    if (href.pathname === "/api/rules" && opts.rules) { log.rulesCalls++; return new Response(JSON.stringify(opts.rules), { status: 200 }); }
     if (href.pathname === "/data/site.json") { return new Response(JSON.stringify(SITE), { status: 200 }); }
     return new Response("not found", { status: 404 });
   };
@@ -81,8 +82,8 @@ async function boot(url = "https://site.test/", opts = {}) {
     isSensitive: () => false, analyticsText: (q) => q, MAX_QUERY: 200,
     trackSearch: (q, n) => log.tracked.push(["search", q, n]), trackFilter: (t, v) => log.tracked.push(["filter", t, v]),
     trackOpen: (id) => log.opens.push(id), sendRequest: async () => true, issueLink: () => "#",
-    sendFeedback: (q, id, vote) => { log.feedback.push([q, id, vote]); return true; },
-    sendReport: async (id, reason, note, q, topic) => { log.reports.push([id, reason, note, q, topic]); return opts.reportOk !== false; }
+    sendFeedback: (q, id, vote, chunk, score) => { log.feedback.push([q, id, vote]); log.extra.push({ kind: "vote", chunk, score }); return true; },
+    sendReport: async (id, reason, note, q, topic, chunk) => { log.reports.push([id, reason, note, q, topic]); log.extra.push({ kind: "report", chunk }); return opts.reportOk !== false; }
   };
   w.eval(SEARCH_JS);
   w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
@@ -407,5 +408,51 @@ test("report: Cancel closes the form; a failed send keeps it with an error; topi
   assert.equal(h.log.reports[0][1], "other");
   assert.equal(h.log.reports[0][3], "");
   assert.equal(h.log.reports[0][4], "prayer");
+  h.w.close();
+});
+
+const chunkOfCard = (card) => parseInt(card.querySelector("[data-key$=':more']").getAttribute("data-key"), 10);
+
+test("a vote and a report carry the chunk, and a vote the match score the search returned", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  const card = cardsOf(h)[3], n = SPREAD[3];
+  assert.equal(chunkOfCard(card), n);
+  click(h, btn(card, "Yes"));
+  assert.deepEqual(h.log.extra, [{ kind: "vote", chunk: "c" + n, score: Math.round(scoreOf(n) * 10000) / 10000 }]);
+  const rep = cardsOf(h)[4];
+  click(h, rep.querySelector("[data-key=report]"));
+  const form = rep.querySelector(".report-form");
+  form.querySelector("input[value=other]").checked = true;
+  form.dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true }));
+  await settle(h.w);
+  assert.deepEqual(h.log.extra[1], { kind: "report", chunk: "c" + SPREAD[4] });
+  h.w.close();
+});
+
+test("topic browse applies /api/rules: hides dropped, topic pins first, author filter respected; the page fetches rules once", { skip }, async () => {
+  const topic = "prayer", nums = SITE.topic_passages[topic];
+  const outside = [7, 8, 9].find((x) => !nums.includes(x));
+  const rules = { hide: [nums[0]], topic_hide: { [topic]: [nums[1]] }, topic_pin: { [topic]: [nums[5], nums[0], outside] }, v: SITE.v };
+  const h = await boot("https://site.test/?topic=" + topic, { rules });
+  const got = cardsOf(h).map(chunkOfCard);
+  assert.equal(h.log.rulesCalls, 1);
+  assert.equal(got[0], nums[5], "a topic pin comes first");
+  assert.equal(got[1], outside, "pins keep their order");
+  assert.ok(!got.includes(nums[0]) && !got.includes(nums[1]), "hidden chunks are not drawn");
+  assert.equal(got.length, 10);
+  assert.equal(h.$("#results").textContent.includes("Helpful?"), false);
+  h.w.close();
+  const author = corpus.authors[authorOf(corpus.author_runs, nums[5])];
+  const f = await boot("https://site.test/?topic=" + topic + "&author=" + encodeURIComponent(author), { rules });
+  const gotA = cardsOf(f).map(chunkOfCard);
+  assert.equal(gotA[0], nums[5]);
+  assert.ok(!gotA.includes(outside) || authorOf(corpus.author_runs, outside) === authorOf(corpus.author_runs, nums[5]));
+  f.w.close();
+});
+
+test("a failing /api/rules never blocks the page", { skip }, async () => {
+  const h = await boot("https://site.test/?topic=prayer");
+  assert.ok(cardsOf(h).length > 0);
   h.w.close();
 });

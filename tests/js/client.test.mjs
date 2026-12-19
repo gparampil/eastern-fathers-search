@@ -44,3 +44,18 @@ test("sendRequest resolves true only on 2xx", async () => {
   assert.equal(await load({ fetchImpl: () => Promise.resolve(new Response("x", { status: 500 })) }).m.sendRequest("gregory", "box"), false);
   assert.equal(await load({ fetchImpl: () => Promise.reject(new Error("offline")) }).m.sendRequest("gregory", "box"), false);
 });
+
+test("sendFeedback and sendReport carry the chunk and score only when valid", async () => {
+  const { m, calls } = load({});
+  m.sendFeedback("Humility", "p1", "up", "c42", 0.8346);
+  m.sendFeedback("humility", "p1", "down");
+  m.sendFeedback("humility", "p1", "down", "42; DROP", 7);
+  const bodies = calls.fetches.map((f) => JSON.parse(f[1].body));
+  assert.deepEqual(bodies[0], { q: "humility", passage_id: "p1", vote: "up", chunk: "c42", score: 0.8346 });
+  assert.deepEqual(bodies[1], { q: "humility", passage_id: "p1", vote: "down" });
+  assert.deepEqual(bodies[2], { q: "humility", passage_id: "p1", vote: "down" });
+  await m.sendReport("p1", "garbled", "", "humility", "", "c42");
+  await m.sendReport("p1", "garbled", "", "", "", "oops");
+  assert.deepEqual(JSON.parse(calls.fetches[3][1].body), { passage_id: "p1", reason: "garbled", q: "humility", chunk: "c42" });
+  assert.deepEqual(JSON.parse(calls.fetches[4][1].body), { passage_id: "p1", reason: "garbled" });
+});

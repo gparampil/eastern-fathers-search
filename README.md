@@ -151,18 +151,32 @@ Endpoints:
 |---|---|---|
 | `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 415 (content-type not `application/json`), 429 |
 | `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}`; 415 for a content-type other than `application/json` |
-| `/api/feedback` | POST JSON `{q, passage_id, vote: "up"\|"down"}` | a helpfulness vote; 204 (also for an oversize body), 400, 405, 415, 429 (30, refilling 1 per 2 s). No geography stored |
-| `/api/report` | POST JSON `{passage_id, reason, note?, q?, topic?}` | a problem report; 201 `{ok:true}`, 400, 405, 413, 415, 429 (5, refilling 1 per 12 s). No geography stored |
+| `/api/feedback` | POST JSON `{q, passage_id, vote: "up"\|"down", chunk?, score?}` | a helpfulness vote with the chunk (`c<n>`) and the match score it had (0 to 1); 400 for a bad chunk or score; 204 (also for an oversize body), 400, 405, 415, 429 (30, refilling 1 per 2 s). No geography stored |
+| `/api/report` | POST JSON `{passage_id, reason, note?, q?, topic?, chunk?}` | a problem report; 201 `{ok:true}`, 400, 405, 413, 415, 429 (5, refilling 1 per 12 s). No geography stored |
 | `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the passages nearest in meaning, `{ids, scores}`: the nearest 100, minus any scoring below `SEMANTIC_MIN_SCORE` (0.64 by default; an empty list is a normal 200 answer). The page shows the 10 best first and "Show more" up to 30, after its author and topic filters; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 5 s). Sends a `Server-Timing: ai;dur, vec;dur, total;dur` header (durations only). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
+| `/api/rules` | GET | the editorial rules the page applies to a topic browsed without a query: `{hide: [n], topic_hide: {topic: [n]}, topic_pin: {topic: [n]}, v}`, chunk numbers only (never a search wording, synonym or note); `Cache-Control: public, max-age=60`; 405, 429 (60, refilling 1 per second) |
 | `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request; 415 for a content-type other than `application/json` |
 | `/admin/api/feedback` | GET | helpfulness votes grouped by search and passage (200) and problem reports (200, newest first) |
 | `/admin/api/report-status` | POST `{id, status}` | triage a problem report (new, done, declined) |
+| `/admin/api/digest` | GET | suggestions computed on request: down-voted and up-voted passages (by distinct day), weak searches, new reports by reason, the cut-off check, frequent searches, and all rules |
+| `/admin/api/rules` | POST `{action: "create"\|"deactivate"\|"activate"\|"topic-request", ...}` | make, undo or restore an editorial rule (hide, pin, synonym), or queue a frequent search as a topic request; 409 for a duplicate of an active rule; same Access, same-origin and JSON checks as the other admin writes |
 
 Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is empty or missing the answer is 503 "admin not configured"; it never falls open.
 
 Retention and headers: `src/worker.js` has a `scheduled` handler (cron `17 3 * * *` in `wrangler.toml`) that deletes events and finished requests (`done`, `declined`) older than 365 days. Every Worker response carries a CSP, `X-Frame-Options`, HSTS, Permissions-Policy and COOP; `docs/headers-for-site.txt` holds the matching block for static files (`site/_headers`). The full review is in `docs/security-and-legal.md`.
+
+### Feedback loop
+
+Votes and reports now carry the chunk (`c<n>`), and a vote the match score it had, so the admin page can act on them. `/admin/` opens with a Suggestions section computed from the last 30 days (votes counted by distinct day, so ten clicks on one day are one):
+
+- Passages voted not helpful: "Hide for this search" or "Hide everywhere". Passages voted helpful: "Pin for this search".
+- Weak searches (no results, or fewer than 3): "Add synonym" saves a term and what to also search for. Searches repeated on three or more days: "Suggest as topic" adds a request (a new topic still needs an offline rebuild).
+- New problem reports: "Hide everywhere" beside done and declined. A form pins or hides one passage inside one topic.
+- A table of voted passages by match score near the 0.80 cut-off with one sentence on whether to raise it. No button changes the cut-off.
+
+Rules live in the `rules` table (`migrations/0004_rules.sql`): editorial, no visitor data, never deleted by retention, undone rules kept as inactive. `/api/semantic` reads them through a 60-second cache, so a change reaches search in about a minute; synonyms are added to the text that is embedded (still one Workers AI call), hides and pins are applied after the cut-off, and a pinned passage is rescored and stays first even below it. A search rule matches the normalised wording exactly (lower-case, spaces collapsed, 80 characters at most). A topic opened without a query is ranked in the browser, so the page also fetches `/api/rules` and applies topic hides and pins itself. A rule stores the corpus version it was made for and shows "made for an older build: check" after a rebuild changes chunk numbers.
 
 The ingest backlog is the Requests table and the zero-result searches in the dashboard.
 

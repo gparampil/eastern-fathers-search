@@ -76,7 +76,7 @@ test("the strict CSP is unchanged and the browser only fetches same-origin site 
   assert.ok(!/unsafe-/.test(headers.split("\n").find((l) => l.includes("Content-Security-Policy")) || ""));
   const src = fs.readFileSync(path.join(ROOT, "site", "search.js"), "utf8");
   const targets = [...src.matchAll(/fetch(?:Fn)?\(\s*("[^"]*"|'[^']*')/g)].map((m) => m[1].slice(1, -1));
-  for (const t of targets) assert.ok(/^(data\/|\/api\/semantic)/.test(t), "unexpected fetch target " + t);
+  for (const t of targets) assert.ok(/^(data\/|\/api\/semantic|\/api\/rules)/.test(t), "unexpected fetch target " + t);
   assert.ok(targets.some((t) => t.startsWith("data/site.json")));
   assert.ok(!/passages\.json/.test(src), "search.js no longer loads passages.json");
   assert.ok(!/<(script|style)\b|\.style\.|setAttribute\(\s*["']style/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")), "no inline script or style from search.js");

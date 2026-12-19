@@ -59,8 +59,8 @@ test("POST /api/feedback: 204 and a row without geography; cf is ignored", async
   assert.equal(res.status, 204);
   hasSecHeaders(res);
   assert.equal(env.inserts.length, 1);
-  assert.match(env.inserts[0].sql, /^INSERT INTO feedback \(ts, q, passage_id, vote\) VALUES/);
-  assert.deepEqual(env.inserts[0].args.slice(1), ["forgiving enemies", "p-1", -1]);
+  assert.match(env.inserts[0].sql, /^INSERT INTO feedback \(ts, q, passage_id, vote, chunk, score\) VALUES/);
+  assert.deepEqual(env.inserts[0].args.slice(1), ["forgiving enemies", "p-1", -1, null, null]);
   assert.ok(!/country|region|city/.test(env.inserts[0].sql));
   assert.ok(!env.inserts[0].args.some((a) => ["IN", "Kochi", "XX"].includes(a)));
 });
@@ -70,8 +70,8 @@ test("POST /api/report: 201 and a row with status new", async () => {
   const res = await call(post("/api/report", { passage_id: "p-1", reason: "citation", note: "mail me@example.org", q: "Fasting", topic: "prayer" }, "31.0.0.1"), env);
   assert.equal(res.status, 201);
   assert.deepEqual(await res.json(), { ok: true });
-  assert.match(env.inserts[0].sql, /^INSERT INTO reports \(ts, passage_id, reason, note, q, topic, status\) VALUES/);
-  assert.deepEqual(env.inserts[0].args.slice(1), ["p-1", "citation", "[redacted]", "fasting", "prayer", "new"]);
+  assert.match(env.inserts[0].sql, /^INSERT INTO reports \(ts, passage_id, reason, note, q, topic, chunk, status\) VALUES/);
+  assert.deepEqual(env.inserts[0].args.slice(1), ["p-1", "citation", "[redacted]", "fasting", "prayer", null, "new"]);
   assert.ok(!/country|region|city/.test(env.inserts[0].sql));
 });
 

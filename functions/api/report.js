@@ -1,4 +1,4 @@
-// POST /api/report {passage_id, reason, note?, q?, topic?}: a problem report on one passage. No identifier and no geography is stored.
+// POST /api/report {passage_id, reason, note?, q?, topic?, chunk?}: a problem report on one passage. No identifier and no geography is stored.
 import { validateReport, readJsonCapped, isJsonRequest } from "../_lib/validate.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
@@ -16,7 +16,7 @@ export async function onRequest({ request, env }) {
   if (!v.ok) { return json(400, { ok: false, error: v.error }); }
   if (!env.DB) { return json(503, { ok: false, error: "database not configured" }); }
   const r = v.row;
-  await env.DB.prepare("INSERT INTO reports (ts, passage_id, reason, note, q, topic, status) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(r.ts, r.passage_id, r.reason, r.note, r.q, r.topic, r.status).run();
+  await env.DB.prepare("INSERT INTO reports (ts, passage_id, reason, note, q, topic, chunk, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(r.ts, r.passage_id, r.reason, r.note, r.q, r.topic, r.chunk, r.status).run();
   return json(201, { ok: true });
 }

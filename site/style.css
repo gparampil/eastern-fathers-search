@@ -286,6 +286,11 @@ body[data-view="results"] [data-home] { display: none !important; }
 .state-box .request-status { display: block; margin-top: var(--s3); }
 .state-box .request { margin-top: var(--s5); }
 .in-table { font: var(--t-sm)/1.45 var(--sans); }
+.admin-grid .preview { max-width: 40ch; overflow-wrap: anywhere; font-size: var(--t-xs); }
+.admin-grid td .btn { min-height: 32px; padding: 0 var(--s2); margin: 0 var(--s1) var(--s1) 0; font-size: var(--t-xs); }
+.admin-grid input[type="text"] { min-height: 36px; font: var(--t-sm)/1 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: 4px; padding: 0 var(--s2); margin: 0 var(--s1) var(--s1) 0; }
+.admin-grid form[hidden] { display: none; }
+#suggest-root { margin: var(--s4) 0 var(--s6); }
 .admin-grid .status-note { font-size: var(--t-xs); color: var(--muted); margin-left: var(--s2); }
 .theme-btn svg { width: 22px; height: 22px; }
 

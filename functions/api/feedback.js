@@ -1,4 +1,4 @@
-// POST /api/feedback {q, passage_id, vote: "up"|"down"}: a "was this helpful?" vote. No identifier and no geography is stored.
+// POST /api/feedback {q, passage_id, vote: "up"|"down", chunk?, score?}: a "was this helpful?" vote. No identifier and no geography is stored.
 import { validateFeedback, readJsonCapped, isJsonRequest } from "../_lib/validate.js";
 import { makeLimiter, visitorKey } from "../_lib/ratelimit.js";
 
@@ -16,6 +16,6 @@ export async function onRequest({ request, env }) {
   if (!v.ok) { return json(400, { ok: false, error: v.error }); }
   if (!env.DB) { return json(503, { ok: false, error: "database not configured" }); }
   const r = v.row;
-  await env.DB.prepare("INSERT INTO feedback (ts, q, passage_id, vote) VALUES (?, ?, ?, ?)").bind(r.ts, r.q, r.passage_id, r.vote).run();
+  await env.DB.prepare("INSERT INTO feedback (ts, q, passage_id, vote, chunk, score) VALUES (?, ?, ?, ?, ?, ?)").bind(r.ts, r.q, r.passage_id, r.vote, r.chunk, r.score).run();
   return new Response(null, { status: 204 });
 }

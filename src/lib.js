@@ -9,16 +9,20 @@ import { onRequest as requestHandler } from "../functions/api/request.js";
 import { onRequest as feedbackHandler } from "../functions/api/feedback.js";
 import { onRequest as reportHandler } from "../functions/api/report.js";
 import { onRequest as semanticHandler } from "../functions/api/semantic.js";
+import { onRequest as rulesHandler } from "../functions/api/rules.js";
 import { onRequest as adminMiddleware } from "../functions/admin/_middleware.js";
 import { onRequest as statsHandler } from "../functions/admin/api/stats.js";
 import { onRequest as requestStatusHandler } from "../functions/admin/api/request-status.js";
 import { onRequest as feedbackAdminHandler } from "../functions/admin/api/feedback.js";
 import { onRequest as reportStatusHandler } from "../functions/admin/api/report-status.js";
+import { onRequest as digestHandler } from "../functions/admin/api/digest.js";
+import { onRequest as adminRulesHandler } from "../functions/admin/api/rules.js";
 
 const API = { "/api/event": eventHandler, "/api/request": requestHandler, "/api/semantic": semanticHandler,
-  "/api/feedback": feedbackHandler, "/api/report": reportHandler };
+  "/api/feedback": feedbackHandler, "/api/report": reportHandler, "/api/rules": rulesHandler };
 const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status": requestStatusHandler,
-  "/admin/api/feedback": feedbackAdminHandler, "/admin/api/report-status": reportStatusHandler };
+  "/admin/api/feedback": feedbackAdminHandler, "/admin/api/report-status": reportStatusHandler,
+  "/admin/api/digest": digestHandler, "/admin/api/rules": adminRulesHandler };
 
 // Mirror of site/_headers (see docs/headers-for-site.txt): "/*" block for every response, "/admin/*" block for the admin area.
 // Responses the Worker builds itself (JSON, plain text) get a CSP that allows nothing; admin HTML and scripts served
@@ -77,7 +81,7 @@ export async function route(request, env, ctx) {
   return env.ASSETS.fetch(request);
 }
 
-// Retention: events, helpfulness votes, and finished requests and problem reports (done, declined) are deleted after 12 months.
+// Retention (the rules table is editorial, holds no visitor data and is never touched here): events, helpfulness votes, and finished requests and problem reports (done, declined) are deleted after 12 months.
 export const RETENTION_DAYS = 365;
 
 /** Cutoff in the stored ts format (YYYY-MM-DDTHH:00Z), so a plain string comparison works. */
