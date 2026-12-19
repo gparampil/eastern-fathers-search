@@ -59,3 +59,16 @@ test("sendFeedback and sendReport carry the chunk and score only when valid", as
   assert.deepEqual(JSON.parse(calls.fetches[3][1].body), { passage_id: "p1", reason: "garbled", q: "humility", chunk: "c42" });
   assert.deepEqual(JSON.parse(calls.fetches[4][1].body), { passage_id: "p1", reason: "garbled" });
 });
+
+test("trackOpen sends the topic only when one is given; trackFilter keeps the page path", () => {
+  const { m, calls } = load({ beacon: false });
+  m.trackOpen("a:b");
+  m.trackOpen("a:b", "prayer");
+  m.trackOpen("a:b", "");
+  m.trackFilter("topic", "prayer");
+  const bodies = calls.fetches.map((f) => JSON.parse(f[1].body));
+  assert.deepEqual(bodies[0], { kind: "open", passage_id: "a:b", page: "/" });
+  assert.deepEqual(bodies[1], { kind: "open", passage_id: "a:b", page: "/", filter_type: "topic", filter_value: "prayer" });
+  assert.deepEqual(bodies[2], { kind: "open", passage_id: "a:b", page: "/" });
+  assert.deepEqual(bodies[3], { kind: "filter", filter_type: "topic", filter_value: "prayer", page: "/" });
+});

@@ -103,7 +103,7 @@ class SiteFiles(unittest.TestCase):
     def test_privacy_page_is_dated_and_makes_no_stale_claims(self):
         with open(os.path.join(ROOT, "site", "privacy.html"), encoding="utf-8") as fh:
             src = fh.read()
-        self.assertIn("Last updated 19 December 2026", src)
+        self.assertIn("Last updated 20 December 2026", src)
         self.assertNotIn("to the minute", src)
 
 

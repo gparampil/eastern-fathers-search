@@ -344,7 +344,7 @@
       var next;
       if (expanded) {
         next = fullText(rec, terms);
-        if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(rec.id); } }
+        if (!opened[n]) { opened[n] = true; if (EFS) { EFS.trackOpen(rec.id, state && topicInfo(state.topic) ? state.topic : undefined); } }
       } else {
         next = snippet(rec, terms);
       }
@@ -885,6 +885,8 @@
           flow.restore();
         });
         var first = readState(), rulesP = loadSiteRules();
+        /* A topic that arrives in the address (a shared link) counts once as a topic choice; a click is counted in drawTopics. */
+        if (first.topic && topicInfo(first.topic) && EFS) { EFS.trackFilter("topic", first.topic); }
         /* Only a topic opened without a query needs the rules for its first draw; everything else starts at once. */
         if (!first.q && first.topic) { rulesP.then(function () { flow.load(); }); } else { flow.load(); }
       })

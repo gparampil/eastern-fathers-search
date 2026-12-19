@@ -152,7 +152,17 @@
     return daily.reduce(function (a, d) { return d.day >= since ? a + d.n : a; }, 0);
   }
 
-  function render(d) {
+  /* Topic id to name from the site data the public page uses; the id itself when the data did not load or the topic is gone. */
+  function topicRows(rows, site) {
+    var names = Object.create(null);
+    ((site && site.topics) || []).forEach(function (t) { if (t && t.id) { names[t.id] = t.name || t.id; } });
+    return rows.map(function (r) {
+      return { topic: Object.prototype.hasOwnProperty.call(names, r.topic) ? names[r.topic] : r.topic,
+        chosen: r.chosen || 0, page_visits: r.page_visits || 0, opened: r.opened || 0 };
+    });
+  }
+
+  function render(d, site) {
     root.textContent = "";
     var tot = d.totals || {}, daily = d.daily_searches || [];
     var gen = new Date(d.generated), since7 = new Date(gen.getTime() - 6 * 86400000).toISOString().slice(0, 10);
@@ -160,6 +170,8 @@
     var tiles = el("div", null, "tiles");
     tiles.appendChild(tile(sumSince(daily, since7), "Searches, last 7 days"));
     tiles.appendChild(tile(sumSince(daily, "0000-00-00"), "Searches, last 30 days"));
+    tiles.appendChild(tile(tot.topic_views_30d || 0, "Topic views, last 30 days"));
+    tiles.appendChild(tile(tot.opens_30d || 0, "Passages opened, last 30 days"));
     tiles.appendChild(tile(tot.new_requests || 0, "Requests, new", true));
     tiles.appendChild(tile(tot.requests || 0, "Requests, all"));
     tiles.appendChild(tile(tot.events || 0, "Events recorded, all time"));
@@ -170,13 +182,17 @@
     var qa = q.concat([{ key: "avg_results", label: "Avg results", num: true }]);
     g.appendChild(table("Top searches, 7 days", qa, d.top_searches.d7));
     g.appendChild(table("Top searches, 30 days", qa, d.top_searches.d30));
+    g.appendChild(table("Topic activity, 30 days", [{ key: "topic", label: "Topic" }, { key: "chosen", label: "Chosen on search page", num: true },
+      { key: "page_visits", label: "Topic page visits", num: true }, { key: "opened", label: "Passages opened", num: true }],
+      topicRows(d.topic_activity || [], site), "No topic activity yet."));
     g.appendChild(table("Zero-result searches, 7 days", q, d.top_zero_searches.d7));
     g.appendChild(table("Zero-result searches, 30 days", q, d.top_zero_searches.d30));
     g.appendChild(table("Passages opened, 30 days", [{ key: "passage_id", label: "Passage" }, { key: "n", label: "Opens", num: true }], d.top_opened));
     g.appendChild(table("Filter use, 30 days", [{ key: "filter_type", label: "Filter" }, { key: "filter_value", label: "Value" }, { key: "n", label: "Times", num: true }], d.filter_use));
-    g.appendChild(table("Searches per day, 30 days", [{ key: "day", label: "Day" }, { key: "n", label: "Searches", num: true }], daily));
-    g.appendChild(table("Searches by country, 30 days", [{ key: "country", label: "Country" }, { key: "n", label: "Searches", num: true }], d.searches_by_country || []));
-    g.appendChild(table("Searches by region and city, 30 days", [{ key: "country", label: "Country" }, { key: "region", label: "Region" }, { key: "city", label: "City" }, { key: "n", label: "Searches", num: true }], d.searches_by_place || [], "", true));
+    g.appendChild(table("Activity per day, 30 days", [{ key: "day", label: "Day" }, { key: "searches", label: "Searches", num: true },
+      { key: "topic_views", label: "Topic views", num: true }, { key: "opens", label: "Opens", num: true }], d.daily_activity || []));
+    g.appendChild(table("Activity by country", [{ key: "country", label: "Country" }, { key: "n", label: "Events", num: true }], d.activity_by_country || []));
+    g.appendChild(table("Activity by region and city", [{ key: "country", label: "Country" }, { key: "region", label: "Region" }, { key: "city", label: "City" }, { key: "n", label: "Events", num: true }], d.activity_by_place || [], "", true));
     root.appendChild(g);
   }
 
@@ -402,7 +418,9 @@
       return r.json();
     })
     .then(function (d) {
-      render(d);
+      return siteData().catch(function () { return null; }).then(function (site) { render(d, site); });
+    })
+    .then(function () {
       return fetch("api/feedback", { headers: { accept: "application/json" } }).then(function (r) {
         if (!r.ok) { throw new Error("Could not load votes and reports (" + r.status + ")."); }
         return r.json();

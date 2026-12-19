@@ -49,7 +49,7 @@ function makeEnv(log) {
 
 let ipn = 1;
 async function boot(url = "https://site.test/", opts = {}) {
-  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], tracked: [], feedback: [], reports: [], extra: [], rulesCalls: 0 };
+  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], openTopics: [], tracked: [], feedback: [], reports: [], extra: [], rulesCalls: 0 };
   const env = makeEnv(log);
   const dom = new JSDOM(HTML.replace(/<script[^>]*><\/script>/g, ""), { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -81,7 +81,7 @@ async function boot(url = "https://site.test/", opts = {}) {
   w.EFS = {
     isSensitive: () => false, analyticsText: (q) => q, MAX_QUERY: 200,
     trackSearch: (q, n) => log.tracked.push(["search", q, n]), trackFilter: (t, v) => log.tracked.push(["filter", t, v]),
-    trackOpen: (id) => log.opens.push(id), sendRequest: async () => true, issueLink: () => "#",
+    trackOpen: (id, topic) => { log.opens.push(id); log.openTopics.push(topic); }, sendRequest: async () => true, issueLink: () => "#",
     sendFeedback: (q, id, vote, chunk, score) => { log.feedback.push([q, id, vote]); log.extra.push({ kind: "vote", chunk, score }); return true; },
     sendReport: async (id, reason, note, q, topic, chunk) => { log.reports.push([id, reason, note, q, topic]); log.extra.push({ kind: "report", chunk }); return opts.reportOk !== false; }
   };
@@ -455,4 +455,31 @@ test("a failing /api/rules never blocks the page", { skip }, async () => {
   const h = await boot("https://site.test/?topic=prayer");
   assert.ok(cardsOf(h).length > 0);
   h.w.close();
+});
+
+test("a topic in the address counts once as a topic choice; a click on a topic button is counted once; an open carries the topic", { skip }, async () => {
+  const h = await boot("https://site.test/?topic=prayer");
+  assert.deepEqual(h.log.tracked, [["filter", "topic", "prayer"]], "one filter event for the shared link, no search");
+  click(h, cardsOf(h)[0].querySelector("[data-key$=':more']"));
+  assert.equal(h.log.opens.length, 1);
+  assert.deepEqual(h.log.openTopics, ["prayer"], "the open says which topic it was read under");
+  assert.equal(h.log.tracked.length, 1, "opening a card sends no extra filter event");
+  h.w.close();
+});
+
+test("no topic in the address: nothing is tracked on load, and a click on a topic button sends one filter event; an unknown topic sends none", { skip }, async () => {
+  const h = await boot();
+  assert.deepEqual(h.log.tracked, []);
+  click(h, h.$("#topic-list button[data-topic]"));
+  await settle(h.w);
+  assert.equal(h.log.tracked.filter((t) => t[0] === "filter").length, 1);
+  h.w.close();
+  const u = await boot("https://site.test/?topic=not-a-topic");
+  assert.deepEqual(u.log.tracked, []);
+  u.w.close();
+  const s = await boot();
+  await s.search("forgiving enemies");
+  click(s, cardsOf(s)[2].querySelector("[data-key$=':more']"));
+  assert.deepEqual(s.log.openTopics, [undefined], "an open under no topic carries none");
+  s.w.close();
 });

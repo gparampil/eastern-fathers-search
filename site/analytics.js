@@ -61,7 +61,12 @@
     if (!t) { return false; }
     return send({ kind: "search", q: t, results: results, page: page() });
   }
-  function trackOpen(passageId) { return send({ kind: "open", passage_id: passageId, page: page() }); }
+  /* topic (optional): the topic id the passage was read under; sent as filter_type "topic" and filter_value. */
+  function trackOpen(passageId, topic) {
+    var ev = { kind: "open", passage_id: passageId, page: page() };
+    if (typeof topic === "string" && topic) { ev.filter_type = "topic"; ev.filter_value = topic; }
+    return send(ev);
+  }
   function trackFilter(type, value) { return send({ kind: "filter", filter_type: type, filter_value: value, page: page() }); }
 
   /* Resolves true only after a 2xx response. */

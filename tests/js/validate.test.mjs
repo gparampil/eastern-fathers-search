@@ -131,3 +131,23 @@ test("report status change: new, done, declined only", () => {
     assert.equal(validateReportStatus(o).ok, false, JSON.stringify(o));
   }
 });
+
+test("open event: an optional topic is kept, lower-cased; junk in those fields is ignored, not rejected", () => {
+  const base = { kind: "open", passage_id: "p1", page: "/topics/prayer" };
+  const withTopic = validateEvent({ ...base, filter_type: "topic", filter_value: "Prayer" }, NOW);
+  assert.ok(withTopic.ok);
+  assert.equal(withTopic.row.filter_type, "topic");
+  assert.equal(withTopic.row.filter_value, "prayer");
+  const plain = validateEvent(base, NOW);
+  assert.ok(plain.ok);
+  assert.equal(plain.row.filter_type, null);
+  assert.equal(plain.row.filter_value, null);
+  for (const extra of [{ filter_type: "author", filter_value: "basil" }, { filter_type: "topic", filter_value: "../x" },
+    { filter_type: "topic", filter_value: 5 }, { filter_type: "topic" }, { filter_value: "prayer" }, { filter_type: "x", filter_value: "y" }]) {
+    const v = validateEvent({ ...base, ...extra }, NOW);
+    assert.ok(v.ok, JSON.stringify(extra));
+    assert.equal(v.row.passage_id, "p1");
+    assert.equal(v.row.filter_type, null, JSON.stringify(extra));
+    assert.equal(v.row.filter_value, null, JSON.stringify(extra));
+  }
+});

@@ -76,7 +76,7 @@ def cite_parts(citation, work):
     return "", citation
 
 
-def head(name, title, desc, canonical, prefix, og_type="website", noindex=False):
+def head(name, title, desc, canonical, prefix, og_type="website", noindex=False, body_attrs=""):
     """Everything up to and including <main>: head, skip link, header and nav. prefix is the path back to the site root."""
     esc = html.escape
     out = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
@@ -89,7 +89,7 @@ def head(name, title, desc, canonical, prefix, og_type="website", noindex=False)
            '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
            '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(canonical, quote=True)),
            '<script src="%stheme-init.js"></script>' % prefix,
-           '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body>' % (prefix, prefix)]
+           '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body%s>' % (prefix, prefix, body_attrs)]
     return "".join(out)
 
 
@@ -124,7 +124,7 @@ def excerpt_of(text):
     return text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " …"
 
 
-def card(author, work_cite, texts, uid):
+def card(author, work_cite, texts, uid, pid=None):
     """One passage card (one chunk): citation line, excerpt of the first text, optional full text with each paragraph
     of the chunk as its own <p>, actions. texts: the passage texts of the chunk, in order."""
     esc = html.escape
@@ -141,8 +141,9 @@ def card(author, work_cite, texts, uid):
         out.append('<div class="fulltext" id="%s" hidden>%s</div>' % (uid, "".join("<p>%s</p>" % esc(t) for t in texts)))
     out.append('<div class="actions">')
     if expandable:
-        out.append('<button class="linkbtn" type="button" data-expand aria-expanded="false" aria-controls="%s">'
-                   '<span class="lbl">Read full passage</span><span class="chev" aria-hidden="true">&#9662;</span></button>' % uid)
+        out.append('<button class="linkbtn" type="button" data-expand%s aria-expanded="false" aria-controls="%s">'
+                   '<span class="lbl">Read full passage</span><span class="chev" aria-hidden="true">&#9662;</span></button>'
+                   % (' data-pid="%s"' % esc(pid, quote=True) if pid else "", uid))
     out.append('<button class="linkbtn" type="button" data-copy="%s" aria-live="polite">Copy citation</button>' % esc(work_cite[0], quote=True))
     out.append("</div></article>")
     return "".join(out)
@@ -168,14 +169,14 @@ def order_groups(columns):
 
 
 def page(name, topic, columns, count):
-    """columns: (author, shown_items, total_for_author, best_rank) per author; an item is (citation, texts, work)."""
+    """columns: (author, shown_items, total_for_author, best_rank) per author; an item is (citation, texts, work, passage id)."""
     esc = html.escape
     title = page_title(name, topic)
     desc = page_description(topic)
     url = SITE_URL + "topics/" + topic["id"]
     prefix = "../"
     groups = order_groups(columns)
-    out = [head(name, title, desc, url, prefix, "article"), header(name, prefix, "Topics"),
+    out = [head(name, title, desc, url, prefix, "article", body_attrs=' data-topic="%s"' % esc(topic["id"], quote=True)), header(name, prefix, "Topics"),
            '<div class="topic-head"><p class="small sans muted"><a href="./">All topics</a> / %s</p>' % esc(topic["name"]),
            "<h1>%s</h1>" % esc(topic["name"]),
            '<p class="def">%s</p>' % esc(topic["definition"]),
@@ -188,9 +189,9 @@ def page(name, topic, columns, count):
     for gi, (author, items, total, _) in enumerate(groups):
         out.append('<section class="author-group" aria-labelledby="g%d"><h2 id="g%d">%s <span class="ct">%d %s</span></h2><div class="cards">'
                    % (gi, gi, esc(author), total, "passage" if total == 1 else "passages"))
-        for cite, texts, work in items:
+        for cite, texts, work, pid in items:
             uid += 1
-            out.append(card(author, (cite, work), texts, "f%d" % uid))
+            out.append(card(author, (cite, work), texts, "f%d" % uid, pid))
         out.append("</div>")
         if total > len(items):
             out.append('<p class="more"><a href="../?topic=%s&amp;author=%s">Show the other %d passages by %s</a></p>'
@@ -213,7 +214,7 @@ def build(data_dir, out_dir):
         columns = []
         for ai, author in enumerate(site["authors"]):
             ranked = [(rank, recs[n]) for rank, n in enumerate(ids) if recs[n]["author"] == ai]
-            items = [(r["citation"], r["text"], r["work"]) for _, r in ranked]
+            items = [(r["citation"], r["text"], r["work"], r["id"]) for _, r in ranked]
             columns.append((author, items[:PER_AUTHOR], len(items), ranked[0][0] if ranked else 0))
         with open(os.path.join(out_dir, topic["id"] + ".html"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(page(site["name"], topic, columns, len(ids)))

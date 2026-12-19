@@ -64,6 +64,11 @@ export function validateEvent(o, now = new Date()) {
   } else if (o.kind === "open") {
     if (typeof o.passage_id !== "string" || !PASSAGE_ID.test(o.passage_id)) { return { ok: false, error: "bad passage_id" }; }
     row.passage_id = o.passage_id;
+    // Optional topic context. Anything else in these fields is ignored, not rejected, so old and odd clients keep working.
+    if (o.filter_type === "topic" && typeof o.filter_value === "string" && FILTER_VALUE.test(o.filter_value)) {
+      row.filter_type = "topic";
+      row.filter_value = o.filter_value.toLowerCase();
+    }
   } else {
     if (!FILTER_TYPES.includes(o.filter_type)) { return { ok: false, error: "bad filter_type" }; }
     if (typeof o.filter_value !== "string" || !FILTER_VALUE.test(o.filter_value)) { return { ok: false, error: "bad filter_value" }; }

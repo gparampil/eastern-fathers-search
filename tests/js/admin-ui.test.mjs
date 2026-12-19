@@ -27,9 +27,14 @@ const DIGEST = {
 };
 const STATS = { generated: "2026-12-19T10:00:00.000Z", totals: { events: 5, requests: 1, new_requests: 1 }, daily_searches: [], requests: [], top_searches: { d7: [], d30: [] }, top_zero_searches: { d7: [], d30: [] }, top_opened: [], filter_use: [], searches_by_country: [], searches_by_place: [] };
 const SITE = { shard: 16, v: "v1", authors: ["Author A"], topics: [{ id: "prayer", name: "Prayer" }] };
+const STATS2 = { ...STATS, totals: { events: 9, requests: 1, new_requests: 1, topic_views_30d: 7, opens_30d: 4 },
+  topic_activity: [{ topic: "prayer", chosen: 3, page_visits: 2, opened: 1 }, { topic: "gone-topic", chosen: 0, page_visits: 1, opened: 0 }, { topic: "<b>x</b>", chosen: 1, page_visits: 0, opened: 0 }],
+  top_opened: [{ passage_id: "pZ", n: 1 }],
+  daily_activity: [{ day: "2026-12-18", searches: 2, topic_views: 5, opens: 3 }],
+  activity_by_country: [{ country: "IN", n: 6 }], activity_by_place: [{ country: "IN", region: "Region A", city: "Town A", n: 6 }] };
 const SHARD = { v: "v1", k: 0, chunks: Array.from({ length: 16 }, (_, i) => ({ id: "x" + i, author: 0, text: ["Passage text " + i + " " + "word ".repeat(80)] })) };
 
-async function boot() {
+async function boot(stats = STATS) {
   const posts = [], gets = [];
   const dom = new JSDOM(HTML, { url: "https://site.test/admin/", runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -39,7 +44,7 @@ async function boot() {
     gets.push(url);
     const json = (o) => new Response(JSON.stringify(o), { status: 200 });
     if (url.endsWith("api/digest")) { return json(DIGEST); }
-    if (url.endsWith("api/stats")) { return json(STATS); }
+    if (url.endsWith("api/stats")) { return json(stats); }
     if (url.endsWith("api/feedback")) { return json({ votes: [], reports: [{ id: 5, ts: "t", passage_id: "pC", chunk: "c3", reason: "garbled", note: null, q: null, topic: null, status: "new" }] }); }
     if (url.endsWith("data/site.json")) { return json(SITE); }
     if (/data\/p\/0\.json\?v=v1$/.test(url)) { return json(SHARD); }
@@ -103,5 +108,36 @@ test("admin page: a refused action shows the server's reason next to the button"
   btn(h, "Hide everywhere")[0].dispatchEvent(new h.w.Event("click", { bubbles: true }));
   await new Promise((r) => h.w.setTimeout(r, 40));
   assert.ok(h.$("#suggest-body").textContent.includes("that rule already exists"));
+  h.w.close();
+});
+
+test("admin page: topic tiles and table, activity per day and all-activity geography; ids fall back; text only", { skip }, async () => {
+  const h = await boot(STATS2);
+  const root = h.$("#admin-root");
+  const tiles = h.$$(".tile").map((t) => t.textContent);
+  assert.ok(tiles.includes("7Topic views, last 30 days"), tiles.join("|"));
+  assert.ok(tiles.includes("4Passages opened, last 30 days"), tiles.join("|"));
+  const tableOf = (title) => h.$$("caption").find((c) => c.textContent === title).parentNode;
+  const topic = tableOf("Topic activity, 30 days");
+  assert.deepEqual(Array.from(topic.querySelectorAll("th")).map((c) => c.textContent), ["Topic", "Chosen on search page", "Topic page visits", "Passages opened"]);
+  const rows = Array.from(topic.querySelectorAll("tbody tr")).map((r) => Array.from(r.children).map((c) => c.textContent));
+  assert.deepEqual(rows, [["Prayer", "3", "2", "1"], ["gone-topic", "0", "1", "0"], ["<b>x</b>", "1", "0", "0"]]);
+  assert.equal(topic.querySelector("b"), null, "no HTML from data");
+  const day = tableOf("Activity per day, 30 days");
+  assert.deepEqual(Array.from(day.querySelectorAll("th")).map((c) => c.textContent), ["Day", "Searches", "Topic views", "Opens"]);
+  assert.deepEqual(Array.from(day.querySelectorAll("tbody td")).map((c) => c.textContent), ["2026-12-18", "2", "5", "3"]);
+  assert.ok(tableOf("Activity by country"));
+  assert.ok(tableOf("Activity by region and city"));
+  const captions = h.$$("caption").map((c) => c.textContent);
+  assert.ok(!captions.includes("Searches per day, 30 days") && !captions.includes("Searches by country, 30 days"));
+  assert.ok(captions.indexOf("Topic activity, 30 days") < captions.indexOf("Passages opened, 30 days"), "the topic table sits with the search tables");
+  assert.match(root.textContent, /Searches, last 7 days/);
+  h.w.close();
+});
+
+test("admin page: an older stats answer without the new fields still renders", { skip }, async () => {
+  const h = await boot();
+  assert.match(h.$("#admin-root").textContent, /Topic activity, 30 days/);
+  assert.match(h.$("#admin-root").textContent, /No topic activity yet\./);
   h.w.close();
 });
