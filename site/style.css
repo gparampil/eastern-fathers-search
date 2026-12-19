@@ -181,6 +181,20 @@ mark { background: var(--mark); color: var(--ink); padding: 0 0.12em; border-rad
 .badge { display: inline-block; font: 500 var(--t-xs)/1 var(--sans); letter-spacing: 0.02em; text-transform: none; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 999px; color: var(--muted); white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font: var(--t-sm)/1 var(--sans); }
 .linkbtn { font: 500 var(--t-sm)/1 var(--sans); min-height: 44px; padding: 0 var(--s2); margin-left: calc(var(--s2) * -1); background: none; border: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
+.helpful { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); }
+.helpful .linkbtn { margin-left: 0; min-width: 44px; justify-content: center; }
+.helpful .linkbtn[aria-pressed="true"] { font-weight: 700; }
+.helpful .linkbtn:disabled { cursor: default; opacity: 0.8; }
+.report-form { margin-top: var(--s3); padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper-2); font-family: var(--sans); font-size: var(--t-sm); }
+.report-form fieldset { border: 0; margin: 0 0 var(--s3); padding: 0; }
+.report-form legend { font-weight: 600; padding: 0; margin-bottom: var(--s2); }
+.report-opt { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+.report-opt input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.report-details { display: block; margin-bottom: var(--s3); }
+.report-details textarea { display: block; width: 100%; box-sizing: border-box; margin-top: var(--s2); font: var(--t-ui)/1.4 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); padding: var(--s2) var(--s3); }
+.report-error { font-weight: 600; margin: 0 0 var(--s3); }
+.report-error:empty { display: none; }
+.report-buttons { display: flex; flex-wrap: wrap; gap: var(--s3); margin: 0; }
 .linkbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .chev { display: inline-block; transition: transform 0.15s; }
 

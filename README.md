@@ -151,10 +151,14 @@ Endpoints:
 |---|---|---|
 | `/api/event` | POST JSON | one event; 204 (also for a body over 2 KB, which is ignored), 400, 405, 415 (content-type not `application/json`), 429 |
 | `/api/request` | POST JSON `{text, source}` | one request; 201 `{ok:true}`; 415 for a content-type other than `application/json` |
+| `/api/feedback` | POST JSON `{q, passage_id, vote: "up"\|"down"}` | a helpfulness vote; 204 (also for an oversize body), 400, 405, 415, 429 (30, refilling 1 per 2 s). No geography stored |
+| `/api/report` | POST JSON `{passage_id, reason, note?, q?, topic?}` | a problem report; 201 `{ok:true}`, 400, 405, 413, 415, 429 (5, refilling 1 per 12 s). No geography stored |
 | `/api/semantic` | GET `?q=` (2 to 200 characters) | ids and cosine scores of the passages nearest in meaning, `{ids, scores}`: the nearest 100, minus any scoring below `SEMANTIC_MIN_SCORE` (0.64 by default; an empty list is a normal 200 answer). The page shows the 10 best first and "Show more" up to 30, after its author and topic filters; 400 (bad or sensitive text), 405, 429, 503 (binding missing, error or over 5 s). Sends a `Server-Timing: ai;dur, vec;dur, total;dur` header (durations only). Nothing is stored; its own rate-limit bucket (30, refilling 1 per 4 s) |
 | `/admin/` | GET | dashboard (`site/admin/`), noindex, not in the sitemap, `Disallow: /admin` in robots.txt |
 | `/admin/api/stats` | GET | top searches (7 and 30 days), zero-result searches, requests, opened passages, filter use, daily search counts |
 | `/admin/api/request-status` | POST `{id, status}` | triage a request; 415 for a content-type other than `application/json` |
+| `/admin/api/feedback` | GET | helpfulness votes grouped by search and passage (200) and problem reports (200, newest first) |
+| `/admin/api/report-status` | POST `{id, status}` | triage a problem report (new, done, declined) |
 
 Everything under `/admin` is protected twice: a Cloudflare Access application on `admin*`, and `functions/admin/_middleware.js` (run first by `src/worker.js` for every `/admin` path, static files included) plus each admin function verifying the `Cf-Access-Jwt-Assertion` token (RS256, WebCrypto, certs from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached in the isolate, `aud` and issuer checked). If `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is empty or missing the answer is 503 "admin not configured"; it never falls open.
 

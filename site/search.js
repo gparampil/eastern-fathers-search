@@ -322,7 +322,7 @@
   }
 
   /* One card (one chunk, already loaded). `terms` are the query words to highlight. */
-  function card(n, terms) {
+  function card(n, terms, state) {
     var rec = loader.get(n), art = el("article", "card"), body = snippet(rec, terms), expanded = false, parts = citeParts(rec.citation, rec.work);
     var cite = el("p", "cite"), nameB = el("b", null, idx.authors[rec.author]);
     cite.appendChild(nameB);
@@ -364,8 +364,104 @@
       } else { flash("Could not copy"); }
     });
     actions.appendChild(cp);
+    var firstId = rec.id;
+    if (state && state.q) { actions.appendChild(helpfulGroup(state.q, firstId)); }
+    var rep = reportControl(art, firstId, state);
+    actions.appendChild(rep.button);
     art.appendChild(actions);
+    art.appendChild(rep.form);
     return art;
+  }
+
+  /* "Helpful? Yes / No" for one passage in one search. One vote per (query, passage) per page view, remembered in memory
+     only, so Show more and re-renders keep the voted state. Fire and forget: "Thanks" shows even if the send fails. */
+  var votes = Object.create(null);
+  function helpfulGroup(q, passageId) {
+    var key = q + "\u0000" + passageId, g = el("span", "helpful"), note = el("span", "muted sans small");
+    g.appendChild(el("span", "helpful-q", "Helpful?"));
+    note.setAttribute("role", "status");
+    var btns = {};
+    function mark(v) {
+      votes[key] = v;
+      ["up", "down"].forEach(function (k) {
+        btns[k].disabled = true;
+        btns[k].setAttribute("aria-pressed", String(k === v));
+      });
+      note.textContent = "Thanks";
+    }
+    [["up", "Yes"], ["down", "No"]].forEach(function (p) {
+      var b = el("button", "linkbtn", p[1]);
+      b.type = "button";
+      b.setAttribute("data-key", "vote-" + p[0]);
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () {
+        if (votes[key]) { return; }
+        mark(p[0]);
+        if (EFS && EFS.sendFeedback) { EFS.sendFeedback(q, passageId, p[0]); }
+      });
+      btns[p[0]] = b;
+      g.appendChild(b);
+    });
+    g.appendChild(note);
+    if (votes[key]) { mark(votes[key]); }
+    return g;
+  }
+
+  var REPORT_REASONS = [["garbled", "Text is garbled or cut off"], ["citation", "Citation is wrong"],
+    ["off-topic", "Doesn’t fit this search or topic"], ["other", "Something else"]];
+  /* "Report a problem": a button that toggles a small inline form in the card (one form per card). Returns { button, form }. */
+  function reportControl(art, passageId, state) {
+    var btn = el("button", "linkbtn", "Report a problem"), form = el("form", "report-form");
+    btn.type = "button";
+    btn.setAttribute("data-key", "report");
+    btn.setAttribute("aria-expanded", "false");
+    form.hidden = true;
+    form.noValidate = true;
+    var fs = el("fieldset"), name = "reason-" + passageId, err = el("p", "report-error");
+    fs.appendChild(el("legend", null, "What’s wrong?"));
+    REPORT_REASONS.forEach(function (r) {
+      var lab = el("label", "report-opt"), inp = el("input");
+      inp.type = "radio"; inp.name = name; inp.value = r[0];
+      lab.appendChild(inp);
+      lab.appendChild(document.createTextNode(" " + r[1]));
+      fs.appendChild(lab);
+    });
+    var dl = el("label", "report-details"), ta = el("textarea");
+    ta.maxLength = 300; ta.rows = 3;
+    dl.appendChild(document.createTextNode("Details (optional, no names or contact details)"));
+    dl.appendChild(ta);
+    err.setAttribute("role", "alert");
+    var row = el("p", "report-buttons"), send = el("button", "btn", "Send"), cancel = el("button", "btn quiet", "Cancel");
+    send.type = "submit"; cancel.type = "button";
+    row.appendChild(send); row.appendChild(cancel);
+    form.appendChild(fs); form.appendChild(dl); form.appendChild(err); form.appendChild(row);
+    function setOpen(on) {
+      form.hidden = !on;
+      btn.setAttribute("aria-expanded", String(on));
+      if (on) { var first = form.querySelector("input"); if (first) { first.focus(); } } else { err.textContent = ""; }
+    }
+    btn.addEventListener("click", function () { setOpen(form.hidden); });
+    cancel.addEventListener("click", function () { setOpen(false); btn.focus(); });
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var chosen = form.querySelector("input:checked");
+      if (!chosen) { err.textContent = "Choose what’s wrong"; return; }
+      err.textContent = "";
+      if (!EFS || !EFS.sendReport) { err.textContent = "Couldn’t send. Try again."; return; }
+      send.disabled = true;
+      var topic = state && topicInfo(state.topic) ? state.topic : "";
+      EFS.sendReport(passageId, chosen.value, ta.value, state ? state.q : "", topic).then(function (ok) {
+        send.disabled = false;
+        if (ok) {
+          var done = el("p", "request-status", "Thanks, sent.");
+          done.setAttribute("role", "status");
+          art.replaceChild(done, form);
+          btn.disabled = true;
+          btn.setAttribute("aria-expanded", "false");
+        } else { err.textContent = "Couldn’t send. Try again."; }
+      });
+    });
+    return { button: btn, form: form };
   }
 
   function clearResults() {
@@ -393,7 +489,7 @@
     more.appendChild(moreBtn); more.appendChild(moreNote);
     function current() { return !guard || guard(); }
     function paint(st) {
-      ids.slice(shown, st.shown).forEach(function (n) { cards.appendChild(makeCard(n, terms)); });
+      ids.slice(shown, st.shown).forEach(function (n) { cards.appendChild(makeCard(n, terms, state)); });
       shown = st.shown;
       if (st.hasMore) {
         moreBtn.textContent = "Show more";

@@ -1,12 +1,15 @@
 // Validation of what the browser may send. Returns {ok: true, row} or {ok: false, error}.
 // Nothing here looks at who sent it, and nothing identifying is ever put in a row.
-import { MAX_QUERY, MAX_REQUEST, analyticsText } from "./redact.js";
+import { MAX_QUERY, MAX_REQUEST, MAX_NOTE, analyticsText } from "./redact.js";
 
 export const MAX_BODY_BYTES = 2048;
 export const KINDS = ["search", "open", "filter"];
 export const FILTER_TYPES = ["topic", "author"];
 export const SOURCES = ["box", "zero-result"];
 export const STATUSES = ["new", "planned", "done", "declined"];
+export const VOTES = { up: 1, down: -1 };
+export const REASONS = ["garbled", "citation", "off-topic", "other"];
+export const REPORT_STATUSES = ["new", "done", "declined"];
 
 const PASSAGE_ID = /^[A-Za-z0-9._:\-]{1,120}$/;
 const FILTER_VALUE = /^[a-z0-9][a-z0-9\-_]{0,59}$/i;
@@ -79,6 +82,39 @@ export function validateStatusChange(o) {
   if (!isPlainObject(o)) { return { ok: false, error: "body must be an object" }; }
   if (!Number.isInteger(o.id) || o.id < 1) { return { ok: false, error: "bad id" }; }
   if (typeof o.status !== "string" || !STATUSES.includes(o.status)) { return { ok: false, error: "bad status" }; }
+  return { ok: true, row: { id: o.id, status: o.status } };
+}
+
+/** A "was this helpful?" vote on one passage for one search. No identifier, no geography. */
+export function validateFeedback(o, now = new Date()) {
+  if (!isPlainObject(o)) { return { ok: false, error: "body must be an object" }; }
+  if (typeof o.q !== "string") { return { ok: false, error: "q required" }; }
+  const q = analyticsText(o.q, MAX_QUERY);
+  if (!q) { return { ok: false, error: "empty q" }; }
+  if (typeof o.passage_id !== "string" || !PASSAGE_ID.test(o.passage_id)) { return { ok: false, error: "bad passage_id" }; }
+  if (typeof o.vote !== "string" || !Object.prototype.hasOwnProperty.call(VOTES, o.vote)) { return { ok: false, error: "bad vote" }; }
+  return { ok: true, row: { ts: hourStamp(now), q, passage_id: o.passage_id, vote: VOTES[o.vote] } };
+}
+
+/** A problem report on one passage. The note is free text from the public, so it gets the same redaction as a query. */
+export function validateReport(o, now = new Date()) {
+  if (!isPlainObject(o)) { return { ok: false, error: "body must be an object" }; }
+  if (typeof o.passage_id !== "string" || !PASSAGE_ID.test(o.passage_id)) { return { ok: false, error: "bad passage_id" }; }
+  if (typeof o.reason !== "string" || !REASONS.includes(o.reason)) { return { ok: false, error: "bad reason" }; }
+  const row = { ts: hourStamp(now), passage_id: o.passage_id, reason: o.reason, note: null, q: null, topic: null, status: "new" };
+  if (o.note !== undefined && o.note !== null) {
+    if (typeof o.note !== "string") { return { ok: false, error: "bad note" }; }
+    row.note = analyticsText(o.note, MAX_NOTE) || null;
+  }
+  if (typeof o.q === "string") { row.q = analyticsText(o.q, MAX_QUERY) || null; }
+  if (typeof o.topic === "string" && FILTER_VALUE.test(o.topic)) { row.topic = o.topic.toLowerCase(); }
+  return { ok: true, row };
+}
+
+export function validateReportStatus(o) {
+  if (!isPlainObject(o)) { return { ok: false, error: "body must be an object" }; }
+  if (!Number.isInteger(o.id) || o.id < 1) { return { ok: false, error: "bad id" }; }
+  if (typeof o.status !== "string" || !REPORT_STATUSES.includes(o.status)) { return { ok: false, error: "bad status" }; }
   return { ok: true, row: { id: o.id, status: o.status } };
 }
 

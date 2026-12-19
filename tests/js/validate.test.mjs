@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateEvent, validateRequest, validateStatusChange, hourStamp, readJsonCapped } from "../../functions/_lib/validate.js";
+import { validateEvent, validateRequest, validateStatusChange, validateFeedback, validateReport, validateReportStatus, hourStamp, readJsonCapped } from "../../functions/_lib/validate.js";
 import { makeLimiter } from "../../functions/_lib/ratelimit.js";
 
 const NOW = new Date("2026-12-11T09:41:37.123Z");
@@ -81,4 +81,53 @@ test("every passage id in data/passages (so every chunk's first passage id) pass
   }
   assert.equal(n, 37997);
   assert.ok(longest <= 120);
+});
+
+test("feedback: normalised row, vote mapped to 1 / -1, no geography", () => {
+  const v = validateFeedback({ q: "  Forgiving Enemies ", passage_id: "pg:abc.12-3", vote: "up" }, NOW);
+  assert.deepEqual(v, { ok: true, row: { ts: "2026-12-11T09:00Z", q: "forgiving enemies", passage_id: "pg:abc.12-3", vote: 1 } });
+  assert.equal(validateFeedback({ q: "x y", passage_id: "a", vote: "down" }, NOW).row.vote, -1);
+  assert.equal(validateFeedback({ q: "me@example.org", passage_id: "a", vote: "up" }, NOW).row.q, "[redacted]");
+  assert.equal(validateFeedback({ q: "x".repeat(300), passage_id: "a", vote: "up" }, NOW).row.q.length, 80);
+});
+
+test("bad feedback is rejected: q required, bad passage_id, bad vote", () => {
+  for (const o of [null, [], "x", {}, { passage_id: "a", vote: "up" }, { q: "  ", passage_id: "a", vote: "up" }, { q: 5, passage_id: "a", vote: "up" },
+    { q: "a", vote: "up" }, { q: "a", passage_id: "a b", vote: "up" }, { q: "a", passage_id: "x".repeat(121), vote: "up" }, { q: "a", passage_id: 7, vote: "up" },
+    { q: "a", passage_id: "a" }, { q: "a", passage_id: "a", vote: 1 }, { q: "a", passage_id: "a", vote: "sideways" }, { q: "a", passage_id: "a", vote: "toString" }]) {
+    assert.equal(validateFeedback(o, NOW).ok, false, JSON.stringify(o));
+  }
+});
+
+test("report: minimal and full rows", () => {
+  assert.deepEqual(validateReport({ passage_id: "p1", reason: "garbled" }, NOW),
+    { ok: true, row: { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "garbled", note: null, q: null, topic: null, status: "new" } });
+  const v = validateReport({ passage_id: "p1", reason: "off-topic", note: "  Not About Prayer ", q: " Fasting ", topic: "Prayer" }, NOW);
+  assert.deepEqual(v.row, { ts: "2026-12-11T09:00Z", passage_id: "p1", reason: "off-topic", note: "not about prayer", q: "fasting", topic: "prayer", status: "new" });
+  for (const reason of ["garbled", "citation", "off-topic", "other"]) { assert.ok(validateReport({ passage_id: "p", reason }, NOW).ok, reason); }
+});
+
+test("report: note redacted when it has an email, capped at 300, empty becomes null; q and topic degrade to null", () => {
+  assert.equal(validateReport({ passage_id: "p", reason: "other", note: "write to me@example.org" }, NOW).row.note, "[redacted]");
+  assert.equal(validateReport({ passage_id: "p", reason: "other", note: "see www.example.com" }, NOW).row.note, "[redacted]");
+  assert.equal(validateReport({ passage_id: "p", reason: "other", note: "n".repeat(500) }, NOW).row.note.length, 300);
+  assert.equal(validateReport({ passage_id: "p", reason: "other", note: "   " }, NOW).row.note, null);
+  assert.equal(validateReport({ passage_id: "p", reason: "other", note: "" }, NOW).row.note, null);
+  assert.equal(validateReport({ passage_id: "p", reason: "other", q: "   " }, NOW).row.q, null);
+  assert.equal(validateReport({ passage_id: "p", reason: "other", q: "a@b.co" }, NOW).row.q, "[redacted]");
+  for (const topic of ["../x", "a b", "", 5, "x".repeat(70)]) { assert.equal(validateReport({ passage_id: "p", reason: "other", topic }, NOW).row.topic, null, String(topic)); }
+});
+
+test("bad reports are rejected", () => {
+  for (const o of [null, [], "x", {}, { reason: "garbled" }, { passage_id: "a b", reason: "garbled" }, { passage_id: "p" }, { passage_id: "p", reason: "spam" },
+    { passage_id: "p", reason: "toString" }, { passage_id: "p", reason: "other", note: 5 }, { passage_id: "p", reason: "other", note: {} }]) {
+    assert.equal(validateReport(o, NOW).ok, false, JSON.stringify(o));
+  }
+});
+
+test("report status change: new, done, declined only", () => {
+  assert.deepEqual(validateReportStatus({ id: 3, status: "done" }), { ok: true, row: { id: 3, status: "done" } });
+  for (const o of [null, {}, { id: 0, status: "done" }, { id: 1.5, status: "done" }, { id: 1, status: "planned" }, { id: 1, status: 5 }]) {
+    assert.equal(validateReportStatus(o).ok, false, JSON.stringify(o));
+  }
 });

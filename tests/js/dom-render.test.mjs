@@ -49,7 +49,7 @@ function makeEnv(log) {
 
 let ipn = 1;
 async function boot(url = "https://site.test/", opts = {}) {
-  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], tracked: [] };
+  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], tracked: [], feedback: [], reports: [] };
   const env = makeEnv(log);
   const dom = new JSDOM(HTML.replace(/<script[^>]*><\/script>/g, ""), { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -80,7 +80,9 @@ async function boot(url = "https://site.test/", opts = {}) {
   w.EFS = {
     isSensitive: () => false, analyticsText: (q) => q, MAX_QUERY: 200,
     trackSearch: (q, n) => log.tracked.push(["search", q, n]), trackFilter: (t, v) => log.tracked.push(["filter", t, v]),
-    trackOpen: (id) => log.opens.push(id), sendRequest: async () => true, issueLink: () => "#"
+    trackOpen: (id) => log.opens.push(id), sendRequest: async () => true, issueLink: () => "#",
+    sendFeedback: (q, id, vote) => { log.feedback.push([q, id, vote]); return true; },
+    sendReport: async (id, reason, note, q, topic) => { log.reports.push([id, reason, note, q, topic]); return opts.reportOk !== false; }
   };
   w.eval(SEARCH_JS);
   w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
@@ -299,5 +301,111 @@ test("the topic filter ranks the topic's chunks: 40 of them, none dropped by the
   assert.deepEqual(h.log.getByIds.map((c) => c.length), [20, 20]);
   assert.equal(cardsOf(h).length, 10);
   assert.match(h.$("#count").textContent, /in Prayer$/);
+  h.w.close();
+});
+
+const btn = (card, text) => Array.from(card.querySelectorAll("button")).find((b) => b.textContent === text);
+const firstIdOf = (n) => JSON.parse(fs.readFileSync(path.join(DATA, "p", Math.floor(n / 16) + ".json"), "utf8")).chunks[n % 16].id;
+
+test("thumbs: shown on every card after a query search, not on a topic-only view", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  const cards = cardsOf(h);
+  assert.equal(cards.length, 10);
+  for (const c of cards) {
+    assert.equal(c.querySelectorAll(".helpful button").length, 2);
+    assert.ok(btn(c, "Yes") && btn(c, "No"));
+    assert.match(c.querySelector(".helpful").textContent, /^Helpful\?/);
+    assert.ok(c.querySelector(".actions .helpful"), "in the actions row");
+  }
+  h.w.close();
+  const t = await boot("https://site.test/?topic=prayer");
+  assert.ok(cardsOf(t).length > 0);
+  assert.equal(t.$$(".helpful").length, 0);
+  assert.equal(t.$$("#results [data-key=report]").length, cardsOf(t).length, "Report a problem is on topic cards too");
+  t.w.close();
+});
+
+test("thumbs: a vote disables both buttons, marks the choice, posts once with the first passage id, and survives Show more", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  const multi = 2, card = cardsOf(h)[multi];
+  const id = firstIdOf(SPREAD[multi]);
+  const yes = btn(card, "Yes"), no = btn(card, "No");
+  click(h, no);
+  assert.equal(yes.disabled, true); assert.equal(no.disabled, true);
+  assert.equal(no.getAttribute("aria-pressed"), "true");
+  assert.equal(yes.getAttribute("aria-pressed"), "false");
+  const status = card.querySelector(".helpful [role=status]");
+  assert.equal(status.textContent, "Thanks");
+  click(h, yes); click(h, no);
+  assert.deepEqual(h.log.feedback, [["forgiving enemies", id, "down"]]);
+  click(h, h.$("[data-key=showmore]")); await settle(h.w);
+  assert.equal(cardsOf(h).length, 20);
+  assert.equal(h.log.feedback.length, 1);
+  assert.equal(cardsOf(h)[1].querySelector(".helpful [role=status]").textContent, "", "other cards are not voted");
+  h.w.close();
+});
+
+test("thumbs: a vote is remembered when the same results are drawn again", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  click(h, btn(cardsOf(h)[0], "Yes"));
+  await h.search("forgiving enemies  ");  // same trimmed query, drawn again
+  const again = cardsOf(h)[0];
+  assert.equal(btn(again, "Yes").disabled, true);
+  assert.equal(btn(again, "Yes").getAttribute("aria-pressed"), "true");
+  assert.equal(again.querySelector(".helpful [role=status]").textContent, "Thanks");
+  h.w.close();
+});
+
+test("report: the form opens and closes, needs a reason, posts, and shows Thanks, sent.", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  const card = cardsOf(h)[0], id = firstIdOf(SPREAD[0]);
+  const open = card.querySelector("[data-key=report]");
+  const form = card.querySelector(".report-form");
+  assert.equal(open.textContent, "Report a problem");
+  assert.equal(form.hidden, true);
+  assert.equal(open.getAttribute("aria-expanded"), "false");
+  click(h, open);
+  assert.equal(form.hidden, false);
+  assert.equal(open.getAttribute("aria-expanded"), "true");
+  assert.equal(form.querySelector("legend").textContent, "What’s wrong?");
+  assert.deepEqual(Array.from(form.querySelectorAll("input[type=radio]")).map((r) => r.value), ["garbled", "citation", "off-topic", "other"]);
+  assert.equal(form.querySelector("textarea").maxLength, 300);
+  assert.match(form.textContent, /Details \(optional, no names or contact details\)/);
+  form.dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true }));
+  await settle(h.w);
+  assert.equal(form.querySelector(".report-error").textContent, "Choose what’s wrong");
+  assert.equal(h.log.reports.length, 0);
+  form.querySelector("input[value=citation]").checked = true;
+  form.querySelector("textarea").value = "wrong book";
+  form.dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true }));
+  await settle(h.w);
+  assert.deepEqual(h.log.reports, [[id, "citation", "wrong book", "forgiving enemies", ""]]);
+  const done = card.querySelector("[role=status].request-status");
+  assert.equal(done.textContent, "Thanks, sent.");
+  assert.equal(card.querySelector(".report-form"), null);
+  h.w.close();
+});
+
+test("report: Cancel closes the form; a failed send keeps it with an error; topic view sends the topic and no query", { skip }, async () => {
+  const h = await boot("https://site.test/?topic=prayer", { reportOk: false });
+  const card = cardsOf(h)[0], form = card.querySelector(".report-form");
+  click(h, card.querySelector("[data-key=report]"));
+  click(h, btn(card, "Cancel"));
+  assert.equal(form.hidden, true);
+  assert.equal(card.querySelector("[data-key=report]").getAttribute("aria-expanded"), "false");
+  click(h, card.querySelector("[data-key=report]"));
+  form.querySelector("input[value=other]").checked = true;
+  form.dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true }));
+  await settle(h.w);
+  assert.equal(form.querySelector(".report-error").textContent, "Couldn’t send. Try again.");
+  assert.equal(form.hidden, false);
+  assert.equal(h.log.reports.length, 1);
+  assert.equal(h.log.reports[0][1], "other");
+  assert.equal(h.log.reports[0][3], "");
+  assert.equal(h.log.reports[0][4], "prayer");
   h.w.close();
 });

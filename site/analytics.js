@@ -4,7 +4,7 @@
    Analytics beacon exists but is off (cfBeaconToken is empty in config.js) and is blocked by the CSP. */
 (function () {
   "use strict";
-  var MAX_QUERY = 80, MAX_REQUEST = 120, REDACTED = "[redacted]";
+  var MAX_QUERY = 80, MAX_REQUEST = 120, MAX_NOTE = 300, REDACTED = "[redacted]";
   var WS = /[ \t\n\r\f\v ]+/g;
   var DIGITS = /[0-9]{6,}/;
   var PHONE = /\+?[0-9](?:[ \t()\-]{0,2}[0-9]){7,}/;
@@ -33,7 +33,7 @@
     document.head.appendChild(s);
   }
 
-  var EVENT_URL = "/api/event", REQUEST_URL = "/api/request";
+  var EVENT_URL = "/api/event", REQUEST_URL = "/api/request", FEEDBACK_URL = "/api/feedback", REPORT_URL = "/api/report";
 
   /* Fire and forget. Returns true if the browser accepted the event for sending (no delivery receipt). */
   function send(ev) {
@@ -74,6 +74,29 @@
     }).then(function (r) { return r.status >= 200 && r.status < 300; }, function () { return false; });
   }
 
+  /* "Was this helpful?" vote: fire and forget (keepalive); a failure is silent. */
+  function sendFeedback(q, passageId, vote) {
+    var t = analyticsText(q, MAX_QUERY);
+    if (!t || typeof fetch !== "function") { return false; }
+    try {
+      fetch(FEEDBACK_URL, { method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
+        body: JSON.stringify({ q: t, passage_id: passageId, vote: vote }) }).catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* Problem report. Query and note are redacted here first; the server redacts again. Resolves true only after a 2xx. */
+  function sendReport(passageId, reason, note, q, topic) {
+    if (typeof fetch !== "function") { return Promise.resolve(false); }
+    var body = { passage_id: passageId, reason: reason };
+    var n = note ? analyticsText(note, MAX_NOTE) : "", t = q ? analyticsText(q, MAX_QUERY) : "";
+    if (n) { body.note = n; }
+    if (t) { body.q = t; }
+    if (topic) { body.topic = topic; }
+    return fetch(REPORT_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.status >= 200 && r.status < 300; }, function () { return false; });
+  }
+
   function issueLink(text) {
     var base = cfg.issuesUrl || "";
     var body = "Requested from the site. Add anything that would help: a book, an author, a link to the public-domain text.";
@@ -82,10 +105,10 @@
   }
 
   var api = {
-    MAX_QUERY: MAX_QUERY, MAX_REQUEST: MAX_REQUEST, REDACTED: REDACTED,
+    MAX_QUERY: MAX_QUERY, MAX_REQUEST: MAX_REQUEST, MAX_NOTE: MAX_NOTE, REDACTED: REDACTED,
     isSensitive: isSensitive, normalise: normalise, analyticsText: analyticsText,
     send: send, trackSearch: trackSearch, trackOpen: trackOpen, trackFilter: trackFilter,
-    sendRequest: sendRequest, issueLink: issueLink
+    sendRequest: sendRequest, sendFeedback: sendFeedback, sendReport: sendReport, issueLink: issueLink
   };
   if (typeof window !== "undefined") { window.EFS = api; loadBeacon(); }
   if (typeof module !== "undefined") { module.exports = api; }

@@ -2,6 +2,7 @@
 // tests/test_redact.py runs all of them on the same samples.
 export const MAX_QUERY = 80;
 export const MAX_REQUEST = 120;
+export const MAX_NOTE = 300;
 export const REDACTED = "[redacted]";
 
 const WS = /[ \t\n\r\f\v ]+/g;

@@ -83,6 +83,61 @@
     return box;
   }
 
+  var REPORT_STATUSES = ["new", "done", "declined"];
+  var REASON_TEXT = { garbled: "Garbled or cut off", citation: "Citation wrong", "off-topic": "Off-topic", other: "Other" };
+
+  /* Problem reports. All text comes from the public and goes in with textContent only. */
+  function reportsTable(rows) {
+    var box = el("div", null, "full"), wrap = el("div", null, "table-wrap");
+    if (!rows.length) {
+      box.appendChild(el("h2", "Problem reports"));
+      box.appendChild(el("p", "No problem reports yet.", "muted"));
+      return box;
+    }
+    var t = el("table"), tr = el("tr");
+    t.appendChild(el("caption", "Problem reports, newest first"));
+    ["When (UTC)", "Passage", "Reason", "Details", "Search / topic", "Status"].forEach(function (h) { tr.appendChild(cell("th", h, false, "col")); });
+    var thead = el("thead"); thead.appendChild(tr); t.appendChild(thead);
+    var tb = el("tbody");
+    rows.forEach(function (r) {
+      var row = el("tr");
+      row.appendChild(el("td", r.ts));
+      row.appendChild(el("td", r.passage_id));
+      row.appendChild(el("td", REASON_TEXT[r.reason] || r.reason));
+      row.appendChild(el("td", r.note || ""));
+      row.appendChild(el("td", [r.q ? "search: " + r.q : "", r.topic ? "topic: " + r.topic : ""].filter(Boolean).join("; ")));
+      var td = el("td"), sel = el("select");
+      sel.setAttribute("aria-label", "Status of report " + r.id);
+      REPORT_STATUSES.forEach(function (s) {
+        var o = el("option", s); o.value = s; if (s === r.status) { o.selected = true; } sel.appendChild(o);
+      });
+      var note = el("span", "", "status-note");
+      note.setAttribute("role", "status");
+      sel.addEventListener("change", function () {
+        note.textContent = "saving";
+        fetch("api/report-status", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: r.id, status: sel.value })
+        }).then(function (res) {
+          if (!res.ok) { throw new Error(String(res.status)); }
+          r.status = sel.value; note.textContent = "saved";
+        }).catch(function () { sel.value = r.status; note.textContent = "not saved"; });
+      });
+      td.appendChild(sel); td.appendChild(note); row.appendChild(td);
+      tb.appendChild(row);
+    });
+    t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
+    return box;
+  }
+
+  function renderFeedback(d) {
+    var g = el("div", null, "admin-grid");
+    g.appendChild(table("Helpful votes", [{ key: "q", label: "Search" }, { key: "passage_id", label: "Passage" },
+      { key: "up", label: "Yes", num: true }, { key: "down", label: "No", num: true }], d.votes || [], "No votes yet.", true));
+    g.appendChild(reportsTable(d.reports || []));
+    root.appendChild(g);
+  }
+
   function tile(num, label, attn) {
     var t = el("div", null, attn ? "tile attn" : "tile");
     t.appendChild(el("span", num, "num"));
@@ -129,6 +184,12 @@
       if (!r.ok) { throw new Error("Could not load stats (" + r.status + ")."); }
       return r.json();
     })
-    .then(render)
+    .then(function (d) {
+      render(d);
+      return fetch("api/feedback", { headers: { accept: "application/json" } }).then(function (r) {
+        if (!r.ok) { throw new Error("Could not load votes and reports (" + r.status + ")."); }
+        return r.json();
+      }).then(renderFeedback);
+    })
     .catch(function (e) { statusEl.textContent = e.message; });
 })();

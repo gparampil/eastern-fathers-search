@@ -50,6 +50,68 @@ test("/api/request rate limit answers 429 on the sixth rapid request", async () 
   assert.ok(codes.includes(429), codes.join());
 });
 
+// --- feedback and report endpoints ---
+test("POST /api/feedback: 204 and a row without geography; cf is ignored", async () => {
+  const env = makeEnv();
+  const req = post("/api/feedback", { q: "Forgiving Enemies", passage_id: "p-1", vote: "down", country: "XX" }, "30.0.0.1");
+  Object.defineProperty(req, "cf", { value: { country: "IN", city: "Kochi" } });
+  const res = await call(req, env);
+  assert.equal(res.status, 204);
+  hasSecHeaders(res);
+  assert.equal(env.inserts.length, 1);
+  assert.match(env.inserts[0].sql, /^INSERT INTO feedback \(ts, q, passage_id, vote\) VALUES/);
+  assert.deepEqual(env.inserts[0].args.slice(1), ["forgiving enemies", "p-1", -1]);
+  assert.ok(!/country|region|city/.test(env.inserts[0].sql));
+  assert.ok(!env.inserts[0].args.some((a) => ["IN", "Kochi", "XX"].includes(a)));
+});
+
+test("POST /api/report: 201 and a row with status new", async () => {
+  const env = makeEnv();
+  const res = await call(post("/api/report", { passage_id: "p-1", reason: "citation", note: "mail me@example.org", q: "Fasting", topic: "prayer" }, "31.0.0.1"), env);
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.match(env.inserts[0].sql, /^INSERT INTO reports \(ts, passage_id, reason, note, q, topic, status\) VALUES/);
+  assert.deepEqual(env.inserts[0].args.slice(1), ["p-1", "citation", "[redacted]", "fasting", "prayer", "new"]);
+  assert.ok(!/country|region|city/.test(env.inserts[0].sql));
+});
+
+test("feedback and report: 405 on GET, 415 on a wrong type, 400 on bad input, nothing inserted", async () => {
+  let n = 0;
+  for (const p of ["/api/feedback", "/api/report"]) {
+    const g = await call(new Request("https://site.test" + p));
+    assert.equal(g.status, 405); assert.equal(g.headers.get("allow"), "POST");
+    const env = makeEnv();
+    const t = await call(new Request("https://site.test" + p, { method: "POST", body: "{}", headers: { "content-type": "text/plain", "cf-connecting-ip": "32.0.0." + (n++) } }), env);
+    assert.equal(t.status, 415);
+    const bad = await call(post(p, { q: "a", passage_id: "a b", vote: "up", reason: "garbled" }, "32.0.0." + (n++)), env);
+    assert.equal(bad.status, 400);
+    const junk = await call(new Request("https://site.test" + p, { method: "POST", body: "{nope", headers: { "content-type": "application/json", "cf-connecting-ip": "32.0.0." + (n++) } }), env);
+    assert.equal(junk.status, 400);
+    assert.equal(env.inserts.length, 0);
+  }
+  const big = await call(post("/api/feedback", { q: "a".repeat(5000), passage_id: "a", vote: "up" }, "32.0.1.1"));
+  assert.equal(big.status, 204, "too large is ignored on purpose, like events");
+  const bigReport = await call(post("/api/report", { passage_id: "a", reason: "other", note: "a".repeat(5000) }, "32.0.1.2"));
+  assert.equal(bigReport.status, 413);
+});
+
+test("feedback and report: 503 without a database", async () => {
+  assert.equal((await call(post("/api/feedback", { q: "a", passage_id: "a", vote: "up" }, "33.0.0.1"), makeEnv({ DB: undefined }))).status, 503);
+  assert.equal((await call(post("/api/report", { passage_id: "a", reason: "other" }, "33.0.0.2"), makeEnv({ DB: undefined }))).status, 503);
+});
+
+test("/api/report limit answers 429 after five rapid reports; /api/feedback after 30", async () => {
+  const env = makeEnv();
+  const codes = [];
+  for (let i = 0; i < 7; i++) { codes.push((await call(post("/api/report", { passage_id: "p" + i, reason: "other" }, "34.0.0.1"), env)).status); }
+  assert.equal(codes[0], 201);
+  assert.ok(codes.includes(429), codes.join());
+  const f = [];
+  for (let i = 0; i < 32; i++) { f.push((await call(post("/api/feedback", { q: "a" + i, passage_id: "p", vote: "up" }, "34.0.0.2"), env)).status); }
+  assert.equal(f[0], 204); assert.equal(f[29], 204);
+  assert.equal(f[31], 429);
+});
+
 test("unknown /api path is a 404 JSON answer", async () => {
   const res = await call(new Request("https://site.test/api/nope"));
   assert.equal(res.status, 404);
@@ -59,7 +121,7 @@ test("unknown /api path is a 404 JSON answer", async () => {
 
 test("admin paths answer 503 when Access is not configured and never reach the assets", async () => {
   assetCalls.length = 0;
-  for (const p of ["/admin", "/admin/", "/admin/index.html", "/admin/admin.js", "/admin/api/stats", "/admin/api/request-status", "/admin//admin.js", "/admin/nope"]) {
+  for (const p of ["/admin", "/admin/", "/admin/index.html", "/admin/admin.js", "/admin/api/stats", "/admin/api/request-status", "/admin/api/feedback", "/admin/api/report-status", "/admin//admin.js", "/admin/nope"]) {
     const res = await call(new Request("https://site.test" + p));
     assert.equal(res.status, 503, p);
     assert.equal(res.headers.get("cache-control"), "no-store");
@@ -120,11 +182,11 @@ test("src/worker.js exports only the default handler (the runtime rejects other 
   assert.equal(typeof worker.fetch, "function");
 });
 
-const postType = (path, ct, ip) => new Request("https://site.test" + path, { method: "POST", body: JSON.stringify({ kind: "search", q: "x", results: 1, text: "t", source: "box" }), headers: { ...(ct ? { "content-type": ct } : {}), "cf-connecting-ip": ip } });
+const postType = (path, ct, ip) => new Request("https://site.test" + path, { method: "POST", body: JSON.stringify({ kind: "search", q: "x", results: 1, text: "t", source: "box", passage_id: "p", vote: "up", reason: "other" }), headers: { ...(ct ? { "content-type": ct } : {}), "cf-connecting-ip": ip } });
 
 test("POST endpoints answer 415 unless content-type is application/json", async () => {
   let n = 0;
-  for (const p of ["/api/event", "/api/request"]) {
+  for (const p of ["/api/event", "/api/request", "/api/feedback", "/api/report"]) {
     for (const ct of [null, "text/plain", "application/x-www-form-urlencoded", "application/jsonx", "multipart/form-data"]) {
       const env = makeEnv();
       const res = await call(postType(p, ct, "20.0.0." + (n++)), env);
@@ -166,15 +228,18 @@ function fakeDb(changes = 3) {
   return { calls, prepare: (sql) => ({ bind: (...args) => ({ run: async () => { calls.push({ sql, args }); return { meta: { changes } }; } }) }) };
 }
 
-test("cleanup deletes old events and finished requests only", async () => {
+test("cleanup deletes old events and votes, and finished requests and reports only", async () => {
   const DB = fakeDb();
   const r = await cleanup({ DB }, new Date("2026-12-12T03:17:00Z"));
-  assert.equal(DB.calls.length, 2);
+  assert.equal(DB.calls.length, 4);
+  assert.match(DB.calls[2].sql, /^DELETE FROM feedback WHERE ts < \?$/);
+  assert.match(DB.calls[3].sql, /^DELETE FROM reports WHERE status IN \('done', 'declined'\) AND ts < \?$/);
+  assert.ok(!/new/.test(DB.calls[3].sql));
   assert.match(DB.calls[0].sql, /^DELETE FROM events WHERE ts < \?$/);
   assert.match(DB.calls[1].sql, /^DELETE FROM requests WHERE status IN \('done', 'declined'\) AND ts < \?$/);
   assert.ok(!/new|planned/.test(DB.calls[1].sql));
-  assert.deepEqual(DB.calls.map((c) => c.args), [["2025-12-12T03:00Z"], ["2025-12-12T03:00Z"]]);
-  assert.deepEqual(r, { cutoff: "2025-12-12T03:00Z", events: 3, requests: 3 });
+  assert.deepEqual(DB.calls.map((c) => c.args), [["2025-12-12T03:00Z"], ["2025-12-12T03:00Z"], ["2025-12-12T03:00Z"], ["2025-12-12T03:00Z"]]);
+  assert.deepEqual(r, { cutoff: "2025-12-12T03:00Z", events: 3, requests: 3, feedback: 3, reports: 3 });
 });
 
 test("scheduled handler runs the cleanup via waitUntil; no DB is a quiet skip", async () => {
@@ -182,6 +247,6 @@ test("scheduled handler runs the cleanup via waitUntil; no DB is a quiet skip", 
   const waits = [];
   await worker.scheduled({}, { DB }, { waitUntil: (p) => waits.push(p) });
   assert.equal(waits.length, 1);
-  assert.equal(DB.calls.length, 2);
+  assert.equal(DB.calls.length, 4);
   assert.deepEqual(await cleanup({}), { skipped: true });
 });

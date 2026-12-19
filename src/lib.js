@@ -6,13 +6,19 @@
 // site/_headers applies to static files (that file does not cover responses built by code).
 import { onRequest as eventHandler } from "../functions/api/event.js";
 import { onRequest as requestHandler } from "../functions/api/request.js";
+import { onRequest as feedbackHandler } from "../functions/api/feedback.js";
+import { onRequest as reportHandler } from "../functions/api/report.js";
 import { onRequest as semanticHandler } from "../functions/api/semantic.js";
 import { onRequest as adminMiddleware } from "../functions/admin/_middleware.js";
 import { onRequest as statsHandler } from "../functions/admin/api/stats.js";
 import { onRequest as requestStatusHandler } from "../functions/admin/api/request-status.js";
+import { onRequest as feedbackAdminHandler } from "../functions/admin/api/feedback.js";
+import { onRequest as reportStatusHandler } from "../functions/admin/api/report-status.js";
 
-const API = { "/api/event": eventHandler, "/api/request": requestHandler, "/api/semantic": semanticHandler };
-const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status": requestStatusHandler };
+const API = { "/api/event": eventHandler, "/api/request": requestHandler, "/api/semantic": semanticHandler,
+  "/api/feedback": feedbackHandler, "/api/report": reportHandler };
+const ADMIN_API = { "/admin/api/stats": statsHandler, "/admin/api/request-status": requestStatusHandler,
+  "/admin/api/feedback": feedbackAdminHandler, "/admin/api/report-status": reportStatusHandler };
 
 // Mirror of site/_headers (see docs/headers-for-site.txt): "/*" block for every response, "/admin/*" block for the admin area.
 // Responses the Worker builds itself (JSON, plain text) get a CSP that allows nothing; admin HTML and scripts served
@@ -71,7 +77,7 @@ export async function route(request, env, ctx) {
   return env.ASSETS.fetch(request);
 }
 
-// Retention: events and finished requests (done, declined) are deleted after 12 months.
+// Retention: events, helpfulness votes, and finished requests and problem reports (done, declined) are deleted after 12 months.
 export const RETENTION_DAYS = 365;
 
 /** Cutoff in the stored ts format (YYYY-MM-DDTHH:00Z), so a plain string comparison works. */
@@ -84,5 +90,8 @@ export async function cleanup(env, now = new Date()) {
   const cutoff = retentionCutoff(now);
   const ev = await env.DB.prepare("DELETE FROM events WHERE ts < ?").bind(cutoff).run();
   const rq = await env.DB.prepare("DELETE FROM requests WHERE status IN ('done', 'declined') AND ts < ?").bind(cutoff).run();
-  return { cutoff, events: (ev.meta && ev.meta.changes) || 0, requests: (rq.meta && rq.meta.changes) || 0 };
+  const fb = await env.DB.prepare("DELETE FROM feedback WHERE ts < ?").bind(cutoff).run();
+  const rp = await env.DB.prepare("DELETE FROM reports WHERE status IN ('done', 'declined') AND ts < ?").bind(cutoff).run();
+  const n = (r) => (r.meta && r.meta.changes) || 0;
+  return { cutoff, events: n(ev), requests: n(rq), feedback: n(fb), reports: n(rp) };
 }
