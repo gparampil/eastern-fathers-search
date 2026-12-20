@@ -292,8 +292,9 @@ footer.site-foot { border-top: 1px solid var(--rule); font: var(--t-sm)/1.6 var(
 footer.site-foot .in { max-width: var(--wide); margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); }
 footer.site-foot a { display: inline-flex; align-items: center; min-height: 44px; }
 .excerpt[hidden] { display: none; }
-.cards .card:first-child .excerpt::first-letter, .author-group .card:first-child .excerpt::first-letter { float: left; font-size: 3.1em; line-height: .78; padding: .06em .1em 0 0; color: var(--accent); font-weight: 500; }
-@media (max-width: 30rem) { .cards .card:first-child .excerpt::first-letter, .author-group .card:first-child .excerpt::first-letter { font-size: 2.3em; padding-right: .08em; } }
+.excerpt.dropcap { min-height: 2.6em; } /* keeps the clamped box tall enough for the floated initial */
+.excerpt.dropcap::first-letter { float: left; font-size: 3.1em; line-height: .78; padding: .06em .1em 0 0; color: var(--accent); font-weight: 500; }
+@media (max-width: 30rem) { .excerpt.dropcap { min-height: 2em; } .excerpt.dropcap::first-letter { font-size: 2.3em; padding-right: .08em; } }
 
 
 /* badges group, results view switch, filters, notices */

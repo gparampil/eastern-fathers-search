@@ -125,7 +125,7 @@ def excerpt_of(text):
     return text if len(text) <= EXCERPT else text[:EXCERPT].rsplit(" ", 1)[0] + " …"
 
 
-def card(author, work_cite, texts, uid, pid=None):
+def card(author, work_cite, texts, uid, pid=None, dropcap=False):
     """One passage card (one chunk): citation line, excerpt of the first text, optional full text with each paragraph
     of the chunk as its own <p>, actions. texts: the passage texts of the chunk, in order."""
     esc = html.escape
@@ -137,7 +137,9 @@ def card(author, work_cite, texts, uid, pid=None):
         cite += ' <span class="sep">%s</span>' % esc(loc)
     out = ['<article class="card"><p class="cite">%s</p>' % cite]
     expandable = len(texts) > 1 or len(texts[0]) > SHORT
-    out.append('<p class="excerpt">%s</p>' % esc(excerpt_of(texts[0])))
+    ex = excerpt_of(texts[0])
+    first = ex.lstrip()[:1]
+    out.append('<p class="excerpt%s">%s</p>' % (" dropcap" if dropcap and first.isalpha() else "", esc(ex)))
     if expandable:
         out.append('<div class="fulltext" id="%s" hidden>%s</div>' % (uid, "".join("<p>%s</p>" % esc(t) for t in texts)))
     out.append('<div class="actions">')
@@ -190,9 +192,9 @@ def page(name, topic, columns, count):
     for gi, (author, items, total, _) in enumerate(groups):
         out.append('<section class="author-group" aria-labelledby="g%d"><h2 id="g%d">%s <span class="ct">%d %s</span></h2><div class="cards">'
                    % (gi, gi, esc(author), total, "passage" if total == 1 else "passages"))
-        for cite, texts, work, pid in items:
+        for ii, (cite, texts, work, pid) in enumerate(items):
             uid += 1
-            out.append(card(author, (cite, work), texts, "f%d" % uid, pid))
+            out.append(card(author, (cite, work), texts, "f%d" % uid, pid, dropcap=(ii == 0)))
         out.append("</div>")
         if total > len(items):
             out.append('<p class="more"><a href="../?topic=%s&amp;author=%s">Show the other %d passages by %s</a></p>'
