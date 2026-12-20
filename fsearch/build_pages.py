@@ -318,7 +318,7 @@ def sources_page(name, volumes, manifest, latin):
            'A. J. Wensinck, d. 1939; R. H. Connolly, d. 1948) died more than 70 years ago, so their work is also out of copyright under '
            'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, email George P at '
            '<a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a> and it will be removed.</p>'
-           '<h3>Credits</h3><p class="small">The type is EB Garamond, self-hosted under the SIL Open Font License (licence in <a href="fonts/OFL.txt">fonts/OFL.txt</a>).</p></div>' % esc(span),
+           '<h3>Credits</h3><p class="small">The type is EB Garamond, self-hosted under the SIL Open Font License (licence in <a href="fonts/OFL.txt">fonts/OFL.txt</a>). Home page image: Leaf from the Epistle to the Hebrews, Byzantine, 1101, scribe Joannes Koulix. <a href="https://www.metmuseum.org/art/collection/search/466196">The Metropolitan Museum of Art</a>, 1991.232.15, Open Access (CC0).</p></div>' % esc(span),
            '<h2>Volumes</h2><p class="muted sans small">%d %s searchable (%s passages).%s</p>'
            % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages),
               (" %d more %s cleared the rights check and %s not yet searchable." % (len(soon), "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are")) if soon else ""),

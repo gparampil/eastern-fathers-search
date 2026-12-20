@@ -373,10 +373,29 @@
     return art;
   }
 
-  /* "Helpful? Yes / No" for one passage in one search. One vote per (query, passage) per page view, remembered in memory
+  /* "Helpful?" with thumbs-up and thumbs-down buttons for one passage in one search. One vote per (query, passage) per page view, remembered in memory
      only, so Show more and re-renders keep the voted state. Fire and forget: "Thanks" shows even if the send fails. */
   var votes = Object.create(null);
   var shownScores = Object.create(null);  /* chunk number -> match score of the search on screen */
+  var THUMB_PATHS = {
+    up: ["M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z", "M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"],
+    down: ["M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z", "M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"]
+  };
+  /* Thumb icon as an inline SVG built with DOM methods only (nothing the CSP would block). */
+  function thumbIcon(dir) {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    THUMB_PATHS[dir].forEach(function (d) {
+      var path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
   function helpfulGroup(q, passageId, n) {
     var key = q + "\u0000" + passageId, g = el("span", "helpful"), note = el("span", "muted sans small");
     g.appendChild(el("span", "helpful-q", "Helpful?"));
@@ -390,9 +409,12 @@
       });
       note.textContent = "Thanks";
     }
-    [["up", "Yes"], ["down", "No"]].forEach(function (p) {
-      var b = el("button", "linkbtn", p[1]);
+    [["up", "Helpful"], ["down", "Not helpful"]].forEach(function (p) {
+      var b = el("button", "thumb");
       b.type = "button";
+      b.setAttribute("aria-label", p[1]);
+      b.title = p[1];
+      b.appendChild(thumbIcon(p[0]));
       b.setAttribute("data-key", "vote-" + p[0]);
       b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", function () {

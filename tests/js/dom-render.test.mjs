@@ -305,7 +305,7 @@ test("the topic filter ranks the topic's chunks: 40 of them, none dropped by the
   h.w.close();
 });
 
-const btn = (card, text) => Array.from(card.querySelectorAll("button")).find((b) => b.textContent === text);
+const btn = (card, text) => Array.from(card.querySelectorAll("button")).find((b) => b.textContent === text || b.getAttribute("aria-label") === text);
 const firstIdOf = (n) => JSON.parse(fs.readFileSync(path.join(DATA, "p", Math.floor(n / 16) + ".json"), "utf8")).chunks[n % 16].id;
 
 test("thumbs: shown on every card after a query search, not on a topic-only view", { skip }, async () => {
@@ -315,7 +315,8 @@ test("thumbs: shown on every card after a query search, not on a topic-only view
   assert.equal(cards.length, 10);
   for (const c of cards) {
     assert.equal(c.querySelectorAll(".helpful button").length, 2);
-    assert.ok(btn(c, "Yes") && btn(c, "No"));
+    assert.ok(btn(c, "Helpful") && btn(c, "Not helpful"));
+    assert.equal(btn(c, "Helpful").title, "Helpful"); assert.ok(btn(c, "Not helpful").querySelector("svg"), "icon button");
     assert.match(c.querySelector(".helpful").textContent, /^Helpful\?/);
     assert.ok(c.querySelector(".actions .helpful"), "in the actions row");
   }
@@ -332,7 +333,7 @@ test("thumbs: a vote disables both buttons, marks the choice, posts once with th
   await h.search("forgiving enemies");
   const multi = 2, card = cardsOf(h)[multi];
   const id = firstIdOf(SPREAD[multi]);
-  const yes = btn(card, "Yes"), no = btn(card, "No");
+  const yes = btn(card, "Helpful"), no = btn(card, "Not helpful");
   click(h, no);
   assert.equal(yes.disabled, true); assert.equal(no.disabled, true);
   assert.equal(no.getAttribute("aria-pressed"), "true");
@@ -351,11 +352,11 @@ test("thumbs: a vote disables both buttons, marks the choice, posts once with th
 test("thumbs: a vote is remembered when the same results are drawn again", { skip }, async () => {
   const h = await boot();
   await h.search("forgiving enemies");
-  click(h, btn(cardsOf(h)[0], "Yes"));
+  click(h, btn(cardsOf(h)[0], "Helpful"));
   await h.search("forgiving enemies  ");  // same trimmed query, drawn again
   const again = cardsOf(h)[0];
-  assert.equal(btn(again, "Yes").disabled, true);
-  assert.equal(btn(again, "Yes").getAttribute("aria-pressed"), "true");
+  assert.equal(btn(again, "Helpful").disabled, true);
+  assert.equal(btn(again, "Helpful").getAttribute("aria-pressed"), "true");
   assert.equal(again.querySelector(".helpful [role=status]").textContent, "Thanks");
   h.w.close();
 });
@@ -418,7 +419,7 @@ test("a vote and a report carry the chunk, and a vote the match score the search
   await h.search("forgiving enemies");
   const card = cardsOf(h)[3], n = SPREAD[3];
   assert.equal(chunkOfCard(card), n);
-  click(h, btn(card, "Yes"));
+  click(h, btn(card, "Helpful"));
   assert.deepEqual(h.log.extra, [{ kind: "vote", chunk: "c" + n, score: Math.round(scoreOf(n) * 10000) / 10000 }]);
   const rep = cardsOf(h)[4];
   click(h, rep.querySelector("[data-key=report]"));

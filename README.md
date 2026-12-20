@@ -262,6 +262,8 @@ Code is MIT licensed. The bundled texts are public-domain translations; see [NOT
 
 Type: EB Garamond, self-hosted in `site/fonts/` under the SIL Open Font License (licence in `site/fonts/OFL.txt`). The site makes no external requests for fonts.
 
+Home page image: Leaf from the Epistle to the Hebrews, Byzantine, 1101, scribe Joannes Koulix. The Metropolitan Museum of Art, 1991.232.15, Open Access (CC0).
+
 Jurisdiction: the translations are 19th and early 20th century, and the translators died long ago. They are in the public domain under US rules and under India's life-plus-60 rule. The rights gate's 1930 cutoff on edition year is a conservative build check, not the legal test.
 
 Outside the United States: see the rights reasoning in [docs/security-and-legal.md](docs/security-and-legal.md). John of Damascus, The Orthodox Faith (a 1958 translation) is excluded pending a rights review.
