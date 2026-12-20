@@ -89,7 +89,8 @@ def head(name, title, desc, canonical, prefix, og_type="website", noindex=False,
            '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
            '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(canonical, quote=True)),
            '<script src="%stheme-init.js"></script>' % prefix,
-           '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body%s>' % (prefix, prefix, body_attrs)]
+           '<link rel="preload" href="%sfonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>'
+           '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body%s>' % (prefix, prefix, prefix, body_attrs)]
     return "".join(out)
 
 
@@ -314,7 +315,8 @@ def sources_page(name, volumes, manifest, latin):
            '<p>%sThe 20th-century translators checked so far (W. J. Ferrar, d. 1945; '
            'A. J. Wensinck, d. 1939; R. H. Connolly, d. 1948) died more than 70 years ago, so their work is also out of copyright under '
            'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, email George P at '
-           '<a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a> and it will be removed.</p></div>' % esc(span),
+           '<a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a> and it will be removed.</p>'
+           '<h3>Credits</h3><p class="small">The type is EB Garamond, self-hosted under the SIL Open Font License (licence in <a href="fonts/OFL.txt">fonts/OFL.txt</a>).</p></div>' % esc(span),
            '<h2>Volumes</h2><p class="muted sans small">%d %s searchable (%s passages).%s</p>'
            % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages),
               (" %d more %s cleared the rights check and %s not yet searchable." % (len(soon), "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are")) if soon else ""),
