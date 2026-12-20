@@ -6,7 +6,7 @@ import { clean } from "./embedding.js";
 import corpus from "./corpus.json" with { type: "json" };
 
 export const MAX_BODY_BYTES = 2048;
-export const KINDS = ["search", "open", "filter"];
+export const KINDS = ["search", "open", "filter", "view"];
 export const FILTER_TYPES = ["topic", "author"];
 export const SOURCES = ["box", "zero-result"];
 export const STATUSES = ["new", "planned", "done", "declined"];
@@ -53,6 +53,11 @@ export function validateEvent(o, now = new Date()) {
   const row = { ts: hourStamp(now), kind: o.kind, q: null, results: null, zero: null,
                 passage_id: null, filter_type: null, filter_value: null, page: null };
   if (typeof o.page === "string" && PAGE.test(o.page)) { row.page = o.page; }
+  if (o.kind === "view") {
+    // A page view keeps only the page. Everything else the client sent is dropped, and the admin pages are never counted.
+    if (row.page === null || row.page.startsWith("/admin")) { return { ok: false, error: "bad page" }; }
+    return { ok: true, row };
+  }
   if (o.kind === "search") {
     if (typeof o.q !== "string") { return { ok: false, error: "q required" }; }
     const q = analyticsText(o.q, MAX_QUERY);

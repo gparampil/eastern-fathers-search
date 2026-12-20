@@ -56,12 +56,12 @@ test("stats: topic_activity, daily_activity, all-activity geography and the new 
     { topic: "prayer", chosen: 0, page_visits: 1, opened: 0 }
   ]);
   assert.equal(d.daily_activity.length, 1);
-  assert.deepEqual(d.daily_activity[0], { day: t.slice(0, 10), searches: 1, topic_views: 4, opens: 2 });
+  assert.deepEqual(d.daily_activity[0], { day: t.slice(0, 10), searches: 1, topic_views: 4, opens: 2, views: 0 });
   const total = 8;
   assert.equal(d.activity_by_country.reduce((a, r) => a + r.n, 0), total);
-  assert.deepEqual(d.activity_by_country[0], { country: "US", n: 5 });
+  assert.deepEqual(d.activity_by_country[0], { country: "US", views: 0, actions: 5, n: 5 });
   assert.equal(d.activity_by_place.reduce((a, r) => a + r.n, 0), total);
-  assert.deepEqual(d.activity_by_place.find((r) => r.city === "Town A"), { country: "IN", region: "", city: "Town A", n: 3 });
+  assert.deepEqual(d.activity_by_place.find((r) => r.city === "Town A"), { country: "IN", region: "", city: "Town A", views: 0, actions: 3, n: 3 });
   assert.equal(d.totals.topic_views_30d, 4);
   assert.equal(d.totals.opens_30d, 2);
   assert.equal(d.totals.events, 10, "existing totals kept");
@@ -76,4 +76,27 @@ test("stats: an empty database gives empty lists and zero totals", { skip }, asy
   assert.deepEqual([d.topic_activity, d.daily_activity, d.activity_by_country, d.activity_by_place], [[], [], [], []]);
   assert.equal(d.totals.topic_views_30d, 0);
   assert.equal(d.totals.opens_30d, 0);
+});
+
+test("stats: page views are counted apart from searches and actions", { skip }, async () => {
+  const db = makeDb();
+  const t = hour(1);
+  ev(db, t, "view", { page: "/", country: "IN", city: "Town A" });
+  ev(db, t, "view", { page: "/", country: "IN", city: "Town A" });
+  ev(db, t, "view", { page: "/topics/fasting", country: "US", city: "Town B" });
+  ev(db, hour(45), "view", { page: "/old" });                                        // outside 30 days
+  ev(db, t, "search", { q: "fasting", results: 3, zero: 0, page: "/", country: "IN", city: "Town A" });
+  ev(db, t, "open", { passage_id: "p1", page: "/", country: "IN", city: "Town A" });
+  const env = { ACCESS_TEAM_DOMAIN: DOMAIN, ACCESS_AUD: AUD, DB: db };
+  const res = await onRequest({ request: new Request("https://site.test/admin/api/stats", { headers: { "Cf-Access-Jwt-Assertion": await token() } }), env });
+  const d = await res.json();
+  assert.equal(d.totals.views_30d, 3);
+  assert.deepEqual(d.top_pages, [{ page: "/", views: 2 }, { page: "/topics/fasting", views: 1 }]);
+  assert.deepEqual(d.daily_activity, [{ day: t.slice(0, 10), searches: 1, topic_views: 0, opens: 1, views: 3 }]);
+  assert.deepEqual(d.activity_by_country.find((r) => r.country === "IN"), { country: "IN", views: 2, actions: 2, n: 4 });
+  assert.deepEqual(d.activity_by_place.find((r) => r.city === "Town B"), { country: "US", region: "", city: "Town B", views: 1, actions: 0, n: 1 });
+  assert.deepEqual(d.searches_by_country, [{ country: "IN", n: 1 }], "views are not searches");
+  assert.deepEqual(d.daily_searches, [{ day: t.slice(0, 10), n: 1 }]);
+  assert.deepEqual(d.top_opened, [{ passage_id: "p1", n: 1 }]);
+  assert.deepEqual(d.topic_activity, []);
 });

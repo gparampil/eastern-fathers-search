@@ -27,11 +27,12 @@ const DIGEST = {
 };
 const STATS = { generated: "2026-12-19T10:00:00.000Z", totals: { events: 5, requests: 1, new_requests: 1 }, daily_searches: [], requests: [], top_searches: { d7: [], d30: [] }, top_zero_searches: { d7: [], d30: [] }, top_opened: [], filter_use: [], searches_by_country: [], searches_by_place: [] };
 const SITE = { shard: 16, v: "v1", authors: ["Author A"], topics: [{ id: "prayer", name: "Prayer" }] };
-const STATS2 = { ...STATS, totals: { events: 9, requests: 1, new_requests: 1, topic_views_30d: 7, opens_30d: 4 },
+const STATS2 = { ...STATS, totals: { events: 9, requests: 1, new_requests: 1, topic_views_30d: 7, opens_30d: 4, views_30d: 21 },
   topic_activity: [{ topic: "prayer", chosen: 3, page_visits: 2, opened: 1 }, { topic: "gone-topic", chosen: 0, page_visits: 1, opened: 0 }, { topic: "<b>x</b>", chosen: 1, page_visits: 0, opened: 0 }],
   top_opened: [{ passage_id: "pZ", n: 1 }],
-  daily_activity: [{ day: "2026-12-18", searches: 2, topic_views: 5, opens: 3 }],
-  activity_by_country: [{ country: "IN", n: 6 }], activity_by_place: [{ country: "IN", region: "Region A", city: "Town A", n: 6 }] };
+  daily_activity: [{ day: "2026-12-18", searches: 2, topic_views: 5, opens: 3, views: 9 }],
+  top_pages: [{ page: "/", views: 12 }, { page: "/topics/<b>x</b>", views: 9 }],
+  activity_by_country: [{ country: "IN", views: 4, actions: 2, n: 6 }], activity_by_place: [{ country: "IN", region: "Region A", city: "Town A", views: 4, actions: 2, n: 6 }] };
 const SHARD = { v: "v1", k: 0, chunks: Array.from({ length: 16 }, (_, i) => ({ id: "x" + i, author: 0, text: ["Passage text " + i + " " + "word ".repeat(80)] })) };
 
 async function boot(stats = STATS) {
@@ -124,10 +125,15 @@ test("admin page: topic tiles and table, activity per day and all-activity geogr
   assert.deepEqual(rows, [["Prayer", "3", "2", "1"], ["gone-topic", "0", "1", "0"], ["<b>x</b>", "1", "0", "0"]]);
   assert.equal(topic.querySelector("b"), null, "no HTML from data");
   const day = tableOf("Activity per day, 30 days");
-  assert.deepEqual(Array.from(day.querySelectorAll("th")).map((c) => c.textContent), ["Day", "Searches", "Topic views", "Opens"]);
-  assert.deepEqual(Array.from(day.querySelectorAll("tbody td")).map((c) => c.textContent), ["2026-12-18", "2", "5", "3"]);
-  assert.ok(tableOf("Activity by country"));
-  assert.ok(tableOf("Activity by region and city"));
+  assert.deepEqual(Array.from(day.querySelectorAll("th")).map((c) => c.textContent), ["Day", "Views", "Searches", "Topic views", "Opens"]);
+  assert.deepEqual(Array.from(day.querySelectorAll("tbody td")).map((c) => c.textContent), ["2026-12-18", "9", "2", "5", "3"]);
+  assert.ok(tiles.includes("21Page views, 30 days"), tiles.join("|"));
+  const pages = tableOf("Most viewed pages, 30 days");
+  assert.deepEqual(Array.from(pages.querySelectorAll("th")).map((c) => c.textContent), ["Page", "Views"]);
+  assert.deepEqual(Array.from(pages.querySelectorAll("tbody td")).map((c) => c.textContent), ["/", "12", "/topics/<b>x</b>", "9"]);
+  assert.equal(pages.querySelector("b"), null, "no HTML from data");
+  assert.deepEqual(Array.from(tableOf("Activity by country").querySelectorAll("th")).map((c) => c.textContent), ["Country", "Views", "Actions", "Events"]);
+  assert.deepEqual(Array.from(tableOf("Activity by region and city").querySelectorAll("th")).map((c) => c.textContent), ["Country", "Region", "City", "Views", "Actions", "Events"]);
   const captions = h.$$("caption").map((c) => c.textContent);
   assert.ok(!captions.includes("Searches per day, 30 days") && !captions.includes("Searches by country, 30 days"));
   assert.ok(captions.indexOf("Topic activity, 30 days") < captions.indexOf("Passages opened, 30 days"), "the topic table sits with the search tables");

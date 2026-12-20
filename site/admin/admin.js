@@ -170,6 +170,7 @@
     var tiles = el("div", null, "tiles");
     tiles.appendChild(tile(sumSince(daily, since7), "Searches, last 7 days"));
     tiles.appendChild(tile(sumSince(daily, "0000-00-00"), "Searches, last 30 days"));
+    tiles.appendChild(tile(tot.views_30d || 0, "Page views, 30 days"));
     tiles.appendChild(tile(tot.topic_views_30d || 0, "Topic views, last 30 days"));
     tiles.appendChild(tile(tot.opens_30d || 0, "Passages opened, last 30 days"));
     tiles.appendChild(tile(tot.new_requests || 0, "Requests, new", true));
@@ -189,10 +190,11 @@
     g.appendChild(table("Zero-result searches, 30 days", q, d.top_zero_searches.d30));
     g.appendChild(table("Passages opened, 30 days", [{ key: "passage_id", label: "Passage" }, { key: "n", label: "Opens", num: true }], d.top_opened));
     g.appendChild(table("Filter use, 30 days", [{ key: "filter_type", label: "Filter" }, { key: "filter_value", label: "Value" }, { key: "n", label: "Times", num: true }], d.filter_use));
-    g.appendChild(table("Activity per day, 30 days", [{ key: "day", label: "Day" }, { key: "searches", label: "Searches", num: true },
+    g.appendChild(table("Activity per day, 30 days", [{ key: "day", label: "Day" }, { key: "views", label: "Views", num: true }, { key: "searches", label: "Searches", num: true },
       { key: "topic_views", label: "Topic views", num: true }, { key: "opens", label: "Opens", num: true }], d.daily_activity || []));
-    g.appendChild(table("Activity by country", [{ key: "country", label: "Country" }, { key: "n", label: "Events", num: true }], d.activity_by_country || []));
-    g.appendChild(table("Activity by region and city", [{ key: "country", label: "Country" }, { key: "region", label: "Region" }, { key: "city", label: "City" }, { key: "n", label: "Events", num: true }], d.activity_by_place || [], "", true));
+    g.appendChild(table("Most viewed pages, 30 days", [{ key: "page", label: "Page" }, { key: "views", label: "Views", num: true }], d.top_pages || [], "No page views yet."));
+    g.appendChild(table("Activity by country", [{ key: "country", label: "Country" }, { key: "views", label: "Views", num: true }, { key: "actions", label: "Actions", num: true }, { key: "n", label: "Events", num: true }], d.activity_by_country || []));
+    g.appendChild(table("Activity by region and city", [{ key: "country", label: "Country" }, { key: "region", label: "Region" }, { key: "city", label: "City" }, { key: "views", label: "Views", num: true }, { key: "actions", label: "Actions", num: true }, { key: "n", label: "Events", num: true }], d.activity_by_place || [], "", true));
     root.appendChild(g);
   }
 

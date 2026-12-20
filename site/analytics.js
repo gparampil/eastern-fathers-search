@@ -119,6 +119,14 @@
     send: send, trackSearch: trackSearch, trackOpen: trackOpen, trackFilter: trackFilter,
     sendRequest: sendRequest, sendFeedback: sendFeedback, sendReport: sendReport, issueLink: issueLink
   };
-  if (typeof window !== "undefined") { window.EFS = api; loadBeacon(); }
+  /* One page view per page load: the path only (the server adds the coarse geography). Never on the admin pages. Must not break the page. */
+  function trackView() {
+    try {
+      if (typeof location === "undefined" || location.pathname.indexOf("/admin") === 0) { return false; }
+      return send({ kind: "view", page: page() });
+    } catch (e) { return false; }
+  }
+  api.trackView = trackView;
+  if (typeof window !== "undefined") { window.EFS = api; loadBeacon(); trackView(); }
   if (typeof module !== "undefined") { module.exports = api; }
 })();
