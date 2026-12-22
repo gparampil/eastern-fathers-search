@@ -110,6 +110,15 @@ FOOTER_NOTE = ("Passages are from public-domain English translations (see Source
                "texts are removed promptly when a concern is upheld.")
 
 
+def request_form(suffix, label, prefix=""):
+    """One request form for the Sources page; request.js wires it (source "box"). The ids carry the suffix so labels match."""
+    return ('<form class="request" data-request-form><label for="request-text-%s">%s</label>'
+            '<input id="request-text-%s" data-request-text type="text" maxlength="120" autocomplete="off" placeholder="A Father, a text or a topic">'
+            '<button class="btn quiet" type="submit">Send request</button><span class="request-status" data-request-status role="status"></span></form>'
+            '<p class="privacy-hint">Requests are kept without your name. Please leave out personal details. <a href="%sprivacy">About &amp; privacy</a></p>'
+            % (suffix, label, suffix, prefix))
+
+
 def footer_markup(prefix):
     """The one footer, shared by every page. Hand-written pages copy it with their own prefix (a test keeps them equal)."""
     return ('<footer class="site-foot"><div class="in"><p>%s</p>\n<p><a href="%ssources">Sources</a> &middot; '
@@ -353,8 +362,11 @@ def sources_page(name, volumes, manifest, latin):
     out.append('<div class="measure" id="latin"><h3 class="latin-h">Latin West writers</h3>'
                '<p>Writers of the Latin West are outside the scope of this site. That is an editorial choice made by the site&rsquo;s owner, '
                'not a rights ruling.%s</p>' % (" The writers left out are: %s." % esc("; ".join(names)) if names else ""))
-    out.append('<p class="small sans muted">Know of a free translation we should check? Use the request box on the <a href="./">search page</a>.</p></div>')
-    out.append(footer("", '<script src="config.js"></script><script src="analytics.js"></script>'))
+    out.append('<p class="small sans muted">Know of a free translation we should check? <a href="#suggest">Suggest it</a>.</p></div>')
+    out.append('<div class="measure"><h2 id="suggest">Suggest a source</h2>'
+               '<p>Know of a public-domain translation of an Eastern Father that isn&rsquo;t here, or a topic we should add? Tell us.</p>%s</div>'
+               % request_form("sources", "What should we look for?"))
+    out.append(footer("", '<script src="config.js"></script><script src="analytics.js"></script><script src="request.js"></script>'))
     return "".join(out)
 
 

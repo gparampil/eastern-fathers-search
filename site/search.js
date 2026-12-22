@@ -250,37 +250,14 @@
   }
 
   var EFS = (typeof window !== "undefined" && window.EFS) || null;
-  var opened = Object.create(null), requestsSent = 0, MAX_REQUESTS = 5;
+  var opened = Object.create(null);
 
   function slug(s) { return fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
 
-  /* Send a topic or source request to /api/request. Reports the outcome in `status`;
-     "noted" is shown only after the server answers 2xx. */
+  /* Send a topic or source request: the shared code in request.js (one limit of 5 for every form on the page). */
   function sendRequest(raw, status, input, source) {
-    var text = raw.replace(/\s+/g, " ").trim();
-    while (status.firstChild) { status.removeChild(status.firstChild); }
-    if (!text) { return; }
-    if (text.length > 120) { text = text.slice(0, 120).trim(); }
-    if (requestsSent >= MAX_REQUESTS) {
-      status.textContent = "That is enough requests for one visit. Thank you.";
-      return;
-    }
-    requestsSent++;
-    var sent = EFS ? EFS.sendRequest(raw, source) : Promise.resolve(false);
-    sent.then(function (ok) {
-      while (status.firstChild) { status.removeChild(status.firstChild); }
-      if (ok) {
-        status.textContent = "Thanks, request noted.";
-        if (input) { input.value = ""; }
-      } else {
-        status.appendChild(document.createTextNode("Couldn’t send the request. "));
-        var a = el("a", null, "Open a pre-filled request on GitHub");
-        a.href = EFS ? EFS.issueLink(text) : "#";
-        a.target = "_blank";
-        a.rel = "noopener";
-        status.appendChild(a);
-      }
-    });
+    if (typeof window !== "undefined" && window.EFS_REQUEST) { window.EFS_REQUEST.send(raw, status, input, source); return; }
+    status.textContent = "Couldn’t send the request.";
   }
 
   function zeroResult(box, query) {
@@ -491,6 +468,7 @@
     var box = els.results;
     while (box.firstChild) { box.removeChild(box.firstChild); }
     if (els.zeroExtra) { els.zeroExtra.hidden = true; }
+    if (els.suggest) { els.suggest.hidden = true; els.suggest.open = false; }
     els.count.textContent = "";
     return box;
   }
@@ -514,6 +492,7 @@
     function paint(st) {
       ids.slice(shown, st.shown).forEach(function (n) { cards.appendChild(makeCard(n, terms, state)); });
       shown = st.shown;
+      if (shown && els.suggest) { els.suggest.hidden = false; }  /* at least one result: offer the request form at the end */
       if (st.hasMore) {
         moreBtn.textContent = "Show more";
         moreNote.textContent = "Showing " + shown + " of " + st.cap;
@@ -855,6 +834,7 @@
     els.topicSel = "";
     els.count = document.getElementById("count");
     els.zeroExtra = document.getElementById("zero-extra");
+    els.suggest = document.getElementById("results-suggest");
     els.topicToggle = document.getElementById("topic-toggle");
     els.filterN = document.getElementById("filter-n");
     els.filters = document.getElementById("filters");
@@ -895,13 +875,6 @@
           if (els.author.value) { if (EFS) { EFS.trackFilter("author", slug(els.author.value)); } }
           flow.filter();
         });
-        var rf = document.getElementById("request-form");
-        if (rf) {
-          rf.addEventListener("submit", function (e) {
-            e.preventDefault();
-            sendRequest(document.getElementById("request-text").value, document.getElementById("request-status"), document.getElementById("request-text"), "box");
-          });
-        }
         window.addEventListener("popstate", function () {
           applyState(readState());
           flow.restore();

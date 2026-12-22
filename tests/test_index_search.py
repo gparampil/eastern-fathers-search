@@ -388,6 +388,18 @@ class NewPages(unittest.TestCase):
         self.assertNotIn("Multiple", page)
         self.assertNotIn(".html", page.replace("</html>", ""))
 
+    def test_sources_page_has_the_suggest_form(self):
+        page = build_pages.sources_page("N", {"a-1": (3, ["A"])}, {"excluded_count": 0, "excluded_by_reason": {},
+                                        "included": [{"slug": "a-1", "title": "T", "author": "A", "year": 1890, "live": True}]}, [])
+        self.assertIn('<h2 id="suggest">Suggest a source</h2>', page)
+        self.assertIn('<a href="#suggest">Suggest it</a>', page)
+        self.assertNotIn("request box", page)
+        self.assertIn('<form class="request" data-request-form>', page)
+        self.assertIn('<label for="request-text-sources">', page)
+        self.assertIn('id="request-text-sources" data-request-text type="text" maxlength="120"', page)
+        self.assertIn('data-request-status role="status"', page)
+        self.assertIn('<script src="request.js"></script>', page)
+
     def test_sources_page_lists_a_queued_volume_only_when_there_is_one(self):
         manifest = {"excluded_count": 0, "excluded_by_reason": {},
                     "included": [{"slug": "a-1", "title": "Live", "author": "", "year": 1889, "live": True},

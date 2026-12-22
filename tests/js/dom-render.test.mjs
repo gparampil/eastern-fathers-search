@@ -21,6 +21,7 @@ const skip = !JSDOM ? "jsdom is not installed" : !built ? "site/data is not buil
 const SITE = built ? JSON.parse(fs.readFileSync(path.join(DATA, "site.json"), "utf8")) : null;
 const HTML = fs.readFileSync(path.join(ROOT, "site", "index.html"), "utf8");
 const SEARCH_JS = fs.readFileSync(path.join(ROOT, "site", "search.js"), "utf8");
+const REQUEST_JS = fs.readFileSync(path.join(ROOT, "site", "request.js"), "utf8");
 const DIMS = 128;
 // The mocked index: a query's matches are 40 chunks spread over the corpus, scores falling from 0.95; chunk n has vector score(n).
 function readShard(k) { return JSON.parse(fs.readFileSync(path.join(DATA, "p", k + ".json"), "utf8")); }
@@ -37,7 +38,7 @@ function makeEnv(log) {
     VECTORIZE: {
       query: async (v, o) => {
         log.vec.push(o);
-        let nums = SPREAD;
+        let nums = log.empty ? [] : SPREAD;
         if (o.filter && o.filter.author) { nums = nums.filter((n) => corpus.authors[authorOf(corpus.author_runs, n)] === o.filter.author); }
         return { matches: nums.map((n) => ({ id: "c" + n, score: scoreOf(n) })) };
       },
@@ -49,7 +50,7 @@ function makeEnv(log) {
 
 let ipn = 1;
 async function boot(url = "https://site.test/", opts = {}) {
-  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], openTopics: [], tracked: [], feedback: [], reports: [], extra: [], rulesCalls: 0 };
+  const log = { api: [], shards: [], vec: [], getByIds: [], opens: [], openTopics: [], tracked: [], feedback: [], reports: [], extra: [], requests: [], empty: false, rulesCalls: 0 };
   const env = makeEnv(log);
   const dom = new JSDOM(HTML.replace(/<script[^>]*><\/script>/g, ""), { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -81,10 +82,11 @@ async function boot(url = "https://site.test/", opts = {}) {
   w.EFS = {
     isSensitive: () => false, analyticsText: (q) => q, MAX_QUERY: 200,
     trackSearch: (q, n) => log.tracked.push(["search", q, n]), trackFilter: (t, v) => log.tracked.push(["filter", t, v]),
-    trackOpen: (id, topic) => { log.opens.push(id); log.openTopics.push(topic); }, sendRequest: async () => true, issueLink: () => "#",
+    trackOpen: (id, topic) => { log.opens.push(id); log.openTopics.push(topic); }, sendRequest: async (text, source) => { log.requests.push([text, source]); return true; }, issueLink: () => "#",
     sendFeedback: (q, id, vote, chunk, score) => { log.feedback.push([q, id, vote]); log.extra.push({ kind: "vote", chunk, score }); return true; },
     sendReport: async (id, reason, note, q, topic, chunk) => { log.reports.push([id, reason, note, q, topic]); log.extra.push({ kind: "report", chunk }); return opts.reportOk !== false; }
   };
+  w.eval(REQUEST_JS);
   w.eval(SEARCH_JS);
   w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
   await settle(w);
@@ -483,4 +485,61 @@ test("no topic in the address: nothing is tracked on load, and a click on a topi
   click(s, cardsOf(s)[2].querySelector("[data-key$=':more']"));
   assert.deepEqual(s.log.openTopics, [undefined], "an open under no topic carries none");
   s.w.close();
+});
+
+const submitForm = (h, form, text) => { form.querySelector("[data-request-text]").value = text; form.dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true })); };
+
+test("request forms: home, results and zero-result forms are all wired, with unique ids and matching labels", { skip }, async () => {
+  const h = await boot();
+  const forms = h.$$("form[data-request-form]");
+  assert.equal(forms.length, 3, "zero-result, home and results-end");
+  const ids = forms.map((f) => f.querySelector("[data-request-text]").id);
+  assert.equal(new Set(ids).size, 3);
+  for (const f of forms) {
+    const input = f.querySelector("[data-request-text]");
+    assert.equal(f.querySelector("label").getAttribute("for"), input.id);
+    assert.equal(input.getAttribute("maxlength"), "120");
+    assert.equal(f.querySelector("[data-request-status]").getAttribute("role"), "status");
+  }
+  const home = h.$("details.suggest[data-home]");
+  assert.match(home.querySelector("summary").textContent, /^Missing a Father, a text or a topic\? Suggest it$/);
+  assert.equal(home.previousElementSibling.id, "source-note", "directly under the source note");
+  submitForm(h, home.querySelector("form"), "Aphrahat on prayer");
+  await settle(h.w);
+  assert.deepEqual(h.log.requests, [["Aphrahat on prayer", "box"]]);
+  assert.equal(home.querySelector("[data-request-status]").textContent, "Thanks, request noted.");
+  assert.equal(home.querySelector("[data-request-text]").value, "");
+  h.w.close();
+});
+
+test("request forms: one limit of 5 per page load across all forms, including the zero-result button", { skip }, async () => {
+  const h = await boot();
+  const forms = h.$$("form[data-request-form]");
+  for (let i = 0; i < 5; i++) { submitForm(h, forms[i % 3], "topic " + i); }
+  await settle(h.w);
+  assert.equal(h.log.requests.length, 5);
+  submitForm(h, forms[1], "one too many");
+  await settle(h.w);
+  assert.equal(h.log.requests.length, 5);
+  assert.match(forms[1].querySelector("[data-request-status]").textContent, /enough requests/);
+  h.log.empty = true;
+  await h.search("zzz nothing");
+  click(h, h.$("#results .state-box button.btn"));
+  await settle(h.w);
+  assert.equal(h.log.requests.length, 5, "the zero-result button shares the same count");
+  h.w.close();
+});
+
+test("request forms: the results-end form shows only when there is at least one result", { skip }, async () => {
+  const h = await boot();
+  const box = h.$("#results-suggest");
+  assert.equal(box.hidden, true, "not on the home view");
+  assert.match(box.querySelector("summary").textContent, /^Didn.t find what you were looking for\? Tell us$/);
+  await h.search("forgiving enemies");
+  assert.equal(box.hidden, false);
+  h.log.empty = true;
+  await h.search("zzz nothing");
+  assert.equal(box.hidden, true, "hidden on zero results");
+  assert.equal(h.$("#zero-extra").hidden, false, "the zero-result form still appears");
+  h.w.close();
 });

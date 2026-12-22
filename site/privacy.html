@@ -35,7 +35,7 @@
   <li>If you mark a result helpful or not, we store the search, the passage, your answer and the passage&rsquo;s match score for that search, with the hour it was sent.</li>
   <li>If you report a problem with a passage, we store the passage, the reason you chose, any details you type, and the search or topic you were on. Please don&rsquo;t type names or contact details; text that looks like an email address, phone number or link is removed.</li>
 </ul>
-<p>Requests typed in the request box are stored the same way. If a request cannot be sent, the page offers a pre-filled GitHub issue instead; that goes to GitHub only if you choose to submit it.</p>
+<p>Requests typed in a request form are stored the same way. If a request cannot be sent, the page offers a pre-filled GitHub issue instead; that goes to GitHub only if you choose to submit it.</p>
 <p>No geography is stored for votes or reports.</p>
 <p>Editors may save the wording of a search as a rule, for example to hide or move up a passage for that search or to add a synonym. A rule holds only that wording, never anything about who searched.</p>
 <h2>What we do not record</h2>
@@ -48,7 +48,7 @@
 <h2>How search works</h2>
 <p>Search finds passages by meaning, not just the words you type. Each search sends your search text to this site&rsquo;s server, which passes it to Cloudflare Workers AI. That turns the text into numbers, and the server compares them with numbers for each passage to find the closest ones. Cloudflare does not keep your text or train on it (zero data retention), and no text is generated. The matching does not happen in your browser: it only downloads the passages and shows the results. A search that looks like it contains an email address, a phone number, a long number or a web address is not sent. If the service fails or is slow, the page says search is unavailable and offers a Retry button; there is no other kind of search to fall back to.</p>
 <h2>A caution</h2>
-<p>A city together with a search could point to a person in a small place. Please do not type names or personal details into the search or the request box.</p>
+<p>A city together with a search could point to a person in a small place. Please do not type names or personal details into the search or a request form.</p>
 <h2>Who handles the data</h2>
 <p>George P is responsible for this site and its data: the data controller under the GDPR and the data fiduciary under India&rsquo;s Digital Personal Data Protection Act 2023. Contact: <a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a>.</p>
 <p>Cloudflare hosts the site, the database and the AI step, as a service provider. Records are stored in Cloudflare&rsquo;s D1 database (APAC region). Only the site&rsquo;s owner can read them, through admin pages that sit behind Cloudflare Access.</p>

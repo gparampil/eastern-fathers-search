@@ -11,7 +11,7 @@ Reviewed 2026-12-12. Scope: the Worker (`src/worker.js`, `functions/`), the stat
 | CSRF | State-changing calls accept only `application/json` (415 otherwise), which a cross-site form cannot send without a CORS preflight the Worker does not grant. The admin write also checks `Origin` against the host and needs the Access token. |
 | Injection | All SQL is prepared with bound values. Inputs are validated against allow-lists and patterns (`functions/_lib/validate.js`), bodies capped at 2 KB. |
 | Abuse and cost (free plan) | Workers Free stops at its request and Workers AI neuron limits rather than billing, so the worst case is the service pausing for the day. Per-isolate token buckets slow bursts. `/api/semantic` is the only endpoint that spends AI allowance and has its own bucket. |
-| Spam to the request box | Five per page load in the browser, per-isolate bucket (5, refill 1 per 12 s) on the server, redaction of contact details and links, triage by status in the admin page. |
+| Spam to the request forms | Five per page load in the browser (one shared count for every request form on the page), per-isolate bucket (5, refill 1 per 12 s) on the server, redaction of contact details and links, triage by status in the admin page. |
 | Data exposure | No IP, user agent, cookie or identifier is stored. Admin data is behind Access. API answers are `no-store`. Retention is 12 months (daily cron). |
 | Clickjacking | `frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response. |
 | Supply chain | No third-party scripts, fonts or analytics on the site. The only dev dependency is `wrangler`, pinned by `package-lock.json`. Runtime code uses only platform APIs. |

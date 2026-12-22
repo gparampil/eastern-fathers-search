@@ -55,6 +55,16 @@
   <ul class="topic-grid" id="topic-grid"></ul>
 </section>
 <p class="source-note" id="source-note" data-home>Searches public-domain translations. <a href="sources">See Sources</a>.</p>
+<details class="suggest" data-home>
+  <summary>Missing a Father, a text or a topic? Suggest it</summary>
+  <form class="request" data-request-form>
+    <label for="request-text-home">What should we look for?</label>
+    <input id="request-text-home" data-request-text type="text" maxlength="120" autocomplete="off" placeholder="A Father, a text or a topic">
+    <button class="btn quiet" type="submit">Send request</button>
+    <span class="request-status" data-request-status role="status"></span>
+  </form>
+  <p class="privacy-hint">Requests are kept without your name. Please leave out personal details. <a href="privacy">About &amp; privacy</a></p>
+</details>
 
 <div class="layout" data-results>
   <aside aria-label="Filters">
@@ -75,14 +85,24 @@
   <div>
     <div id="results"><p class="muted sans small">Loading&hellip;</p></div>
     <section class="state-box" id="zero-extra" hidden aria-label="Request a topic">
-      <form class="request" id="request-form">
+      <form class="request" data-request-form>
         <label for="request-text">Or say what you were looking for</label>
-        <input id="request-text" type="text" maxlength="120" autocomplete="off" placeholder="A topic, a source or a Father">
+        <input id="request-text" data-request-text type="text" maxlength="120" autocomplete="off" placeholder="A Father, a text or a topic">
         <button class="btn quiet" type="submit">Send request</button>
-        <span id="request-status" class="request-status" role="status"></span>
+        <span id="request-status" class="request-status" data-request-status role="status"></span>
       </form>
       <p class="privacy-hint">Requests are kept without your name. Please leave out personal details. <a href="privacy">About &amp; privacy</a></p>
     </section>
+    <details class="suggest" id="results-suggest" hidden>
+      <summary>Didn&rsquo;t find what you were looking for? Tell us</summary>
+      <form class="request" data-request-form>
+        <label for="request-text-results">What should we look for?</label>
+        <input id="request-text-results" data-request-text type="text" maxlength="120" autocomplete="off" placeholder="A Father, a text or a topic">
+        <button class="btn quiet" type="submit">Send request</button>
+        <span class="request-status" data-request-status role="status"></span>
+      </form>
+      <p class="privacy-hint">Requests are kept without your name. Please leave out personal details. <a href="privacy">About &amp; privacy</a></p>
+    </details>
   </div>
 </div>
 </main>
@@ -90,6 +110,7 @@
 <p><a href="sources">Sources</a> &middot; <a href="privacy">About &amp; privacy</a> &middot; <a href="https://github.com/gparampil/eastern-fathers-search">Source code on GitHub</a></p></div></footer>
 <script src="config.js"></script>
 <script src="analytics.js"></script>
+<script src="request.js"></script>
 <script src="search.js"></script>
 </body>
 </html>
