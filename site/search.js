@@ -468,7 +468,7 @@
     var box = els.results;
     while (box.firstChild) { box.removeChild(box.firstChild); }
     if (els.zeroExtra) { els.zeroExtra.hidden = true; }
-    if (els.suggest) { els.suggest.hidden = true; els.suggest.open = false; }
+    if (els.suggest) { els.suggest.hidden = true; var sd = els.suggest.querySelector("details"); if (sd) { sd.open = false; } }
     els.count.textContent = "";
     return box;
   }

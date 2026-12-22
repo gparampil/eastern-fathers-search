@@ -501,9 +501,14 @@ test("request forms: home, results and zero-result forms are all wired, with uni
     assert.equal(input.getAttribute("maxlength"), "120");
     assert.equal(f.querySelector("[data-request-status]").getAttribute("role"), "status");
   }
-  const home = h.$("details.suggest[data-home]");
-  assert.match(home.querySelector("summary").textContent, /^Missing a Father, a text or a topic\? Suggest it$/);
-  assert.equal(home.previousElementSibling.id, "source-note", "directly under the source note");
+  const block = h.$(".suggest-block[data-home]"), home = block.querySelector("details.suggest");
+  assert.equal(block.querySelector(".suggest-lead").textContent, "Missing something?");
+  assert.equal(home.querySelector(".s-closed").textContent, "Suggest a Father, text or topic");
+  assert.equal(home.querySelector(".s-open").textContent, "Close");
+  assert.equal(block.previousElementSibling.id, "source-note", "directly under the source note");
+  home.open = true;
+  home.dispatchEvent(new h.w.Event("toggle"));
+  assert.equal(h.w.document.activeElement, home.querySelector("[data-request-text]"), "opening moves focus to the text box");
   submitForm(h, home.querySelector("form"), "Aphrahat on prayer");
   await settle(h.w);
   assert.deepEqual(h.log.requests, [["Aphrahat on prayer", "box"]]);
@@ -533,8 +538,9 @@ test("request forms: one limit of 5 per page load across all forms, including th
 test("request forms: the results-end form shows only when there is at least one result", { skip }, async () => {
   const h = await boot();
   const box = h.$("#results-suggest");
+  assert.equal(box.querySelector(".suggest-lead").textContent, "Didn\u2019t find what you were looking for?");
   assert.equal(box.hidden, true, "not on the home view");
-  assert.match(box.querySelector("summary").textContent, /^Didn.t find what you were looking for\? Tell us$/);
+  assert.equal(box.querySelector(".s-closed").textContent, "Can\u2019t find it? Suggest a source or topic");
   await h.search("forgiving enemies");
   assert.equal(box.hidden, false);
   h.log.empty = true;

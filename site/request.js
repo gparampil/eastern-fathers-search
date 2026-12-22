@@ -52,8 +52,22 @@
     });
   }
 
+  /* Opening a "Suggest it" disclosure moves focus to its text box. */
+  function wireToggles(root) {
+    var ds = (root || document).querySelectorAll("details.suggest");
+    Array.prototype.forEach.call(ds, function (d) {
+      if (d.getAttribute("data-toggle-wired")) { return; }
+      d.setAttribute("data-toggle-wired", "1");
+      d.addEventListener("toggle", function () {
+        var input = d.open ? d.querySelector("[data-request-text]") : null;
+        if (input) { input.focus(); }
+      });
+    });
+  }
+
   if (typeof window !== "undefined") {
     window.EFS_REQUEST = { send: send, wire: wire, MAX_REQUESTS: MAX_REQUESTS };
-    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", function () { wire(); }); } else { wire(); }
+    var start = function () { wire(); wireToggles(); };
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); } else { start(); }
   }
 })();
