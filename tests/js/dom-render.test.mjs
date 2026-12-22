@@ -540,7 +540,7 @@ test("request forms: the results-end form shows only when there is at least one 
   const box = h.$("#results-suggest");
   assert.equal(box.querySelector(".suggest-lead").textContent, "Didn\u2019t find what you were looking for?");
   assert.equal(box.hidden, true, "not on the home view");
-  assert.equal(box.querySelector(".s-closed").textContent, "Can\u2019t find it? Suggest a source or topic");
+  assert.equal(box.querySelector(".s-closed").textContent, "Suggest a source or topic");
   await h.search("forgiving enemies");
   assert.equal(box.hidden, false);
   h.log.empty = true;

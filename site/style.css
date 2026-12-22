@@ -273,6 +273,7 @@ mark { background: var(--mark); color: var(--ink); padding: 0 0.12em; border-rad
 .suggest > summary:hover { background: var(--paper-2); }
 .suggest .s-open, .suggest[open] .s-closed { display: none; }
 .suggest[open] .s-open { display: inline; }
+.suggest[open] > summary::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); }
 .suggest[open] > summary { margin-bottom: var(--s3); }
 .suggest .request { margin-top: 0; }
 #results-suggest { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--rule); }
