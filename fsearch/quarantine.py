@@ -1,4 +1,9 @@
-"""Quarantine: temporarily hide clearly garbled OCR passages until clean replacement texts arrive.
+"""Quarantine: hide chunks that have nothing fit to show.
+
+That is (1) clearly garbled OCR passages in the scanned volumes and (2) chunks whose passages are all empty because
+hand cleaning showed them to be apparatus (footnotes), not the translator's text: chunk numbers are positional, so
+such a chunk stays in the list and is hidden here. The scanned volumes were cleaned by hand on 2026-12-23; the
+garbled-text check below stays as a guard.
 
 Scope is the scanned text still left in the volumes in VOLUMES (for Cyril on Luke vol. 1 only Sermons 66 onward); clean
 text is never touched, even where the pattern fires.
@@ -35,7 +40,7 @@ VOLUMES = (
 SCANNED_FROM_SERMON = {"cyril-alexandria-commentary-luke-payne-smith-vol1": 66}
 PATTERN = re.compile("[\ufffd#*^\\\\|~<>{}_@=]|Digitized|Google")
 THRESHOLD = 3
-REASON = "garbled OCR text, hidden pending a clean replacement"
+REASON = "nothing to show: garbled OCR text, or a chunk that held only footnotes"
 PATH = os.path.join(ROOT, "functions", "_lib", "quarantine.json")
 
 
@@ -71,7 +76,7 @@ def compute(passages, chunks):
     out = []
     for n, c in enumerate(chunks):
         slug = src[c["passage_ids"][0]]
-        bad = any(i in garbled_ids for i in c["passage_ids"])
+        bad = not c["text"] or any(i in garbled_ids for i in c["passage_ids"])
         if slug in stats:
             stats[slug]["chunks"] += 1
             stats[slug]["quarantined"] += bad
@@ -85,7 +90,8 @@ def passage_count(chunks, numbers):
 
 
 def build_record(version, chunks, numbers):
-    return {"v": version, "reason": REASON, "passages": passage_count(chunks, numbers), "chunks": numbers}
+    empty = sum(not chunks[n].get("text", "x") for n in numbers)
+    return {"v": version, "reason": REASON, "passages": passage_count(chunks, numbers), "empty": empty, "chunks": numbers}
 
 
 def load(path=PATH):

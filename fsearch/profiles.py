@@ -428,12 +428,12 @@ _OCR = "Google Books or archive.org OCR: doubled spaces, margin notes, page-foot
 STATUS.update({
     "cyril-alexandria-commentary-john-vol1-pusey": ("good", "Text from the tertullian.org transcription (public domain). Books 1-6 of the Commentary on John (John 1-8), with chapter headings; prefaces, notes and tables of contents left out."),
     "cyril-alexandria-commentary-john-vol2-pusey": ("good", "Text from the tertullian.org transcription (public domain). The rest of Book 6 and Books 7-12 of the Commentary on John (John 9-21), including Book 6, Chapter 1; prefaces, notes and indexes left out."),
-    "cyril-alexandria-commentary-luke-payne-smith-vol1": ("usable with issues", "Sermons 1-65 from the tertullian.org transcription (public domain); the source has no separate headings for some sermons (13-20, 24, 26, 28, 30-32) and marks gaps in the manuscript, whose asterisks are removed. Sermons 66-80 are still Google Books or archive.org OCR, with garbled passages hidden."),
-    "cyril-alexandria-commentary-luke-payne-smith-vol2": ("usable with issues", _OCR + "Sermons 81 onward; some units cover a run of sermons where headings were lost."),
+    "cyril-alexandria-commentary-luke-payne-smith-vol1": ("usable with issues", "Sermons 1-65 from the tertullian.org transcription (public domain); the source has no separate headings for some sermons (13-20, 24, 26, 28, 30-32) and marks gaps in the manuscript, whose asterisks are removed. Sermons 66-80 are from the Google Books or archive.org scan, cleaned by hand; a few words may still be misread."),
+    "cyril-alexandria-commentary-luke-payne-smith-vol2": ("usable with issues", "Sermons 81 onward, from the scan, cleaned by hand; footnotes and margin notes removed. A few words may still be misread, and some units cover a run of sermons where headings were lost."),
     "eusebius-proof-of-the-gospel-ferrar-vol1": ("good", "Text from the tertullian.org transcription (public domain). Books 1-5 of the Proof of the Gospel (Ferrar translation, 1920); introduction, notes and indexes left out."),
     "eusebius-proof-of-the-gospel-ferrar-vol2": ("good", "Text from the tertullian.org transcription (public domain). Books 6-10 of the Proof of the Gospel; notes and indexes left out."),
     "isaac-of-nineveh-mystic-treatises-wensinck": ("usable with issues", _OCR + "Wensinck's translation of the Mystic Treatises. Only some of the 82 treatise numbers survive in the OCR, so units cover runs (labelled, for example, Treatises 6-10). Introduction and Register left out."),
-    "narsai-liturgical-homilies-connolly": ("usable with issues", "Connolly's English translation of four Liturgical Homilies (XVII, XXII, XXI, XXXII), cited by paragraph. Connolly's introduction, notes, appendix (Syriac text) and indexes left out; some footnote lines remain."),
+    "narsai-liturgical-homilies-connolly": ("usable with issues", "Connolly's English translation of four Liturgical Homilies (XVII, XXII, XXI, XXXII), cited by paragraph. Connolly's introduction, notes, appendix (Syriac text) and indexes left out; scan cleaned by hand."),
 })
 
 

@@ -22,7 +22,7 @@ from . import ROOT, utf8_stdout
 from .miniyaml import parse_records
 from .profiles import EXCLUDED_AUTHORS, EXCLUSION_REASON, PROFILES
 from .textutil import roman_to_int, slugify
-from .textsources import TEXT_SOURCES
+from .textsources import HAND_CORRECTED, TEXT_SOURCES
 
 RULE = re.compile(r"^[—–\-_=]{6,}$")
 BARE_NUM = re.compile(r"^(\d{1,4}|[ivxlc]{1,6})$")
@@ -800,6 +800,9 @@ def main(argv=None):
     for slug in args.slug or list(PROFILES):
         if slug in TEXT_SOURCES:
             print("%s: kept as committed (transcription, see fsearch/textsources.py)" % slug)
+            continue
+        if slug in HAND_CORRECTED:
+            print("%s: kept as committed (scan cleaned by hand, see fsearch/textsources.py)" % slug)
             continue
         recs, dropped = drop_excluded(split_volume(args.source, slug))
         write_jsonl(recs, os.path.join(args.out, slug + ".jsonl"))

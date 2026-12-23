@@ -173,10 +173,16 @@ unchanged:
   cyril-alexandria-commentary-john-vol1-pusey   (translator: P. E. Pusey)
   cyril-alexandria-commentary-john-vol2-pusey   (translator: Thomas Randell)
   cyril-alexandria-commentary-luke-payne-smith-vol1
-      Sermons 1-65 only (translator: R. Payne Smith). Sermons 66-80 are still
-      the scanned text.
+      Sermons 1-65 only (translator: R. Payne Smith). Sermons 66-80 are from
+      the scan, cleaned by hand.
   eusebius-proof-of-the-gospel-ferrar-vol1      (translator: W. J. Ferrar)
   eusebius-proof-of-the-gospel-ferrar-vol2      (translator: W. J. Ferrar)
+
+Hand-cleaned scans
+Cyril on Luke (Sermons 66 onward, R. Payne Smith, 1859) and Narsai's
+Liturgical Homilies (R. H. Connolly, 1909) come from scans whose OCR text was
+corrected by hand (2026-12-23): running headers, margin notes, footnotes and
+misread words removed or restored. The translators' wording is not changed.
 
 Only volumes that pass the rights gate (fsearch/rights.py) can be built into
 the public data. data/manifest.json lists every volume that passes and marks

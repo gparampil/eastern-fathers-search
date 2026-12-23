@@ -7,6 +7,7 @@ import unittest
 
 from fsearch import tag
 from fsearch.profiles import LIVE
+from fsearch.textsources import HAND_CORRECTED
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASSAGES = glob.glob(os.path.join(ROOT, "data", "passages", "*.jsonl"))
@@ -27,6 +28,9 @@ class Passages(unittest.TestCase):
         self.assertEqual(len({r["id"] for r in data}), len(data))
         for r in data:
             for key in ("id", "source", "author", "work", "unit", "citation", "text"):
+                if key == "text" and r["source"] in HAND_CORRECTED:
+                    self.assertIsInstance(r.get(key), str, r["id"])  # may be empty: it was all footnote
+                    continue
                 self.assertTrue(r.get(key), (key, r["id"]))
             self.assertTrue(r["citation"].startswith(r["author_short"]), r["id"])
 
@@ -36,9 +40,15 @@ class Passages(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_passage_length_bounds(self):
+        empty = 0
         for r in rows():
-            self.assertGreaterEqual(len(r["text"]), 60, r["id"])
+            # hand-cleaned scans keep their ids: a passage left short or empty had footnotes removed from it
+            if r["source"] in HAND_CORRECTED:
+                empty += not r["text"]
+            else:
+                self.assertGreaterEqual(len(r["text"]), 60, r["id"])
             self.assertLessEqual(len(r["text"]), 2600, r["id"])
+        self.assertEqual(empty, 116)
 
     def test_every_volume_with_a_file_is_live_and_john_of_damascus_is_not(self):
         with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:

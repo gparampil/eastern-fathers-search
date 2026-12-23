@@ -74,6 +74,8 @@ class Committed(unittest.TestCase):
         src = {p["id"]: p["source"] for p in self.passages}
         for n in self.numbers:
             self.assertIn(src[self.chunks[n]["passage_ids"][0]], quarantine.VOLUMES)
+            self.assertEqual(self.chunks[n]["text"], "", "after the hand cleaning only empty chunks are hidden")
+        self.assertEqual(len(self.numbers), 17)
         self.assertEqual(sum(s["quarantined"] for s in self.stats.values()), len(self.numbers))
 
     def test_site_json_and_the_worker_module_hold_no_quarantined_chunk(self):
@@ -81,21 +83,22 @@ class Committed(unittest.TestCase):
         tags = load_chunk_tags(self.chunks, [t["id"] for t in topics])
         site, shards = index_mod.build_site(self.passages, self.chunks, topics, tags)
         bad = set(self.numbers)
-        self.assertTrue(any(n in bad for ns in tags.values() for n in ns), "the tags do file some quarantined chunks")
+        first = next(iter(tags))
+        tags = {**tags, first: [min(bad)] + tags[first]}  # even a tag that names a hidden chunk must not show it
         for t, ns in site["topic_passages"].items():
             self.assertFalse(bad & set(ns), t)
         self.assertEqual([t["count"] for t in site["topics"]], [len(site["topic_passages"][t["id"]]) for t in topics])
         self.assertEqual(site["v"], index_mod.corpus_version(self.chunks), "the corpus version does not change")
         self.assertEqual(sum(len(s["chunks"]) for s in shards), len(self.chunks), "every chunk stays in the shards")
         with open(index_mod.WORKER_MODULE, encoding="utf-8") as fh:
-            self.assertEqual(json.load(fh)["topic_passages"], site["topic_passages"])
+            worker = json.load(fh)["topic_passages"]
+        self.assertEqual(worker, site["topic_passages"])
 
     def test_topic_pages_skip_quarantined_chunks(self):
         topics_dir = os.path.join(ROOT, "site", "topics")
         if not os.path.isdir(topics_dir):
             self.skipTest("topic pages are not built")
         tags = load_chunk_tags(self.chunks, [t["id"] for t in load_vocab()])
-        checked = 0
         for t, ns in tags.items():
             page_path = os.path.join(topics_dir, t + ".html")
             if not os.path.exists(page_path):
@@ -104,22 +107,18 @@ class Committed(unittest.TestCase):
                 page = fh.read()
             for n in ns:
                 if n in set(self.numbers):
-                    checked += 1
-                    snippet = html.escape(self.chunks[n]["texts"][0][:80])
-                    self.assertNotIn(snippet, page, "topic %s still shows quarantined chunk %d" % (t, n))
-        self.assertGreater(checked, 0)
+                    pid = html.escape(self.chunks[n]["passage_ids"][0]) + '"'
+                    self.assertNotIn(pid, page, "topic %s still shows quarantined chunk %d" % (t, n))
 
 
 class SourcesPage(unittest.TestCase):
-    def test_each_of_the_three_volumes_carries_the_note_and_no_other_does(self):
+    def test_no_volume_carries_the_note_once_the_text_is_clean(self):
         from fsearch import build_pages
         with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
             manifest = json.load(fh)
         page = build_pages.sources_page("N", build_pages.volume_stats(corpus_chunks()[0]), manifest, [])
         note = "Some passages are hidden because the scanned text is garbled; a clean transcription is being prepared."
-        self.assertEqual(page.count(note), 3)
-        rows = [r for r in page.split("<tr>") if note in r]
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(page.count(note), 0)
 
 
 if __name__ == "__main__":

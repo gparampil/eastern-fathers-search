@@ -204,7 +204,7 @@ def author_of(runs, n):
 
 def chunk_record(chunk, a_idx):
     return {"id": chunk["passage_ids"][0], "author": a_idx[chunk["author"]], "work": chunk["work"],
-            "citation": chunk_citation(chunk), "text": chunk["texts"]}
+            "citation": chunk_citation(chunk), "text": [t for t in chunk["texts"] if t]}
 
 
 def site_topic_records(topics, topic_chunks):

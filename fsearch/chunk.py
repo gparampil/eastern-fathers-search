@@ -3,17 +3,35 @@
 A chunk holds consecutive passages of the same author, work and unit, in the order they appear in
 the file, and stops before it would exceed max_chars (passage texts joined by a blank line). A passage
 longer than max_chars is a chunk of its own. A chunk keeps the ids of its passages, in order.
+
+The volumes whose OCR text was cleaned by hand keep the boundaries they had before (chunk_pins.json): shorter
+texts would otherwise merge differently, renumber every later chunk and break stored chunk ids. A cleaned passage
+can be empty (the scan showed it to be apparatus, not the translator's text); it keeps its id and adds no text.
 """
 import functools
+import json
+import os
 
 JOIN = "\n\n"
+PINS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chunk_pins.json")
+
+
+@functools.lru_cache(maxsize=1)
+def chunk_pins():
+    """(ids that start a chunk, ids that follow in one) for the pinned volumes."""
+    with open(PINS, encoding="utf-8") as fh:
+        pins = json.load(fh)
+    return frozenset(pins["starts"]), frozenset(pins["followers"])
 
 
 def build_chunks(passages, max_chars=2000):
     chunks, cur = [], None
+    starts, followers = chunk_pins()
     for p in passages:
         key = (p["author"], p["work"], p["unit"])
-        if cur is not None and cur["key"] == key and cur["chars"] + len(JOIN) + len(p["text"]) <= max_chars:
+        pid = p.get("id")
+        if cur is not None and cur["key"] == key and pid not in starts and (
+                pid in followers or cur["chars"] + len(JOIN) + len(p["text"]) <= max_chars):
             cur["passages"].append(p)
             cur["chars"] += len(JOIN) + len(p["text"])
         else:
@@ -31,7 +49,7 @@ def build_chunks(passages, max_chars=2000):
             "passage_ids": [p["id"] for p in ps],
             "author": first["author"], "author_short": first["author_short"], "work": first["work"],
             "unit": first["unit"], "unit_title": first.get("unit_title"),
-            "text": JOIN.join(p["text"] for p in ps),
+            "text": JOIN.join(p["text"] for p in ps if p["text"]),
             "texts": [p["text"] for p in ps],
             "citations": [p.get("citation", "") for p in ps],
         })

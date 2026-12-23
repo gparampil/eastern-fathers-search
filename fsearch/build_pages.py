@@ -305,7 +305,8 @@ def sources_page(name, volumes, manifest, latin):
                 '<th scope="col">Year</th><th scope="col" class="n">Passages</th><th scope="col">Status</th></tr></thead>')
 
     try:
-        hidden_volumes = set(quarantine.VOLUMES) if quarantine.load()["chunks"] else set()
+        record = quarantine.load()  # the note is only for hidden text, not for the empty chunks
+        hidden_volumes = set(quarantine.VOLUMES) if len(record["chunks"]) > record.get("empty", 0) else set()
     except (OSError, ValueError, KeyError):
         hidden_volumes = set()
 
