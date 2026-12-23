@@ -89,7 +89,12 @@
       "year": 1874,
       "license": "public-domain",
       "bundled": true,
-      "live": true
+      "live": true,
+      "text_source": {
+        "url": "https://www.tertullian.org/fathers/",
+        "statement": "All material on this page is in the public domain - copy freely",
+        "covers": "the whole volume"
+      }
     },
     {
       "slug": "cyril-alexandria-commentary-john-vol2-pusey",
@@ -99,7 +104,12 @@
       "year": 1885,
       "license": "public-domain",
       "bundled": true,
-      "live": true
+      "live": true,
+      "text_source": {
+        "url": "https://www.tertullian.org/fathers/",
+        "statement": "All material on this page is in the public domain - copy freely",
+        "covers": "the whole volume"
+      }
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol1",
@@ -109,7 +119,12 @@
       "year": 1859,
       "license": "public-domain",
       "bundled": true,
-      "live": true
+      "live": true,
+      "text_source": {
+        "url": "https://www.tertullian.org/fathers/",
+        "statement": "All material on this page is in the public domain - copy freely",
+        "covers": "Sermons 1-65; Sermons 66-80 are still the scanned (OCR) text"
+      }
     },
     {
       "slug": "cyril-alexandria-commentary-luke-payne-smith-vol2",
@@ -129,7 +144,12 @@
       "year": 1920,
       "license": "public-domain",
       "bundled": true,
-      "live": true
+      "live": true,
+      "text_source": {
+        "url": "https://www.tertullian.org/fathers/",
+        "statement": "All material on this page is in the public domain - copy freely",
+        "covers": "the whole volume"
+      }
     },
     {
       "slug": "eusebius-proof-of-the-gospel-ferrar-vol2",
@@ -139,7 +159,12 @@
       "year": 1920,
       "license": "public-domain",
       "bundled": true,
-      "live": true
+      "live": true,
+      "text_source": {
+        "url": "https://www.tertullian.org/fathers/",
+        "statement": "All material on this page is in the public domain - copy freely",
+        "covers": "the whole volume"
+      }
     },
     {
       "slug": "isaac-of-nineveh-mystic-treatises-wensinck",

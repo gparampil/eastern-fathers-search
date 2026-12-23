@@ -24,6 +24,7 @@ import sys
 
 from . import ROOT, utf8_stdout
 from .miniyaml import parse_flat
+from .textsources import TEXT_SOURCES
 
 PD_VALUES = {"public-domain", "public domain"}
 NEVER_MARK = "private-circulation"
@@ -173,6 +174,8 @@ def write_manifest(items, out_dir, mode, bundled=(), live=None):
             row = {k: it.get(k) for k in PUBLIC_FIELDS}
             row["bundled"] = it["slug"] in bundled  # passages committed in data/passages
             row["live"] = row["bundled"] if live is None else it["slug"] in live
+            if it["slug"] in TEXT_SOURCES:
+                row["text_source"] = TEXT_SOURCES[it["slug"]]
             included.append(row)
     excluded = [it for it in items if not it["included"]]
     by_reason = {}
