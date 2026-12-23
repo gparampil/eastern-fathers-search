@@ -164,6 +164,20 @@ Their passages are in data/passages/ with the same terms as above.
 Editors' introductions, prefaces, notes and indexes are not included in the
 passage data. The translators' work is the text that is indexed.
 
+Transcription source
+The passages of the volumes below are taken from the hand-made transcriptions
+at https://www.tertullian.org/fathers/ (retrieved 2026-12-23), not from our
+own reading of the scans. The pages there state: "All material on this page is
+in the public domain - copy freely". The translators and printed editions are
+unchanged:
+  cyril-alexandria-commentary-john-vol1-pusey   (translator: P. E. Pusey)
+  cyril-alexandria-commentary-john-vol2-pusey   (translator: Thomas Randell)
+  cyril-alexandria-commentary-luke-payne-smith-vol1
+      Sermons 1-65 only (translator: R. Payne Smith). Sermons 66-80 are still
+      the scanned text.
+  eusebius-proof-of-the-gospel-ferrar-vol1      (translator: W. J. Ferrar)
+  eusebius-proof-of-the-gospel-ferrar-vol2      (translator: W. J. Ferrar)
+
 Only volumes that pass the rights gate (fsearch/rights.py) can be built into
 the public data. data/manifest.json lists every volume that passes and marks
 the ones whose passages are bundled here. Material that is in copyright,

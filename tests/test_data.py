@@ -91,6 +91,24 @@ class Manifest(unittest.TestCase):
         for item in m["included"]:
             self.assertEqual(item["license"].lower().replace(" ", "-"), "public-domain")
 
+class TranscriptionSources(unittest.TestCase):
+    def test_notice_and_manifest_record_every_transcribed_volume_and_status_keeps_it(self):
+        from fsearch.status import notice_text
+        from fsearch.textsources import STATEMENT, TEXT_SOURCES
+        with open(os.path.join(ROOT, "NOTICE"), encoding="utf-8") as fh:
+            notice = fh.read()
+        with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        rows = {r["slug"]: r for r in manifest["included"]}
+        for text in (notice, notice_text(notice, manifest)):
+            self.assertIn("Transcription source", text)
+            section = " ".join(text.split("Transcription source", 1)[1].split())
+            self.assertIn("tertullian.org", section)
+            self.assertIn(STATEMENT, section)
+            for slug, source in TEXT_SOURCES.items():
+                self.assertIn(slug, section)
+                self.assertEqual(rows[slug]["text_source"], source)
+
 
 if __name__ == "__main__":
     unittest.main()
