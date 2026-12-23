@@ -120,9 +120,9 @@ test("topic rail: hidden on the home view, then lists the topics of the results 
   const h = await boot();
   assert.equal(h.$("#topic-fieldset").hidden, true, "nothing to show before a search");
   await h.search("forgiving enemies");
-  const fs = h.$("#topic-fieldset");
-  assert.equal(fs.hidden, false);
-  assert.equal(fs.querySelector("legend").textContent, "Topics in these results");
+  const fset = h.$("#topic-fieldset");
+  assert.equal(fset.hidden, false);
+  assert.equal(fset.querySelector("legend").textContent, "Topics in these results");
   const expect = facetTopics(SPREAD.slice(0, 30), chunkTopicsOf(), SITE.topics);  // all 30 results, not the 10 drawn
   assert.ok(expect.length > 0, "the mocked results are filed under topics");
   const buttons = h.$$("#topic-list button[data-topic]");
