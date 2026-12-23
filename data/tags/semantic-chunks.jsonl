@@ -68,12 +68,12 @@
 {"topic": "baptism", "n": 6850, "id": "anf-09:commentary-on-the-gospel-of-john:book-6:p62", "score": 0.8306}
 {"topic": "baptism", "n": 11145, "id": "narsai:homily-xxi:text:p4", "score": 0.8304}
 {"topic": "baptism", "n": 6047, "id": "anf-07:constitutions-of-the-holy-apostles:book-3:p16", "score": 0.8295}
-{"topic": "baptism", "n": 11149, "id": "narsai:homily-xxi:text:p8", "score": 0.8284}
 {"topic": "baptism", "n": 7464, "id": "cyril-jn1:john:book-2-chapter-4:p22", "score": 0.8283}
 {"topic": "baptism", "n": 12401, "id": "npnf1-10:matthew:homily-12:p12", "score": 0.8283}
 {"topic": "baptism", "n": 12398, "id": "npnf1-10:matthew:homily-12:p8", "score": 0.8282}
 {"topic": "baptism", "n": 23628, "id": "npnf2-07:catechetical-lectures:procatechesis:p17", "score": 0.8279}
 {"topic": "baptism", "n": 6851, "id": "anf-09:commentary-on-the-gospel-of-john:book-6:p63", "score": 0.8276}
+{"topic": "baptism", "n": 11149, "id": "narsai:homily-xxi:text:p8", "score": 0.8273}
 {"topic": "baptism", "n": 8417, "id": "cyril-jn2:john:book-9-chapter-1:p50", "score": 0.8272}
 {"topic": "baptism", "n": 11131, "id": "narsai:homily-xxii:text:p3", "score": 0.8271}
 {"topic": "baptism", "n": 25885, "id": "npnf2-13:epiphany:hymn-5:p1", "score": 0.827}
@@ -86,8 +86,8 @@
 {"topic": "eucharist", "n": 11153, "id": "narsai:homily-xxi:text:p12", "score": 0.8501}
 {"topic": "eucharist", "n": 11152, "id": "narsai:homily-xxi:text:p11", "score": 0.8448}
 {"topic": "eucharist", "n": 11114, "id": "narsai:homily-xvii:text:p17", "score": 0.8424}
+{"topic": "eucharist", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8408}
 {"topic": "eucharist", "n": 6244, "id": "anf-07:early-liturgies-clementine-liturgy:text:p24", "score": 0.84}
-{"topic": "eucharist", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8395}
 {"topic": "eucharist", "n": 6311, "id": "anf-07:early-liturgies-clementine-liturgy:text:p230", "score": 0.8355}
 {"topic": "eucharist", "n": 6298, "id": "anf-07:early-liturgies-clementine-liturgy:text:p196", "score": 0.8351}
 {"topic": "eucharist", "n": 6186, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p26", "score": 0.8349}
@@ -372,9 +372,9 @@
 {"topic": "episcopacy", "n": 6159, "id": "anf-07:constitutions-of-the-holy-apostles:book-7:p38", "score": 0.8526}
 {"topic": "episcopacy", "n": 6143, "id": "anf-07:constitutions-of-the-holy-apostles:book-7:p20", "score": 0.852}
 {"topic": "episcopacy", "n": 6198, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p40", "score": 0.8515}
-{"topic": "episcopacy", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8506}
 {"topic": "episcopacy", "n": 6221, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p126", "score": 0.8502}
 {"topic": "episcopacy", "n": 6196, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p37", "score": 0.8501}
+{"topic": "episcopacy", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8497}
 {"topic": "episcopacy", "n": 6210, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p55", "score": 0.8495}
 {"topic": "episcopacy", "n": 42, "id": "anf-01:the-first-epistle-of-clement-to-the-corinthians:chapter-42:p1", "score": 0.8485}
 {"topic": "episcopacy", "n": 6170, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p9", "score": 0.8483}
@@ -1608,7 +1608,7 @@
 {"topic": "worship", "n": 11155, "id": "narsai:homily-xxi:text:p14", "score": 0.8296}
 {"topic": "worship", "n": 6179, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p19", "score": 0.8293}
 {"topic": "worship", "n": 6269, "id": "anf-07:early-liturgies-clementine-liturgy:text:p103", "score": 0.8286}
-{"topic": "worship", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8279}
+{"topic": "worship", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8281}
 {"topic": "worship", "n": 6088, "id": "anf-07:constitutions-of-the-holy-apostles:book-5:p33", "score": 0.8251}
 {"topic": "worship", "n": 5776, "id": "anf-06:methodius-banquet-of-the-ten-virgins:text:p129", "score": 0.8249}
 {"topic": "worship", "n": 6293, "id": "anf-07:early-liturgies-clementine-liturgy:text:p175", "score": 0.8238}
@@ -2034,7 +2034,7 @@
 {"topic": "preaching", "n": 24284, "id": "npnf2-07:orations:oration-28:p37", "score": 0.8253}
 {"topic": "preaching", "n": 11164, "id": "narsai:homily-xxxii:text:p7", "score": 0.8252}
 {"topic": "preaching", "n": 6166, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p5", "score": 0.825}
-{"topic": "preaching", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8244}
+{"topic": "preaching", "n": 11151, "id": "narsai:homily-xxi:text:p10", "score": 0.8248}
 {"topic": "preaching", "n": 5889, "id": "anf-06:methodius-simeon-anna:text:p20", "score": 0.8242}
 {"topic": "preaching", "n": 6042, "id": "anf-07:constitutions-of-the-holy-apostles:book-3:p11", "score": 0.8241}
 {"topic": "preaching", "n": 6174, "id": "anf-07:constitutions-of-the-holy-apostles:book-8:p14", "score": 0.824}

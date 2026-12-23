@@ -75,7 +75,7 @@ class Committed(unittest.TestCase):
         for n in self.numbers:
             self.assertIn(src[self.chunks[n]["passage_ids"][0]], quarantine.VOLUMES)
             self.assertEqual(self.chunks[n]["text"], "", "after the hand cleaning only empty chunks are hidden")
-        self.assertEqual(len(self.numbers), 17)
+        self.assertEqual(len(self.numbers), 18)
         self.assertEqual(sum(s["quarantined"] for s in self.stats.values()), len(self.numbers))
 
     def test_site_json_and_the_worker_module_hold_no_quarantined_chunk(self):

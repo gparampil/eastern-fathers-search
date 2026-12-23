@@ -48,7 +48,7 @@ class Passages(unittest.TestCase):
             else:
                 self.assertGreaterEqual(len(r["text"]), 60, r["id"])
             self.assertLessEqual(len(r["text"]), 2600, r["id"])
-        self.assertEqual(empty, 116)
+        self.assertEqual(empty, 117)
 
     def test_every_volume_with_a_file_is_live_and_john_of_damascus_is_not(self):
         with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
