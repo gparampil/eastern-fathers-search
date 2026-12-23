@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { onRequest } from "../../functions/admin/api/stats.js";
+import quarantine from "../../functions/_lib/quarantine.json" with { type: "json" };
 import { resetCertCache } from "../../functions/_lib/access.js";
 
 const DOMAIN = "team.cloudflareaccess.com", AUD = "aud-tag-1";
@@ -76,6 +77,8 @@ test("stats: an empty database gives empty lists and zero totals", { skip }, asy
   assert.deepEqual([d.topic_activity, d.daily_activity, d.activity_by_country, d.activity_by_place], [[], [], [], []]);
   assert.equal(d.totals.topic_views_30d, 0);
   assert.equal(d.totals.opens_30d, 0);
+  assert.equal(d.quarantine.passages, quarantine.passages, "the admin page can say how many passages are hidden");
+  assert.equal(d.quarantine.chunks, quarantine.chunks.length);
 });
 
 test("stats: page views are counted apart from searches and actions", { skip }, async () => {

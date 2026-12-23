@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { route } from "../../src/lib.js";
 import { EMBEDDING, queryText } from "../../functions/_lib/embedding.js";
 import corpus from "../../functions/_lib/corpus.json" with { type: "json" };
-import { authorOf } from "../../functions/api/semantic.js";
+import { authorOf, QUARANTINED } from "../../functions/api/semantic.js";
 import { resetRulesCache } from "../../functions/_lib/rules.js";
 
 const DIMS = EMBEDDING.dimensions;
@@ -112,4 +112,38 @@ test("with no DB binding or a failing one, search still works and nothing is hid
   try { r = await search("?q=prayer", makeEnv({ dbThrows: true })); } finally { console.error = err; }
   assert.deepEqual(r.body.ids, ["c1", "c2", "c3"]);
   assert.ok(logged.every((m) => !m.includes("prayer")), "the query is never logged");
+});
+
+// ---- quarantine: garbled OCR chunks (functions/_lib/quarantine.json) never reach a reader ----
+const BAD = [...QUARANTINED][0], BAD_ID = "c" + BAD;
+
+test("quarantine: a quarantined chunk is dropped before the rescore and the answer still fills up from good chunks", async () => {
+  const good = Array.from({ length: 12 }, (_, i) => i + 1);
+  const approx = [{ id: BAD_ID, score: 0.99 }, ...good.map((n, i) => ({ id: "c" + n, score: 0.95 - i * 0.01 }))];
+  const exact = Object.fromEntries(approx.map((m) => [m.id, m.score]));
+  const env = makeEnv({ approx, exact, rules: [] });
+  const { res, body } = await search("?q=forgiving%20enemies", env);
+  assert.equal(res.status, 200);
+  assert.ok(!body.ids.includes(BAD_ID));
+  assert.equal(body.ids.length, 12, "all the good chunks are kept, so the page can still show 10 and 30");
+  assert.ok(![].concat(...env.calls.get).includes(BAD_ID), "no vector is even fetched for it");
+});
+
+test("quarantine: an editor pin cannot bring a quarantined chunk back (search pin and topic pin)", async () => {
+  const exact = { c1: 0.9, c2: 0.85, c3: 0.83, [BAD_ID]: 0.99 };
+  let r = await search("?q=prayer", makeEnv({ rules: [rule({ kind: "pin", scope: "search", q: "prayer", chunk: BAD_ID })], exact }));
+  assert.deepEqual(r.body.ids, ["c1", "c2", "c3"]);
+  const topic = Object.keys(corpus.topic_passages).find((t) => corpus.topic_passages[t].length === 40);
+  const env = makeEnv({ rules: [rule({ kind: "pin", scope: "topic", topic, chunk: BAD_ID })], exact: Object.fromEntries(corpus.topic_passages[topic].map((x) => ["c" + x, 0.5]).concat([[BAD_ID, 0.99]])) });
+  r = await search("?q=prayer&topic=" + topic, env);
+  assert.equal(r.body.ids.length, 40);
+  assert.ok(!r.body.ids.includes(BAD_ID));
+  assert.ok(![].concat(...env.calls.get).includes(BAD_ID));
+});
+
+test("quarantine: the public rules never list a quarantined chunk, even one an editor pinned", async () => {
+  const { publicRules } = await import("../../functions/_lib/rules.js");
+  const rules = [rule({ id: 1, kind: "pin", scope: "topic", topic: "prayer", chunk: BAD_ID }), rule({ id: 2, kind: "pin", scope: "topic", topic: "prayer", chunk: "c5" })];
+  assert.deepEqual(publicRules(rules, QUARANTINED).topic_pin, { prayer: [5] });
+  assert.deepEqual(publicRules(rules).topic_pin, { prayer: [BAD, 5] }, "without a quarantine list nothing changes");
 });

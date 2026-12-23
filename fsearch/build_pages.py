@@ -7,6 +7,7 @@ import sys
 from urllib.parse import quote
 
 from . import NAME, REPO_URL, ROOT, SITE_URL, miniyaml, utf8_stdout
+from . import quarantine
 from .chunk import corpus_passages
 from .index import read_chunks, read_site
 
@@ -261,6 +262,10 @@ def build_topics_index(data_dir, out_dir):
     return sum(1 for t in topics if t["count"])
 
 
+QUARANTINE_NOTE = ('<br><span class="small sans muted">Some passages are hidden because the scanned text is garbled; '
+                   'a clean transcription is being prepared.</span>')
+
+
 def volume_stats(passages):
     """{slug: (passage count, [authors in order of appearance])} from the committed passages."""
     out = {}
@@ -299,12 +304,17 @@ def sources_page(name, volumes, manifest, latin):
     head_row = ('<thead><tr><th scope="col">Volume</th><th scope="col">Author(s)</th><th scope="col">Translator / editor</th>'
                 '<th scope="col">Year</th><th scope="col" class="n">Passages</th><th scope="col">Status</th></tr></thead>')
 
+    try:
+        hidden_volumes = set(quarantine.VOLUMES) if quarantine.load()["chunks"] else set()
+    except (OSError, ValueError, KeyError):
+        hidden_volumes = set()
+
     def row(rec, count, authors, status):
         mark = ""
         if rec["slug"] in latin_slugs:
             mark = ' <sup><a href="#latin" aria-label="Note on Latin West writers">&dagger;</a></sup>'
         return ("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td class=\"n\">%s</td><td>%s%s</td></tr>" % (
-            esc(rec["title"]), esc("; ".join(authors) if authors else clean_authors(rec["author"])),
+            esc(rec["title"]) + (QUARANTINE_NOTE if rec["slug"] in hidden_volumes else ""), esc("; ".join(authors) if authors else clean_authors(rec["author"])),
             esc(TRANSLATORS.get(rec["slug"], "—")), esc(str(rec.get("year") or "n.d.")),
             "{:,}".format(count) if count else "—", status, mark))
 

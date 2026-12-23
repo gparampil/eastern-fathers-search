@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { route } from "../../src/lib.js";
 import corpus from "../../functions/_lib/corpus.json" with { type: "json" };
-import { authorOf } from "../../functions/api/semantic.js";
+import { authorOf, QUARANTINED } from "../../functions/api/semantic.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DATA = path.join(ROOT, "site", "data");
@@ -26,8 +26,8 @@ const REQUEST_JS = fs.readFileSync(path.join(ROOT, "site", "request.js"), "utf8"
 const DIMS = 128;
 // The mocked index: a query's matches are 40 chunks spread over the corpus, scores falling from 0.95; chunk n has vector score(n).
 function readShard(k) { return JSON.parse(fs.readFileSync(path.join(DATA, "p", k + ".json"), "utf8")); }
-function firstMultiAfter(n) { for (let m = n; m < SITE.chunks; m++) { if (readShard(Math.floor(m / 16)).chunks[m % 16].text.length > 1) { return m; } } return -1; }
-const SPREAD = SITE ? Array.from({ length: 40 }, (_, i) => (i * 641 + 7) % SITE.chunks) : [];
+function firstMultiAfter(n) { for (let m = n; m < SITE.chunks; m++) { if (!QUARANTINED.has(m) && readShard(Math.floor(m / 16)).chunks[m % 16].text.length > 1) { return m; } } return -1; }
+const SPREAD = SITE ? Array.from({ length: 80 }, (_, i) => (i * 641 + 7) % SITE.chunks).filter((n) => !QUARANTINED.has(n)).slice(0, 40) : [];  // the mocked matches avoid quarantined chunks, as the Worker would drop them
 if (SITE) { SPREAD[2] = firstMultiAfter(9000); }  // one of the first ten cards is a chunk of several passages
 const scoreOf = (n) => { const i = SPREAD.indexOf(n); return i === -1 ? 0.3 : 0.95 - i * 0.002; };
 const { facetTopics } = createRequire(import.meta.url)("../../site/search.js");

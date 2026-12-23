@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { route } from "../../src/lib.js";
 import { EMBEDDING, queryText } from "../../functions/_lib/embedding.js";
 import corpus from "../../functions/_lib/corpus.json" with { type: "json" };
-import { authorOf, cosine, GET_BY_IDS_MAX, MIN_SCORE } from "../../functions/api/semantic.js";
+import { authorOf, cosine, GET_BY_IDS_MAX, MIN_SCORE, QUARANTINED } from "../../functions/api/semantic.js";
 
 const DIMS = EMBEDDING.dimensions;
 // unit vector with a given cosine to e0 = [1, 0, 0, ...]; the query embedding is e0, so its exact score is c
@@ -176,14 +176,14 @@ test("env.SEMANTIC_TIMEOUT_MS overrides the 5 second default", async () => {
 // ---- author and topic filters ----
 const A = corpus.authors[0], Q = "?q=how%20should%20parents%20raise%20children";
 
-test("corpus.json: authors, author_runs and 68 topics of 40 chunks, consistent with each other", () => {
+test("corpus.json: authors, author_runs and 68 topics of at most 40 chunks, consistent with each other", () => {
   assert.equal(corpus.authors.length, 43);
   assert.match(corpus.v, /^[0-9a-f]{12}$/);
   assert.equal(corpus.author_runs[0][0], 0);
   assert.ok(corpus.author_runs.every((r, i) => i === 0 || r[0] > corpus.author_runs[i - 1][0]));
   assert.ok(corpus.author_runs.every((r) => r[1] >= 0 && r[1] < corpus.authors.length));
   assert.equal(Object.keys(corpus.topic_passages).length, 68);
-  for (const [t, nums] of Object.entries(corpus.topic_passages)) { assert.equal(nums.length, 40, t); assert.equal(new Set(nums).size, 40, t); }
+  for (const [t, nums] of Object.entries(corpus.topic_passages)) { assert.ok(nums.length <= 40 && nums.length >= 30, t); assert.equal(new Set(nums).size, nums.length, t); assert.ok(nums.every((n) => !QUARANTINED.has(n)), t + " holds no quarantined chunk"); }
   assert.ok(JSON.stringify(corpus).length < 40000, "small enough to bundle");
 });
 
@@ -219,7 +219,7 @@ test("an unknown author or topic is a 400 and nothing is sent to the model", asy
   }
 });
 
-const TOPIC = Object.keys(corpus.topic_passages)[0];
+const TOPIC = Object.keys(corpus.topic_passages).find((t) => corpus.topic_passages[t].length === 40);  // a topic with no quarantined chunk
 const NUMS = corpus.topic_passages[TOPIC];
 function topicEnv(scoreOf, opts = {}) {
   const env = makeEnv();

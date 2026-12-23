@@ -30,6 +30,7 @@ import sys
 
 from . import NAME, ROOT, utf8_stdout
 from .chunk import corpus_chunks
+from . import quarantine
 from .embedding import PILOT
 from .semantic import CHUNK_TAGS_PATH, load_chunk_tags
 from .tag import load_passages, load_vocab
@@ -214,6 +215,7 @@ def build_site(passages, chunks, topics, topic_chunks):
     """(site.json object, [shard objects]) for the chunk list. topic_chunks: {topic id: [chunk number, ...] best first}."""
     authors = sorted({p["author"] for p in passages})
     a_idx = {a: i for i, a in enumerate(authors)}
+    topic_chunks = quarantine.drop_from_topics(topic_chunks, quarantine.compute(passages, chunks)[0])  # garbled OCR chunks are filed under no topic
     records = [chunk_record(c, a_idx) for c in chunks]
     v = corpus_version(chunks)
     shards = [{"v": v, "k": k, "chunks": records[k * SHARD:(k + 1) * SHARD]} for k in range((len(records) + SHARD - 1) // SHARD)]
@@ -323,6 +325,8 @@ def main(argv=None):
     site, shards = build_site(passages, chunks, topics, topic_chunks)
     total = write_site(site, shards, args.out)
     mod = worker_module(site)
+    numbers, _ = quarantine.compute(passages, chunks)
+    quarantine.write(quarantine.build_record(site["v"], chunks, numbers))
     with open(args.worker_module, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(mod, fh, ensure_ascii=False, separators=(",", ":"))
         fh.write("\n")

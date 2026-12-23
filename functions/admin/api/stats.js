@@ -1,5 +1,6 @@
 // GET /admin/api/stats: numbers for the dashboard.
 import { requireAccess } from "../../_lib/access.js";
+import quarantine from "../../_lib/quarantine.json" with { type: "json" };
 
 function cutoff(days, now = new Date()) {
   return new Date(now.getTime() - days * 86400000).toISOString().slice(0, 16) + "Z";
@@ -39,6 +40,7 @@ export async function onRequest({ request, env }) {
   ]);
   const body = {
     generated: new Date().toISOString(),
+    quarantine: { chunks: quarantine.chunks.length, passages: quarantine.passages },  // garbled OCR hidden from readers (fsearch/quarantine.py); not from the database
     totals: Object.assign({}, totals.results[0], { topic_views_30d: (act30.results[0] || {}).topic_views_30d || 0, opens_30d: (act30.results[0] || {}).opens_30d || 0, views_30d: (act30.results[0] || {}).views_30d || 0 }),
     top_searches: { d7: s7.results, d30: s30.results },
     top_zero_searches: { d7: z7.results, d30: z30.results },

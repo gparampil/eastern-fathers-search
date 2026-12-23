@@ -101,12 +101,12 @@ export function applyRules(matches, ctx, rules) {
 }
 
 /** What the public may see: chunk numbers only. Never a search wording, term, expansion or note. */
-export function publicRules(rules) {
+export function publicRules(rules, quarantined) {
   const hide = [], topic_hide = {}, topic_pin = {};
   const add = (o, k, n) => { (o[k] = o[k] || []); if (!o[k].includes(n)) { o[k].push(n); } };
   for (const r of (rules || []).slice().sort((a, b) => a.id - b.id)) {
     const n = chunkNo(r.chunk);
-    if (n < 0) { continue; }
+    if (n < 0 || (quarantined && quarantined.has(n))) { continue; }  // a quarantined chunk is hidden anyway and can never be pinned
     if (r.kind === "hide" && r.scope === "everywhere") { if (!hide.includes(n)) { hide.push(n); } }
     else if (r.kind === "hide" && r.scope === "topic" && r.topic) { add(topic_hide, r.topic, n); }
     else if (r.kind === "pin" && r.scope === "topic" && r.topic) { add(topic_pin, r.topic, n); }

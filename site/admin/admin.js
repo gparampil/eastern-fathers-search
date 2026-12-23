@@ -177,6 +177,9 @@
     tiles.appendChild(tile(tot.requests || 0, "Requests, all"));
     tiles.appendChild(tile(tot.events || 0, "Events recorded, all time"));
     root.appendChild(tiles);
+    if (d.quarantine && d.quarantine.passages) {
+      root.appendChild(el("p", d.quarantine.passages.toLocaleString("en-US") + " passages hidden pending clean replacement texts", "muted"));
+    }
     var g = el("div", null, "admin-grid");
     g.appendChild(requestsTable(d.requests));
     var q = [{ key: "q", label: "Search" }, { key: "n", label: "Times", num: true }];
