@@ -343,6 +343,7 @@ body[data-view="results"] [data-home] { display: none !important; }
 .filter-body .topic-list button:hover { background: var(--paper-2); }
 .filter-body .topic-list button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .filter-body .linkbtn { margin-left: 0; }
+.filter-body .linkbtn[hidden] { display: none; } /* .linkbtn sets display, which would otherwise override the hidden attribute */
 .notice { font: var(--t-sm)/1.5 var(--sans); color: var(--muted); border-left: 3px solid var(--rule); padding: var(--s1) var(--s3); margin: 0 0 var(--s4); max-width: var(--measure); }
 .sem-pending:empty { display: none; }
 .sem-pending { border-top: 0; padding: 0 0 var(--s4); }

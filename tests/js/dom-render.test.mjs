@@ -138,7 +138,8 @@ test("topic rail: hidden on the home view, then lists the topics of the results 
     assert.equal(toggle.textContent, "Show fewer");
   }
   assert.equal(h.$("#topic-fieldset a.more").getAttribute("href"), "topics/");
-  assert.equal(h.$("#topic-clear").hidden, true);
+  assert.equal(h.$("#topic-clear").hidden, true, "no topic chosen: no Clear topic button");
+  assert.match(fs.readFileSync(path.join(ROOT, "site", "style.css"), "utf8"), /\.filter-body \.linkbtn\[hidden\]\s*\{\s*display:\s*none/, "the hidden attribute is not overridden by .linkbtn's display");
   h.w.close();
 });
 
