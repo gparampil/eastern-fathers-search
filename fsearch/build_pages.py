@@ -24,7 +24,7 @@ TRANSLATORS = {
     "npnf2-08-basil": "Eds. Philip Schaff and Henry Wace",
     "npnf2-13-ephrem-aphrahat": "J. B. Morris, A. E. Johnston, J. T. S. Stopford (Ephrem); J. Gwynn (Aphrahat). Eds. Schaff and Wace",
     "cyril-alexandria-commentary-john-vol1-pusey": "Pusey",
-    "cyril-alexandria-commentary-john-vol2-pusey": "Pusey",
+    "cyril-alexandria-commentary-john-vol2-pusey": "Thomas Randell (tr.); P. E. Pusey (ed.)",  # LFC 48, 1885: Randell translated; Pusey edited the Greek and his name stayed on the series
     "cyril-alexandria-commentary-luke-payne-smith-vol1": "Payne Smith",
     "cyril-alexandria-commentary-luke-payne-smith-vol2": "Payne Smith",
     "eusebius-proof-of-the-gospel-ferrar-vol1": "Ferrar",
