@@ -581,8 +581,9 @@
   function renderBrowse(state, mine, retry) {
     var box = clearResults(), info = topicInfo(state.topic);
     shownScores = Object.create(null);
+    drawTopics(null);
     if (!info) {
-      box.appendChild(el("p", "muted sans", "Type a question or a phrase, or pick a topic in Filters."));
+      box.appendChild(el("p", "muted sans", "Type a question or a phrase, or pick a topic from the topics on the home page."));
       return Promise.resolve({ status: "prompt", total: 0 });
     }
     var a = authorIndex(state);
@@ -602,6 +603,7 @@
   function renderSemantic(state, res, mine, onRetry) {
     var box = clearResults();
     if (resultState(res && !res.updated ? res.nums : null) === "error") {
+      drawTopics(null);
       if (res && res.updated) { noteBox(box, UPDATED_TEXT); return Promise.resolve({ status: "updated", total: -1 }); }
       errorBox(box, onRetry);
       return Promise.resolve({ status: "error", total: -1 });
@@ -609,6 +611,7 @@
     var ids = res.nums, info = topicInfo(state.topic);
     shownScores = res.scores || Object.create(null);
     if (info) { topicNote(box, info); }
+    drawTopics(ids.length ? facetNums(state, res) : null);
     if (!ids.length) {
       if (info || authorIndex(state) !== null) { noteBox(box, "No passages related to this search are in the author or topic you chose. Clear a filter to see more."); }
       else { zeroResult(box, state.q); }
@@ -698,12 +701,13 @@
   function run() {
     var s = current(), mine = ++runSeq, problem;
     showPending(false);
-    drawTopics();
+    updateFilterCount();
     setView(s);
     function retry() { if (flow) { flow.retry(); } }
     if (!s.q) { return renderBrowse(s, mine, retry); }
     problem = queryProblem(s.q, EFS && EFS.isSensitive);
     if (problem) {
+      drawTopics(null);
       noteBox(clearResults(), PROBLEM_TEXT[problem]);
       return Promise.resolve({ status: "rejected", total: -1 });
     }
@@ -763,39 +767,79 @@
   }
 
   var TOPICS_SHOWN = 8;
-  /* Topic filter in the rail: the selected topic and the largest topics, or all of them (A to Z) when expanded. */
-  function drawTopics() {
-    var ul = els.topicList, all = idx.topics.filter(function (t) { return t.count; }), list;
-    while (ul.firstChild) { ul.removeChild(ul.firstChild); }
-    if (els.topicsOpen) {
-      list = all.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
-    } else {
-      list = all.slice().sort(function (a, b) { return (b.count - a.count) || (a.id < b.id ? -1 : 1); }).slice(0, TOPICS_SHOWN);
-      var sel = all.filter(function (t) { return t.id === els.topicSel; })[0];
-      if (sel && list.indexOf(sel) === -1) { list.unshift(sel); }
+  /* chunk number -> topic ids, inverted once from site.json's topic_passages (the same lists the topic pages and the topic filter use). */
+  var topicsByChunk = null;
+  function chunkTopics() {
+    if (!topicsByChunk) {
+      topicsByChunk = Object.create(null);
+      Object.keys(idx.topic_passages).forEach(function (t) {
+        idx.topic_passages[t].forEach(function (n) { (topicsByChunk[n] = topicsByChunk[n] || []).push(t); });
+      });
     }
+    return topicsByChunk;
+  }
+  /* The topics of a result set: [{ id, name, count }] where count is how many of the chunks `nums` are filed under the topic,
+     most first, then by name. byChunk is chunk number -> topic ids; topics is the site's topic list (id, name). */
+  function facetTopics(nums, byChunk, topics) {
+    var counts = Object.create(null), names = Object.create(null), out = [];
+    topics.forEach(function (t) { names[t.id] = t.name; });
+    nums.forEach(function (n) { (byChunk[n] || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+    Object.keys(counts).forEach(function (t) { out.push({ id: t, name: names[t] || t, count: counts[t] }); });
+    return out.sort(function (a, b) { return (b.count - a.count) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  }
+  /* The chunks whose topics the rail counts: the unfiltered answer to this query (and author) when a topic is chosen and that
+     answer is cached, so the other topics stay offered; otherwise the answer on screen. */
+  function facetNums(state, res) {
+    if (state.topic) {
+      var base = semCache[semKey({ q: state.q, topic: "", author: state.author })];
+      if (base && base.nums) { return base.nums.slice(0, MAX_RESULTS); }
+    }
+    return res && res.nums ? res.nums.slice(0, MAX_RESULTS) : null;
+  }
+  function updateFilterCount() {
+    var n = (els.topicSel ? 1 : 0) + (els.author.value ? 1 : 0);
+    els.filterN.textContent = String(n);
+    els.filterN.hidden = !n;
+  }
+  /* "Topics in these results": the topics of the chunks `nums` (null: no result set, so only a chosen topic is shown), with
+     counts. The chosen topic is always listed and can be cleared; the section is hidden when there is nothing to show. */
+  function drawTopics(nums) {
+    var ul = els.topicList, facets = nums ? facetTopics(nums, chunkTopics(), idx.topics) : [], list, sel = null;
+    els.facetNums = nums;
+    while (ul.firstChild) { ul.removeChild(ul.firstChild); }
+    var info = topicInfo(els.topicSel);
+    if (info) {
+      sel = facets.filter(function (t) { return t.id === info.id; })[0] || { id: info.id, name: info.name, count: null };
+      if (facets.indexOf(sel) === -1) { facets.unshift(sel); }
+    }
+    els.topicFieldset.hidden = !facets.length;
+    list = els.topicsOpen ? facets : facets.slice(0, TOPICS_SHOWN);
+    if (sel && list.indexOf(sel) === -1) { list.unshift(sel); }
     ul.className = "topic-list" + (els.topicsOpen ? " all" : "");
     list.forEach(function (t) {
-      var li = document.createElement("li"), b = el("button", null, t.name);
+      var li = document.createElement("li"), b = el("button", null, t.name + (t.count === null ? "" : " (" + t.count + ")"));
       b.type = "button";
       b.setAttribute("aria-pressed", String(els.topicSel === t.id));
       b.setAttribute("data-topic", t.id);
       b.addEventListener("click", function () {
         els.topicSel = els.topicSel === t.id ? "" : t.id;
         if (els.topicSel) { if (EFS) { EFS.trackFilter("topic", t.id); } }
+        els.refocus = t.id;
         flow.filter();
-        var again = ul.querySelector('[data-topic="' + t.id + '"]');
-        if (again) { again.focus({ preventScroll: true }); }
       });
       li.appendChild(b);
       ul.appendChild(li);
     });
-    els.topicToggle.hidden = all.length <= TOPICS_SHOWN;
-    els.topicToggle.textContent = els.topicsOpen ? "Show fewer topics" : "Show all " + all.length + " topics";
+    els.topicToggle.hidden = facets.length <= TOPICS_SHOWN;
+    els.topicToggle.textContent = els.topicsOpen ? "Show fewer" : "Show " + (facets.length - TOPICS_SHOWN) + " more";
     els.topicToggle.setAttribute("aria-expanded", String(!!els.topicsOpen));
-    var n = (els.topicSel ? 1 : 0) + (els.author.value ? 1 : 0);
-    els.filterN.textContent = String(n);
-    els.filterN.hidden = !n;
+    els.topicClear.hidden = !sel;
+    if (els.refocus) {
+      var again = ul.querySelector('[data-topic="' + els.refocus + '"]');
+      els.refocus = "";
+      if (again) { again.focus({ preventScroll: true }); }
+    }
+    updateFilterCount();
   }
 
   /* Home layout (hero, topic grid) when there is neither a query nor a topic; the results layout otherwise. */
@@ -836,6 +880,8 @@
     els.zeroExtra = document.getElementById("zero-extra");
     els.suggest = document.getElementById("results-suggest");
     els.topicToggle = document.getElementById("topic-toggle");
+    els.topicFieldset = document.getElementById("topic-fieldset");
+    els.topicClear = document.getElementById("topic-clear");
     els.filterN = document.getElementById("filter-n");
     els.filters = document.getElementById("filters");
     els.pending = el("div", "sem-pending");
@@ -858,7 +904,12 @@
           var o = document.createElement("option"); o.value = a; o.textContent = a; els.author.appendChild(o);
         });
         applyState(readState());
-        els.topicToggle.addEventListener("click", function () { els.topicsOpen = !els.topicsOpen; drawTopics(); });
+        els.topicToggle.addEventListener("click", function () { els.topicsOpen = !els.topicsOpen; drawTopics(els.facetNums || null); });
+        els.topicClear.addEventListener("click", function () {
+          els.topicSel = "";
+          els.refocus = "";
+          flow.filter();
+        });
         var mq = window.matchMedia ? window.matchMedia("(min-width: 54rem)") : null;
         if (mq) {
           els.filters.open = mq.matches || !!(els.topicSel || els.author.value);
@@ -893,7 +944,7 @@
   if (typeof document !== "undefined") { document.addEventListener("DOMContentLoaded", init); }
   if (typeof module !== "undefined") {
     module.exports = {
-      makeSearchFlow: makeSearchFlow, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
+      makeSearchFlow: makeSearchFlow, facetTopics: facetTopics, fold: fold, stem: stem, fetchSemantic: fetchSemantic,
       queryProblem: queryProblem, resultState: resultState, countLine: countLine, pagerState: pagerState, drawCardsForTest: drawCards, cleanQuery: cleanQuery,
       makeShardLoader: makeShardLoader, browseIds: browseIds, semanticUrl: semanticUrl, chunkNumber: chunkNumber, authorOf: authorOf, bestText: bestText,
       QUERY_LIMITS: { min: MIN_QUERY_CHARS, max: MAX_QUERY_CHARS }, PROBLEM_TEXT: PROBLEM_TEXT, ERROR_TEXT: ERROR_TEXT,

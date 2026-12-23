@@ -78,9 +78,11 @@
           <label class="sr" for="author">Author</label>
           <select id="author"><option value="">All authors</option></select>
         </fieldset>
-        <fieldset><legend>Topic</legend>
+        <fieldset id="topic-fieldset" hidden><legend>Topics in these results</legend>
           <ul class="topic-list" id="topic-list"></ul>
-          <button type="button" class="linkbtn" id="topic-toggle" aria-expanded="false" hidden>Show all topics</button>
+          <button type="button" class="linkbtn" id="topic-toggle" aria-expanded="false" hidden>Show more</button>
+          <button type="button" class="linkbtn" id="topic-clear" hidden>&times; Clear topic</button>
+          <a class="more" href="topics/">Browse all topics &rarr;</a>
         </fieldset>
       </div>
     </details>

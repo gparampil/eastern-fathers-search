@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { route } from "../../src/lib.js";
 import corpus from "../../functions/_lib/corpus.json" with { type: "json" };
 import { authorOf } from "../../functions/api/semantic.js";
@@ -29,6 +30,8 @@ function firstMultiAfter(n) { for (let m = n; m < SITE.chunks; m++) { if (readSh
 const SPREAD = SITE ? Array.from({ length: 40 }, (_, i) => (i * 641 + 7) % SITE.chunks) : [];
 if (SITE) { SPREAD[2] = firstMultiAfter(9000); }  // one of the first ten cards is a chunk of several passages
 const scoreOf = (n) => { const i = SPREAD.indexOf(n); return i === -1 ? 0.3 : 0.95 - i * 0.002; };
+const { facetTopics } = createRequire(import.meta.url)("../../site/search.js");
+function chunkTopicsOf() { const m = {}; for (const [t, ns] of Object.entries(SITE.topic_passages)) { for (const n of ns) { (m[n] = m[n] || []).push(t); } } return m; }
 const unit = (c) => { const v = new Array(DIMS).fill(0); v[0] = c; v[1] = Math.sqrt(1 - c * c); return v; };
 
 function makeEnv(log) {
@@ -113,13 +116,81 @@ test("home: the source note states the real corpus size", { skip }, async () => 
   h.w.close();
 });
 
-test("topic filter buttons show the topic name only, no passage count", { skip }, async () => {
+test("topic rail: hidden on the home view, then lists the topics of the results with counts, biggest first", { skip }, async () => {
   const h = await boot();
+  assert.equal(h.$("#topic-fieldset").hidden, true, "nothing to show before a search");
+  await h.search("forgiving enemies");
+  const fs = h.$("#topic-fieldset");
+  assert.equal(fs.hidden, false);
+  assert.equal(fs.querySelector("legend").textContent, "Topics in these results");
+  const expect = facetTopics(SPREAD.slice(0, 30), chunkTopicsOf(), SITE.topics);  // all 30 results, not the 10 drawn
+  assert.ok(expect.length > 0, "the mocked results are filed under topics");
   const buttons = h.$$("#topic-list button[data-topic]");
-  assert.ok(buttons.length > 0, "the topic rail has topic buttons");
-  for (const b of buttons) {
-    assert.doesNotMatch(b.textContent, /\d/, "no digits in: " + b.textContent);
+  assert.equal(buttons.length, Math.min(8, expect.length));
+  buttons.forEach((b, i) => assert.equal(b.textContent, expect[i].name + " (" + expect[i].count + ")"));
+  for (let i = 1; i < expect.length; i++) { assert.ok(expect[i - 1].count > expect[i].count || (expect[i - 1].count === expect[i].count && expect[i - 1].name <= expect[i].name)); }
+  const toggle = h.$("#topic-toggle");
+  assert.equal(toggle.hidden, expect.length <= 8);
+  if (expect.length > 8) {
+    assert.equal(toggle.textContent, "Show " + (expect.length - 8) + " more");
+    click(h, toggle);
+    assert.equal(h.$$("#topic-list button[data-topic]").length, expect.length);
+    assert.equal(toggle.textContent, "Show fewer");
   }
+  assert.equal(h.$("#topic-fieldset a.more").getAttribute("href"), "topics/");
+  assert.equal(h.$("#topic-clear").hidden, true);
+  h.w.close();
+});
+
+test("topic rail: a click narrows to the topic (URL, server, one analytics event), keeps the topic selected, and Clear topic removes it", { skip }, async () => {
+  const h = await boot();
+  await h.search("forgiving enemies");
+  const first = h.$("#topic-list button[data-topic]"), topic = first.getAttribute("data-topic");
+  const before = h.$$("#topic-list button[data-topic]").map((b) => b.getAttribute("data-topic"));
+  click(h, first);
+  await settle(h.w);
+  assert.equal(h.w.location.search, "?q=forgiving+enemies&topic=" + topic);
+  assert.match(h.log.api.at(-1), new RegExp("&topic=" + topic + "$"));
+  assert.deepEqual(h.log.tracked.filter((t) => t[0] === "filter"), [["filter", "topic", topic]]);
+  const sel = h.$("#topic-list button[data-topic=" + topic + "]");
+  assert.equal(sel.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(h.$$("#topic-list button[data-topic]").map((b) => b.getAttribute("data-topic")), before, "the other topics stay offered");
+  assert.equal(h.$("#topic-clear").hidden, false);
+  assert.match(h.$("#topic-clear").textContent, /Clear topic/);
+  click(h, h.$("#topic-clear"));
+  await settle(h.w);
+  assert.equal(h.w.location.search, "?q=forgiving+enemies");
+  assert.equal(h.$("#topic-clear").hidden, true);
+  assert.equal(h.$("#topic-list button[aria-pressed=true]"), null);
+  assert.equal(h.log.tracked.filter((t) => t[0] === "filter").length, 1, "clearing sends no filter event");
+  h.w.close();
+});
+
+test("topic rail: a topic chosen from the address stays listed and clearable without a query", { skip }, async () => {
+  const h = await boot("https://site.test/?topic=prayer");
+  const sel = h.$("#topic-list button[data-topic=prayer]");
+  assert.ok(sel && sel.getAttribute("aria-pressed") === "true");
+  assert.equal(h.$("#topic-fieldset").hidden, false);
+  click(h, h.$("#topic-clear"));
+  await settle(h.w);
+  assert.equal(h.$("#topic-fieldset").hidden, true, "nothing to show once the topic is cleared");
+  h.w.close();
+});
+
+test("facetTopics: counts every result, most first, ties by name, unknown chunks ignored", () => {
+  const topics = [{ id: "a", name: "Zeal" }, { id: "b", name: "Alms" }, { id: "c", name: "Mercy" }];
+  const by = { 1: ["a", "b"], 2: ["b", "c"], 3: ["a"], 4: ["c"], 5: ["b"] };
+  assert.deepEqual(facetTopics([1, 2, 3, 4, 5, 99], by, topics), [
+    { id: "b", name: "Alms", count: 3 }, { id: "c", name: "Mercy", count: 2 }, { id: "a", name: "Zeal", count: 2 }].sort((x, y) => y.count - x.count || (x.name < y.name ? -1 : 1)));
+  assert.deepEqual(facetTopics([], by, topics), []);
+  assert.deepEqual(facetTopics([99], by, topics), []);
+});
+
+test("topic rail: hidden when no result is filed under a topic", { skip }, async () => {
+  const h = await boot();
+  h.log.empty = true;
+  await h.search("zzz nothing");
+  assert.equal(h.$("#topic-fieldset").hidden, true);
   h.w.close();
 });
 
@@ -204,26 +275,25 @@ test("topic-only view: no API call, best first, 30 at most with Show more, autho
 test("changing the author or the topic with a query asks the server again, with the filter; the same key is not asked twice", { skip }, async () => {
   const h = await boot();
   await h.search("forgiving enemies");
+  const topic = h.$("#topic-list button[data-topic]").getAttribute("data-topic");  // the rail lists the topics of these results
+  click(h, h.$("[data-topic=" + topic + "]"));
+  await settle(h.w);
+  assert.equal(h.log.api[1], "/api/semantic?q=forgiving%20enemies&topic=" + topic);
+  assert.ok(h.log.getByIds.length >= 1, "the topic ranking went through getByIds");
+  click(h, h.$("[data-topic=" + topic + "]"));  // topic off again: back to the cached unfiltered answer
+  await settle(h.w);
+  assert.equal(h.log.api.length, 2, "cache key query|author|topic: the unfiltered answer is reused");
   const ai = authorOf(corpus.author_runs, SPREAD[0]);
   const sel = h.$("#author");
   sel.value = corpus.authors[ai];
   sel.dispatchEvent(new h.w.Event("change", { bubbles: true }));
   await settle(h.w);
-  assert.equal(h.log.api[1], "/api/semantic?q=forgiving%20enemies&author=" + encodeURIComponent(corpus.authors[ai]));
-  assert.deepEqual(h.log.vec[1].filter, { author: corpus.authors[ai] });
+  assert.equal(h.log.api[2], "/api/semantic?q=forgiving%20enemies&author=" + encodeURIComponent(corpus.authors[ai]));
+  assert.deepEqual(h.log.vec.at(-1).filter, { author: corpus.authors[ai] });
   assert.ok(cardsOf(h).length >= 1 && cardsOf(h).every((c) => c.querySelector(".cite b").textContent === corpus.authors[ai]));
-  const topic = Object.keys(SITE.topic_passages).find((t) => SITE.topic_passages[t].some((n) => authorOf(corpus.author_runs, n) === ai));
-  assert.ok(topic, "some topic has chunks by this author");
-  click(h, h.$("#topic-toggle"));  // the rail shows the 8 biggest topics until expanded
-  click(h, h.$("[data-topic=" + topic + "]"));
-  await settle(h.w);
-  assert.equal(h.log.api[2], "/api/semantic?q=forgiving%20enemies&author=" + encodeURIComponent(corpus.authors[ai]) + "&topic=" + topic);
-  assert.ok(h.log.getByIds.length >= 1, "the topic ranking went through getByIds");
-  click(h, h.$("[data-topic=" + topic + "]"));  // topic off again: back to the cached author-only answer
-  await settle(h.w);
-  assert.equal(h.log.api.length, 3, "cache key query|author|topic: the author-only answer is reused");
   h.w.close();
 });
+
 
 test("a server answer from another deploy shows the reload note and no passages", { skip }, async () => {
   const h = await boot("https://site.test/", { version: "000000000000" });
@@ -473,6 +543,8 @@ test("a topic in the address counts once as a topic choice; a click on a topic b
 test("no topic in the address: nothing is tracked on load, and a click on a topic button sends one filter event; an unknown topic sends none", { skip }, async () => {
   const h = await boot();
   assert.deepEqual(h.log.tracked, []);
+  await h.search("forgiving enemies");
+  assert.equal(h.log.tracked.filter((t) => t[0] === "filter").length, 0, "a search alone sends no filter event");
   click(h, h.$("#topic-list button[data-topic]"));
   await settle(h.w);
   assert.equal(h.log.tracked.filter((t) => t[0] === "filter").length, 1);
