@@ -52,7 +52,7 @@ class Numbering(unittest.TestCase):
         passages, chunks = corpus_chunks()
         again = corpus_chunks()[1]
         self.assertEqual([c["id"] for c in chunks], [c["id"] for c in again])
-        self.assertEqual((len(passages), len(chunks)), (37997, 26381))
+        self.assertEqual((len(passages), len(chunks)), (36227, 26181))
         flat = [pid for c in chunks for pid in c["passage_ids"]]
         self.assertEqual(flat, [p["id"] for p in passages])  # every passage in exactly one chunk, in file order
         self.assertEqual(len({c["id"] for c in chunks}), len(chunks))

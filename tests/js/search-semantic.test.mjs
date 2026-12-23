@@ -22,8 +22,8 @@ test("fetchSemantic: sends the author and topic filters, encoded, only when chos
 
 test("chunkNumber reads c<n> ids and rejects anything else or past the last chunk", () => {
   assert.equal(chunkNumber("c0"), 0);
-  assert.equal(chunkNumber("c26380", 26381), 26380);
-  assert.equal(chunkNumber("c26381", 26381), -1);
+  assert.equal(chunkNumber("c26180", 26181), 26180);
+  assert.equal(chunkNumber("c26181", 26181), -1);
   for (const bad of ["26", "p:1", "c", "c-1", "c1.5", "C3", "c12345678", "", null, undefined]) { assert.equal(chunkNumber(bad), -1, String(bad)); }
 });
 

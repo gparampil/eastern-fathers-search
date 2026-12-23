@@ -1,6 +1,7 @@
 """Quarantine: temporarily hide clearly garbled OCR passages until clean replacement texts arrive.
 
-Scope is the seven OCR-derived volumes in VOLUMES; the clean volumes are never touched, even where the pattern fires.
+Scope is the scanned text still left in the volumes in VOLUMES (for Cyril on Luke vol. 1 only Sermons 66 onward); clean
+text is never touched, even where the pattern fires.
 A passage is garbled when its text has at least THRESHOLD matches of PATTERN (replacement characters, markup and
 scan debris, "Digitized by Google" stamps). The unit of search is the chunk (fsearch/chunk.py merges consecutive
 passages), so a chunk is quarantined when ANY passage in it is garbled.
@@ -26,14 +27,12 @@ from . import ROOT
 from .chunk import corpus_chunks
 
 VOLUMES = (
-    "cyril-alexandria-commentary-john-vol1-pusey",
-    "cyril-alexandria-commentary-john-vol2-pusey",
     "cyril-alexandria-commentary-luke-payne-smith-vol1",
     "cyril-alexandria-commentary-luke-payne-smith-vol2",
-    "eusebius-proof-of-the-gospel-ferrar-vol1",
-    "eusebius-proof-of-the-gospel-ferrar-vol2",
     "narsai-liturgical-homilies-connolly",
 )
+# A volume that is only partly replaced by a clean transcription: {slug: first sermon that is still scanned text}.
+SCANNED_FROM_SERMON = {"cyril-alexandria-commentary-luke-payne-smith-vol1": 66}
 PATTERN = re.compile("[\ufffd#*^\\\\|~<>{}_@=]|Digitized|Google")
 THRESHOLD = 3
 REASON = "garbled OCR text, hidden pending a clean replacement"
@@ -44,9 +43,20 @@ def is_garbled(text):
     return len(PATTERN.findall(text)) >= THRESHOLD
 
 
+def in_scope(passage):
+    """True for a passage that is still scanned (OCR) text."""
+    source = passage.get("source")
+    if source not in VOLUMES:
+        return False
+    if source in SCANNED_FROM_SERMON:
+        m = re.match(r"Sermons? (\d+)", passage.get("unit") or "")
+        return bool(m) and int(m.group(1)) >= SCANNED_FROM_SERMON[source]
+    return True
+
+
 def passage_garbled(passage):
-    """Only passages of the seven OCR volumes can be garbled; any other volume is never touched."""
-    return passage.get("source") in VOLUMES and is_garbled(passage["text"])
+    """Only scanned (OCR) passages can be garbled; a clean volume or a replaced part of one is never touched."""
+    return in_scope(passage) and is_garbled(passage["text"])
 
 
 def compute(passages, chunks):

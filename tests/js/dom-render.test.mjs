@@ -110,7 +110,7 @@ const view = (h) => h.w.document.body.getAttribute("data-view");
 test("home: the source note states the real corpus size", { skip }, async () => {
   const h = await boot();
   assert.equal(view(h), "home");
-  assert.match(h.$("#source-note").textContent, /^Searches 28 volumes of public-domain translations \(37,997 passages by 43 authors\)\. See Sources\.$/);
+  assert.match(h.$("#source-note").textContent, /^Searches 28 volumes of public-domain translations \(36,227 passages by 43 authors\)\. See Sources\.$/);
   assert.equal(h.$$("#topic-grid li").length, 12);
   assert.equal(h.log.shards.length, 0, "the home page loads no shard");
   h.w.close();

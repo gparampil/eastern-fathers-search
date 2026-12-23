@@ -426,12 +426,12 @@ STATUS_SKIPPED = {
 STATUS.update(STATUS_SKIPPED)
 _OCR = "Google Books or archive.org OCR: doubled spaces, margin notes, page-foot notes and some garbled words remain; paragraphs that look like OCR garbage are dropped. "
 STATUS.update({
-    "cyril-alexandria-commentary-john-vol1-pusey": ("usable with issues", _OCR + "Books 1-6 of the Commentary on John with chapter headings (garbled numerals repaired by order). Pusey's prefaces and tables of contents left out."),
-    "cyril-alexandria-commentary-john-vol2-pusey": ("usable with issues", _OCR + "Books 7-12 of the Commentary on John; Pusey's prefaces and the Greek-words index left out. Some chapter headings are unreadable, so those chapters sit under their book."),
-    "cyril-alexandria-commentary-luke-payne-smith-vol1": ("usable with issues", _OCR + "Sermons 1-80 on Luke (the translation by R. Payne Smith). The source lost many sermon headings, so some units cover a run of sermons (labelled, for example, Sermons 12-32)."),
+    "cyril-alexandria-commentary-john-vol1-pusey": ("good", "Text from the tertullian.org transcription (public domain). Books 1-6 of the Commentary on John (John 1-8), with chapter headings; prefaces, notes and tables of contents left out."),
+    "cyril-alexandria-commentary-john-vol2-pusey": ("good", "Text from the tertullian.org transcription (public domain). The rest of Book 6 and Books 7-12 of the Commentary on John (John 9-21), including Book 6, Chapter 1; prefaces, notes and indexes left out."),
+    "cyril-alexandria-commentary-luke-payne-smith-vol1": ("usable with issues", "Sermons 1-65 from the tertullian.org transcription (public domain); the source has no separate headings for some sermons (13-20, 24, 26, 28, 30-32) and marks gaps in the manuscript, whose asterisks are removed. Sermons 66-80 are still Google Books or archive.org OCR, with garbled passages hidden."),
     "cyril-alexandria-commentary-luke-payne-smith-vol2": ("usable with issues", _OCR + "Sermons 81 onward; some units cover a run of sermons where headings were lost."),
-    "eusebius-proof-of-the-gospel-ferrar-vol1": ("usable with issues", _OCR + "Books 1-5 of the Proof of the Gospel (Ferrar translation, 1920). Chapter headings are partly unreadable; running headers and footnote apparatus are only partly removed."),
-    "eusebius-proof-of-the-gospel-ferrar-vol2": ("usable with issues", _OCR + "Books 6-10; the indexes are left out. Chapter headings are partly unreadable."),
+    "eusebius-proof-of-the-gospel-ferrar-vol1": ("good", "Text from the tertullian.org transcription (public domain). Books 1-5 of the Proof of the Gospel (Ferrar translation, 1920); introduction, notes and indexes left out."),
+    "eusebius-proof-of-the-gospel-ferrar-vol2": ("good", "Text from the tertullian.org transcription (public domain). Books 6-10 of the Proof of the Gospel; notes and indexes left out."),
     "isaac-of-nineveh-mystic-treatises-wensinck": ("usable with issues", _OCR + "Wensinck's translation of the Mystic Treatises. Only some of the 82 treatise numbers survive in the OCR, so units cover runs (labelled, for example, Treatises 6-10). Introduction and Register left out."),
     "narsai-liturgical-homilies-connolly": ("usable with issues", "Connolly's English translation of four Liturgical Homilies (XVII, XXII, XXI, XXXII), cited by paragraph. Connolly's introduction, notes, appendix (Syriac text) and indexes left out; some footnote lines remain."),
 })

@@ -12,7 +12,8 @@ from fsearch.semantic import load_chunk_tags
 from fsearch.tag import load_vocab
 
 CLEAN_SLUG = "npnf1-09-chrysostom-priesthood"
-OCR_SLUG = quarantine.VOLUMES[0]
+OCR_SLUG = "cyril-alexandria-commentary-luke-payne-smith-vol2"
+PART_SLUG = "cyril-alexandria-commentary-luke-payne-smith-vol1"
 
 
 def passage(pid, source, text, unit="u"):
@@ -29,12 +30,14 @@ class Heuristic(unittest.TestCase):
         self.assertTrue(quarantine.is_garbled("a \\ b | c ~ d"))
         self.assertFalse(quarantine.is_garbled("A clean sentence, with (brackets); a colon: and a dash - only."))
 
-    def test_only_the_seven_ocr_volumes_are_in_scope(self):
-        self.assertEqual(len(quarantine.VOLUMES), 7)
-        self.assertEqual({v.split("-")[0] for v in quarantine.VOLUMES}, {"cyril", "eusebius", "narsai"})
+    def test_only_the_scanned_text_is_in_scope(self):
+        self.assertEqual(len(quarantine.VOLUMES), 3)
+        self.assertEqual({v.split("-")[0] for v in quarantine.VOLUMES}, {"cyril", "narsai"})
         garbled = "# # # # #"
         self.assertTrue(quarantine.passage_garbled(passage("p1", OCR_SLUG, garbled)))
         self.assertFalse(quarantine.passage_garbled(passage("p2", CLEAN_SLUG, garbled)), "a clean volume is never touched, even where the pattern fires")
+        for unit, expected in (("Text", False), ("Sermon 1", False), ("Sermons 12-20", False), ("Sermon 65", False), ("Sermon 66", True), ("Sermon 80", True)):
+            self.assertEqual(quarantine.passage_garbled(passage("p3", PART_SLUG, garbled, unit=unit)), expected, unit)
         slugs = {os.path.basename(p)[:-6] for p in glob.glob(os.path.join(ROOT, "data", "passages", "*.jsonl"))}
         self.assertTrue(set(quarantine.VOLUMES) <= slugs)
 
@@ -108,15 +111,15 @@ class Committed(unittest.TestCase):
 
 
 class SourcesPage(unittest.TestCase):
-    def test_each_of_the_seven_volumes_carries_the_note_and_no_other_does(self):
+    def test_each_of_the_three_volumes_carries_the_note_and_no_other_does(self):
         from fsearch import build_pages
         with open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8") as fh:
             manifest = json.load(fh)
         page = build_pages.sources_page("N", build_pages.volume_stats(corpus_chunks()[0]), manifest, [])
         note = "Some passages are hidden because the scanned text is garbled; a clean transcription is being prepared."
-        self.assertEqual(page.count(note), 7)
+        self.assertEqual(page.count(note), 3)
         rows = [r for r in page.split("<tr>") if note in r]
-        self.assertEqual(len(rows), 7)
+        self.assertEqual(len(rows), 3)
 
 
 if __name__ == "__main__":

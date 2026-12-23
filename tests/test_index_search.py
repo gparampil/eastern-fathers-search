@@ -414,7 +414,7 @@ class NewPages(unittest.TestCase):
             manifest = json.load(fh)
         vols = build_pages.volume_stats(corpus_passages())
         page = build_pages.sources_page("N", vols, manifest, [])
-        self.assertIn("28 volumes are searchable (37,997 passages).", page)
+        self.assertIn("28 volumes are searchable (36,227 passages).", page)
         self.assertIn("published between 1859 and 1923", page)
         self.assertNotIn("Coming soon", page)
         self.assertNotIn("three volumes", page.lower())

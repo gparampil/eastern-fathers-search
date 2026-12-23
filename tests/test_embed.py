@@ -122,7 +122,7 @@ class ExportChunks(unittest.TestCase):
 
     def test_the_real_corpus_has_the_documented_counts(self):
         passages, chunks = corpus_chunks()
-        self.assertEqual((len(passages), len(chunks)), (37997, 26381))
+        self.assertEqual((len(passages), len(chunks)), (36227, 26181))
 
     def test_rows_are_numbered_by_chunk_position_and_carry_the_author(self):
         n, rows = self.export(fake_store(self.chunks))
@@ -169,7 +169,7 @@ class ExportChunks(unittest.TestCase):
         if not os.path.exists(path):
             self.skipTest("no local vectors (CI)")
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(embed.export_chunks(os.path.join(d, "v.ndjson")), 26381)
+            self.assertEqual(embed.export_chunks(os.path.join(d, "v.ndjson")), 26181)
 
 
 class LegacyRollback(unittest.TestCase):

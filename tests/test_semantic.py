@@ -156,7 +156,7 @@ class ChunkTags(unittest.TestCase):
 
     def test_the_rule_is_top_40_with_no_floor_and_is_recorded(self):
         meta = json.load(open(os.path.join(ROOT, "data", "tags", "semantic-chunks.meta.json"), encoding="utf-8"))
-        self.assertEqual((meta["top_n"], meta["floor"], meta["dimensions"], meta["chunks"]), (40, None, 128, 26381))
+        self.assertEqual((meta["top_n"], meta["floor"], meta["dimensions"], meta["chunks"]), (40, None, 128, 26181))
         self.assertIn("no global floor", meta["rule"])
 
     def test_selection_is_the_top_n_by_cosine_with_ties_by_chunk_number(self):

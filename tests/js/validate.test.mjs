@@ -79,7 +79,7 @@ test("every passage id in data/passages (so every chunk's first passage id) pass
       n++; longest = Math.max(longest, id.length);
     }
   }
-  assert.equal(n, 37997);
+  assert.equal(n, 36227);
   assert.ok(longest <= 120);
 });
 

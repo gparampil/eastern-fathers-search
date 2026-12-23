@@ -16,7 +16,7 @@ Read this first in a new session. Owner decisions: Cloudflare stays on the free 
 | Latency | Late meaning results merge in place; `Server-Timing` header. Worker time 0.4 to 0.9 s. |
 | 1. Analytics | Country, region and city from `request.cf` (migration 0002, applied remotely); a search is counted once it is finished. |
 | Free-tier study | `docs/free-tier-study.md`: 128 dims with chunks of up to 2,000 chars keeps most of the recall and fits the free limits. |
-| Full corpus staged | 37,997 passages from 28 volumes (`docs/corpus-status.md`). Excluded authors are listed in `data/excluded-authors.yaml`. |
+| Full corpus staged | 36,227 passages from 28 volumes (`docs/corpus-status.md`). Excluded authors are listed in `data/excluded-authors.yaml`. |
 | Full corpus embedded | 26,381 chunks at 128 dims, cached in `data-private/` (1,433 neurons). Tags in `data/tags/semantic-full-128.jsonl`. Switch-over plan in `docs/full-corpus-index-plan.md`. |
 | 3. Design mockups | `mockups/index.html`, waiting for the owner's approval. |
 | 5. Serve the corpus without `passages.json` (built 2026-12-15) | The chunk is the unit: 26,381 chunks, numbered once by `fsearch.chunk.corpus_chunks()`. Static shards `site/data/p/<k>.json` (16 chunks each, 1,649 files, none over 40 KB) loaded on demand; `site.json` 28 KB. All 28 volumes are live in the manifest. Topic tags: `data/tags/semantic-chunks.jsonl`. Worker: author filter (Vectorize metadata), topic ranking (`getByIds`), floor 0.80. Not deployed. |
