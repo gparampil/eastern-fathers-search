@@ -34,8 +34,8 @@ test("the h1 counter counts opening tags only", () => {
   assert.equal(h1Count("<p class=\"sr\" role=\"heading\" aria-level=\"1\">a</p>"), 0);
 });
 
-test("index.html and privacy.html each have exactly one <h1>", () => {
-  for (const name of ["index.html", "privacy.html"]) {
+test("index.html, privacy.html and 404.html each have exactly one <h1>", () => {
+  for (const name of ["index.html", "privacy.html", "404.html"]) {
     const f = path.join(SITE, name);
     const n = h1Count(fs.readFileSync(f, "utf8"));
     assert.equal(n, 1, `${rel(f)} has ${n} <h1> tags, expected 1`);

@@ -45,10 +45,33 @@ UNDER_REVIEW = ("john-of-damascus-orthodox-faith",)
 
 
 PROPER_FIRST_WORDS = {"Eucharist", "Trinity", "Israel", "Persia"}
+# Topic names that read badly mid-sentence as written.
+PHRASE_OVERRIDES = {
+    "Person and work of Christ": "the person and work of Christ",
+    "Eucharist and the Holy Mysteries": "the Eucharist and the Holy Mysteries",
+    "Incarnation": "the Incarnation",
+    "Trinity": "the Trinity",
+    "Resurrection of the dead": "the resurrection of the dead",
+    "Priesthood and pastoral office": "the priesthood and pastoral office",
+    "Bridegroom and the Church as bride": "Christ the Bridegroom and the Church as bride",
+    "Scripture and its interpretation": "Scripture and its interpretation",
+    "Love of God and neighbour": "the love of God and neighbour",
+}
+DESCRIPTION_MAX = 155
+DESCRIPTION_TIERS = (
+    "What the Eastern Fathers wrote about {phrase}, passage by passage with citations. {definition}",
+    "Passages from the Eastern Fathers on {phrase}, with citations. {definition}",
+    "The Eastern Fathers on {phrase}, with citations. {definition}",
+    "Passages from the Eastern Fathers, with citations. {definition}",
+)
+PREVIEW_IMAGE = "img/link-preview-1200x630.jpg"
+PREVIEW_ALT = "Eastern Fathers Search, beside a leaf of the Epistle to the Hebrews from a Byzantine manuscript of 1101"
 
 
 def topic_phrase(topic_name):
     """'Fasting' -> 'fasting'; 'The Church' -> 'the Church'; proper names keep their capital."""
+    if topic_name in PHRASE_OVERRIDES:
+        return PHRASE_OVERRIDES[topic_name]
     first = topic_name.split(" ", 1)[0].strip(",;:")
     if first in PROPER_FIRST_WORDS:
         return topic_name
@@ -59,12 +82,32 @@ def page_title(name, topic):
     return "What the Eastern Fathers say about %s | %s" % (topic_phrase(topic["name"]), name)
 
 
-def page_description(topic, limit=170):
-    text = "Passages on %s from the Eastern Fathers, side by side by author, each with its citation. %s" % (
-        topic_phrase(topic["name"]), topic["definition"])
-    if len(text) > limit:
-        text = text[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + "..."
-    return text
+def page_description(topic):
+    """The first wording that fits in DESCRIPTION_MAX characters. Never cut: an over-long definition fails the build."""
+    definition = topic["definition"].strip()
+    if not definition.endswith("."):
+        definition += "."
+    for tier in DESCRIPTION_TIERS:
+        text = tier.format(phrase=topic_phrase(topic["name"]), definition=definition)
+        if len(text) <= DESCRIPTION_MAX:
+            return text
+    raise ValueError("definition of topic %r is too long for a %d-character description" % (topic["name"], DESCRIPTION_MAX))
+
+
+def json_ld(data):
+    """One JSON-LD block. "<" is escaped so no text in it can close the script element."""
+    return '<script type="application/ld+json">%s</script>' % json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+
+
+def breadcrumbs(*crumbs):
+    """BreadcrumbList from (name, absolute URL) pairs, Home first."""
+    return {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": label, "item": url} for i, (label, url) in enumerate(crumbs, 1)]}
+
+
+def collection_page(site_name, title, desc, url):
+    return {"@type": "CollectionPage", "name": title, "description": desc, "url": url, "inLanguage": "en",
+            "isPartOf": {"@type": "WebSite", "name": site_name, "url": SITE_URL}}
 
 
 def cite_parts(citation, work):
@@ -77,8 +120,9 @@ def cite_parts(citation, work):
     return "", citation
 
 
-def head(name, title, desc, canonical, prefix, og_type="website", noindex=False, body_attrs=""):
-    """Everything up to and including <main>: head, skip link, header and nav. prefix is the path back to the site root."""
+def head(name, title, desc, canonical, prefix, og_type="website", noindex=False, body_attrs="", jsonld=()):
+    """Everything up to and including <main>: head, skip link, header and nav. prefix is the path back to the site root.
+    jsonld: Python objects, one JSON-LD block each."""
     esc = html.escape
     out = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -89,6 +133,12 @@ def head(name, title, desc, canonical, prefix, og_type="website", noindex=False,
            '<meta property="og:type" content="%s"><meta property="og:site_name" content="%s">' % (og_type, esc(name, quote=True)),
            '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
            '<meta property="og:url" content="%s">' % (esc(title, quote=True), esc(desc, quote=True), esc(canonical, quote=True)),
+           '<meta property="og:image" content="%s"><meta property="og:image:width" content="1200">'
+           '<meta property="og:image:height" content="630"><meta property="og:image:alt" content="%s">'
+           '<meta name="twitter:card" content="summary_large_image">' % (esc(SITE_URL + PREVIEW_IMAGE, quote=True), esc(PREVIEW_ALT, quote=True)),
+           '<link rel="icon" href="%sfavicon.ico" sizes="48x48"><link rel="icon" href="%sfavicon.svg" type="image/svg+xml">'
+           '<link rel="apple-touch-icon" href="%sapple-touch-icon.png">' % (prefix, prefix, prefix),
+           "".join(json_ld(d) for d in jsonld),
            '<script src="%stheme-init.js"></script>' % prefix,
            '<link rel="preload" href="%sfonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>'
            '<link rel="stylesheet" href="%sstyle.css"><script src="%stheme.js" defer></script></head><body%s>' % (prefix, prefix, prefix, body_attrs)]
@@ -189,9 +239,15 @@ def page(name, topic, columns, count):
     url = SITE_URL + "topics/" + topic["id"]
     prefix = "../"
     groups = order_groups(columns)
-    out = [head(name, title, desc, url, prefix, "article", body_attrs=' data-topic="%s"' % esc(topic["id"], quote=True)), header(name, prefix, "Topics"),
+    heading = "What the Eastern Fathers say about %s" % topic_phrase(topic["name"])
+    about = collection_page(name, heading, desc, url)
+    about["about"] = {"@type": "Thing", "name": topic["name"]}
+    graph = {"@context": "https://schema.org", "@graph": [
+        breadcrumbs(("Home", SITE_URL), ("Topics", SITE_URL + "topics/"), (topic["name"], url)), about]}
+    out = [head(name, title, desc, url, prefix, "article", body_attrs=' data-topic="%s"' % esc(topic["id"], quote=True), jsonld=(graph,)),
+           header(name, prefix, "Topics"),
            '<div class="topic-head"><p class="small sans muted"><a href="./">All topics</a> / %s</p>' % esc(topic["name"]),
-           "<h1>%s</h1>" % esc(topic["name"]),
+           "<h1>%s</h1>" % esc(heading),
            '<p class="def">%s</p>' % esc(topic["definition"]),
            '<p class="how">%s%s <a href="../?topic=%s">Search within this topic</a>.</p>'
            % (esc(how_filed(count)), (" Showing up to %d per author, closest in meaning first." % PER_AUTHOR) if count else "",
@@ -246,7 +302,10 @@ def topics_index_page(name, topics):
     rows = "".join('<li><a href="../topics/%s"><span class="t-name">%s</span><span class="t-def">%s</span>%s</a></li>'
                    % (esc(t["id"], quote=True), esc(t["name"]), esc(t["definition"]),
                       '' if t["count"] else '<span class="t-def">%s</span>' % NONE_FILED.rstrip(".")) for t in shown)
-    return "".join([head(name, title, desc, SITE_URL + "topics/", "../"), header(name, "../", "Topics"),
+    url = SITE_URL + "topics/"
+    graph = {"@context": "https://schema.org", "@graph": [
+        breadcrumbs(("Home", SITE_URL), ("Topics", url)), collection_page(name, "Topics", desc, url)]}
+    return "".join([head(name, title, desc, url, "../", jsonld=(graph,)), header(name, "../", "Topics"),
                     '<div class="measure"><h1>Topics</h1><p class="lede">%d topics. Each page sets out the passages filed under it, '
                     'side by side by author.</p></div>' % len(shown),
                     '<ul class="topic-grid">%s</ul>' % rows,
@@ -338,7 +397,7 @@ def sources_page(name, volumes, manifest, latin):
            'A. J. Wensinck, d. 1939; R. H. Connolly, d. 1948) died more than 70 years ago, so their work is also out of copyright under '
            'life-plus-70 rules (UK, EU) and India&rsquo;s life-plus-60 rule. If a text here is still protected where you live, email George P at '
            '<a href="mailto:gparampil@hotmail.com">gparampil@hotmail.com</a> and it will be removed.</p>'
-           '<h3>Credits</h3><p class="small">The type is EB Garamond, self-hosted under the SIL Open Font License (licence in <a href="fonts/OFL.txt">fonts/OFL.txt</a>). Home page image: Leaf from the Epistle to the Hebrews, Byzantine, 1101, scribe Joannes Koulix. <a href="https://www.metmuseum.org/art/collection/search/466196">The Metropolitan Museum of Art</a>, 1991.232.15, Open Access (CC0).</p></div>' % esc(span),
+           '<h3>Credits</h3><p class="small">The type is EB Garamond, self-hosted under the SIL Open Font License (licence in <a href="fonts/OFL.txt">fonts/OFL.txt</a>). Home page and link preview image: Leaf from the Epistle to the Hebrews, Byzantine, 1101, scribe Joannes Koulix. <a href="https://www.metmuseum.org/art/collection/search/466196">The Metropolitan Museum of Art</a>, 1991.232.15, Open Access (CC0).</p></div>' % esc(span),
            '<h2>Volumes</h2><p class="muted sans small">%d %s searchable (%s passages).%s</p>'
            % (len(live), "volume is" if len(live) == 1 else "volumes are", "{:,}".format(total_passages),
               (" %d more %s cleared the rights check and %s not yet searchable." % (len(soon), "has" if len(soon) == 1 else "have", "is" if len(soon) == 1 else "are")) if soon else ""),

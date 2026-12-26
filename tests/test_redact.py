@@ -90,7 +90,7 @@ class SiteFiles(unittest.TestCase):
     def test_hand_written_pages_share_the_generated_footer(self):
         import re
         from fsearch.build_pages import footer_markup
-        for name, prefix in (("index.html", ""), ("privacy.html", ""), (os.path.join("admin", "index.html"), "../")):
+        for name, prefix in (("index.html", ""), ("privacy.html", ""), (os.path.join("admin", "index.html"), "../"), ("404.html", "/")):
             with open(os.path.join(ROOT, "site", name), encoding="utf-8") as fh:
                 src = fh.read()
             found = re.findall(r'<footer class="site-foot">.*?</footer>', src, flags=re.S)
