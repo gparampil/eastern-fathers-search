@@ -59,7 +59,7 @@ The fix takes the database's 100 nearest passages and scores them again exactly.
 
 **Readers search in words the texts never use.** The Fathers wrote about gambling, slavery and abortion, but these translations often use older words. In a trial of 30 modern terms, adding a search for the older words raised the clearly relevant results in the top five from 26 to 49. That was a best case, since the word list was written for those same terms and AI checkers did the scoring.
 
-I did not add that word search to the site. It helped find passages offline, and 19 subjects now have a prepared list that comes first when someone searches for them. One of those subjects is suicide. A search for it shows a helpline message first, and its words are not stored.
+I did not add that word search to the site. It helped find passages offline, and 20 subjects now have a prepared list that comes first when someone searches for them. One of those subjects is suicide. A search for it shows a helpline message first, and its words are not stored.
 
 ## Limits
 
