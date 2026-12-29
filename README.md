@@ -49,15 +49,15 @@ The plan allows 5 million stored numbers. At the original vector size, three vol
 
 ![Diagram: texts are prepared offline, searches are answered online, and an editor approves changes suggested by reader feedback](images/how-it-works.svg)
 
-## What went wrong
+## Three problems and how they were fixed
 
-**Every search came back empty.** This happened when all 28 volumes were loaded, three days before the public launch. The database compresses vectors to save space, and its scores were far off: a passage compared with itself scored 0.72 instead of 1.0. My cut-off was 0.80, so everything was thrown away. The offline tests had passed because they used exact scores.
+**Test against the live service, not only a copy.** When all 28 volumes were loaded, three days before the public launch, every search came back empty. The database compresses vectors to save space, and its scores were far off: a passage compared with itself scored 0.72 instead of 1.0. My cut-off was 0.80, so everything was thrown away. The offline tests had passed because they used exact scores.
 
 The fix takes the database's 100 nearest passages and scores them again exactly. On 14 test searches it found 94% of the true top 10, against 84% for the simpler fix. The code is in [`samples/exact-rescore`](samples/exact-rescore).
 
-**Some texts were free to use but not fit to read.** A problem report showed that seven volumes came from poor scans. Every search result containing garbled text was hidden the same day. Clean copies of the same translations replaced most of it within a day, and the rest was corrected against the page scans over the next four days. I had checked the rights to every text and had not checked its quality.
+**Free to use does not mean fit to read.** A problem report showed that seven volumes came from poor scans. Every search result containing garbled text was hidden the same day. Clean copies of the same translations replaced most of it within a day, and the rest was corrected against the page scans over the next four days. I had checked the rights to every text and had not checked its quality.
 
-**Modern words found the wrong passages.** The Fathers wrote about gambling, slavery and abortion, but these translations often use older words. In a trial of 30 modern terms, adding a search for the older words raised the clearly relevant results in the top five from 26 to 49. That was a best case, since the word list was written for those same terms and AI checkers did the scoring.
+**Readers search in words the texts never use.** The Fathers wrote about gambling, slavery and abortion, but these translations often use older words. In a trial of 30 modern terms, adding a search for the older words raised the clearly relevant results in the top five from 26 to 49. That was a best case, since the word list was written for those same terms and AI checkers did the scoring.
 
 I did not add that word search to the site. It helped find passages offline, and 19 subjects now have a prepared list that comes first when someone searches for them. One of those subjects is suicide. A search for it shows a helpline message first, and its words are not stored.
 
